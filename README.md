@@ -51,8 +51,8 @@ Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên 
 
 ### 3.2. Khu vực phục vụ & Công thức phí giao hàng
 - **Đồ tươi sống (thịt, cá, rau củ):** Gian hàng phải nằm trong bán kính phục vụ `R` tính từ nhà khách (do Admin cấu hình, gợi ý `4 km`). Món ngoài khu vực không hiển thị.
-- **Đồ khô, đồ hộp (siêu thị):** Không giới hạn bán kính `R`, ưu tiên lấy từ cửa hàng còn hàng gần khách nhất.
-- **Khoảng cách lộ trình:** Tính theo công thức **`Haversine × 1,3`**, đi lần lượt qua các điểm lấy hàng rồi đến nhà khách.
+- **Đồ khô, đồ hộp (siêu thị):** Không áp bán kính hẹp `R` của đồ tươi; ưu tiên cửa hàng còn hàng gần khách nhất *(trong phạm vi tối đa mở rộng, gợi ý `2 × R`, để tránh lộ trình quá xa ảnh hưởng đồ tươi đối với giỏ hỗn hợp)*.
+- **Khoảng cách lộ trình:** Tính theo công thức **`Haversine × 1,3`**, đi lần lượt qua các điểm lấy hàng gần nhất trước rồi đến nhà khách.
 - **Công thức phí ship:**
   ```text
   Phí ship = Phí cơ bản (cho số km đầu) + Phí theo km vượt + Phụ phí mỗi điểm dừng thêm
@@ -73,12 +73,27 @@ Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên 
 - **Giỏ thuần đồ khô:** Gồm 6 khung cố định mỗi 2 giờ (`09:00 – 11:00`, `11:00 – 13:00`, `13:00 – 15:00`, `15:00 – 17:00`, `17:00 – 19:00`, `19:00 – 21:00`), cho phép chọn các khung còn cách thời điểm bắt đầu ít nhất **60 phút**.
 
 ### 3.5. Minh bạch cân thực tế, Khiếu nại & Tính điểm sao
-- **Dung sai cân thực tế:** Cho phép lệch tối đa **±10%** so với khối lượng khách đặt và không được làm tổng tiền thực tế vượt khoản đã tạm giữ. Nếu vượt ngưỡng, ứng dụng từ chối số nhập để người bán nhập lại hoặc báo hết hàng.
-- **Khiếu nại & Hoàn tiền 100%:** Trong vòng **2 giờ** sau khi đơn giao thành công, khách có thể gửi ảnh và lý do khiếu nại (dập nát, sai món, thiếu hàng). Khi Admin duyệt, tiền hoàn được cộng về ví khách và khấu trừ vào số dư của gian hàng vi phạm.
+- **Tạm giữ & Dung sai cân thực tế:**
+  - Mức tạm giữ **115%** được tính trên giá trị đơn sau khi đã xác định sạp dự kiến, bảo đảm luôn đủ dự phòng cho mức lệch cân thực tế.
+  - Với **hàng bán theo cân (`kg`/`g`)**: cho phép lệch tối đa **±10%** so với khối lượng khách đặt, đơn giá khóa theo giá niêm yết của sạp lúc đặt (`Tiền thực tế = Cân thực tế × Đơn giá niêm yết`) và bắt buộc đính kèm **ảnh đồng hồ cân**. Nếu lệch quá ±10% hoặc vượt số tiền tạm giữ, app từ chối số nhập để người bán nhập lại hoặc báo hết hàng.
+  - Với **hàng đóng gói / đếm cái (`gói`, `chai`, `mớ`, `con`)**: người bán xác nhận đúng số lượng đặt, không bắt buộc cân theo gram.
+- **Khiếu nại & Hoàn tiền 100%:** Trong vòng **2 giờ** sau khi đơn giao thành công, khách có thể gửi ảnh và lý do khiếu nại (dập nát, sai món, thiếu hàng). Admin đối chiếu ảnh đồng hồ cân của sạp và ảnh bàn giao của tài xế để xét duyệt hoàn tiền 100% về ví khách và khấu trừ vào số dư gian hàng vi phạm *(cho phép số dư gian hàng ghi âm để khấu trừ ở các đơn kế tiếp nếu ví sạp tạm không đủ)*.
 - **Công thức điểm sao gian hàng** *(mỗi đơn hoàn tất đánh giá 1 lần)*:
   ```text
   Điểm sao gian hàng = (20 + Tổng số sao nhận được) / (5 + Số lượt đánh giá)
   ```
+
+### 3.6. Quy ước xử lý tình huống biên, Toàn vẹn dữ liệu & Bảo mật
+- **Chuyển sạp khi hết hàng & Phí ship:** Khi chuyển món sang sạp khác (tối đa 1 lần), hệ thống ưu tiên sạp còn lại đang có trong đơn và bảo đảm tổng số điểm dừng **không vượt quá 3 sạp**. Phí ship **không tăng thêm** đối với khách nếu sạp thay thế xa hơn; nếu giảm điểm dừng thì tính giảm phí ship khi quyết toán; nếu toàn bộ món bị hủy thì đơn chuyển `Hủy` và **hoàn 100% tạm giữ**.
+- **Chuyển trạng thái sang `Chờ tài xế`:** Chỉ phát chuyến khi **toàn bộ đơn con còn hiệu lực** của đơn đã bấm *"Đã chuẩn bị xong"* (cần kiểm tra lại điều kiện này ngay khi có món bị hủy do hết hàng để tránh treo đơn).
+- **Đổi địa chỉ trước khi đặt (`UC03`):** Mỗi khi khách thay đổi địa chỉ giao hàng, hệ thống kiểm tra lại bán kính `R` cho toàn bộ giỏ hàng và cảnh báo các món không thể giao tại địa chỉ mới.
+- **Điều phối tài xế (`UC10`, `UC11`):**
+  - Danh sách chuyến chờ hiển thị đầy đủ số điểm lấy, tổng km, khung giờ giao và phí giao hàng trước khi tài xế nhận.
+  - Mỗi tài xế chỉ nhận **tối đa 1 chuyến đang thực hiện** tại một thời điểm.
+  - Bắt buộc dùng **Firestore Transaction** (`status == "Chờ tài xế" && driverId == null`) khi nhận chuyến để tránh 2 tài xế nhận trùng một đơn.
+- **Lưu bản sao (Snapshot) vào đơn hàng:** Khi tạo đơn, lưu cố định bản sao `tên món, đơn vị, đơn giá, bảng phí ship, % hoa hồng` vào document `order` để việc người bán sửa giá (`UC08`) hoặc Admin đổi cấu hình (`UC13`) không làm sai lệch các đơn đang chạy hay biên nhận cũ.
+- **Hủy đơn & Phạm vi đồ án:** Khách được hủy đơn (hoàn 100% tạm giữ) khi đơn còn ở trạng thái `Đã đặt`; trường hợp đơn bị treo quá giờ giao do Admin hủy và hoàn tiền. Trong phạm vi đồ án, giả định khách nhận hàng đúng khung giờ đã chọn.
+- **Phân quyền dữ liệu (Firestore Security Rules):** Áp dụng kiểm soát quyền ghi/đọc theo `uid` và `role` (chỉ `Admin` được sửa `system_config` và duyệt đối tác; `Seller` chỉ thao tác đúng đơn con của gian hàng mình; `Driver` chỉ cập nhật chuyến được gán cho mình).
 
 ---
 
