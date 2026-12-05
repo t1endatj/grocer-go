@@ -1,0 +1,179 @@
+# GrocerGo — Ứng dụng Đi Chợ Hộ
+
+**GrocerGo** là ứng dụng di động trên nền tảng Android kết nối các tiểu thương tại chợ truyền thống và siêu thị với người tiêu dùng bận rộn có nhu cầu mua thực phẩm tươi sống, nguyên liệu chưa chế biến.
+
+Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên **GrocerGo** chỉ cần **chọn sản phẩm theo nhu cầu** (thịt, cá, rau củ, gia vị, đồ khô...). Hệ thống tự động phân bổ từng món về các gian hàng phù hợp trong khu vực, gom tối đa 3 điểm lấy vào **1 đơn – 1 chuyến giao tận bếp**, tính phí giao hàng theo quãng đường thực tế và quyết toán minh bạch theo số cân thực tế.
+
+---
+
+## 1. Thành viên thực hiện & Phân công nhiệm vụ
+
+| STT | Họ và tên | Phần phụ trách chính | Số UC | UC đảm nhiệm |
+| :-: | :--- | :--- | :---: | :--- |
+| 1 | **Nguyễn Tiến Đạt** | Firebase Auth, giao diện Mua hàng, Theo dõi/Đánh giá đơn, Quản lý sản phẩm Gian hàng & Tài xế | **7** | `UC01`, `UC02`, `UC05`, `UC06`, `UC08`, `UC10`, `UC11` |
+| 2 | **Cao Hoàng Phúc** | Bản đồ OpenStreetMap, Haversine × 1,3, Đặt đơn, Xử lý đơn con, Thuật toán phân đơn & Quyết toán | **5** | `UC03`, `UC09`, `UC15`, `UC16`, `UC17` |
+| 3 | **Phan Thị Thùy Linh** | Upload ảnh, Ví nội bộ, Khiếu nại, Quản trị hệ thống (Admin) & Kiểm thử nghiệp vụ | **5** | `UC04`, `UC07`, `UC12`, `UC13`, `UC14` |
+| | **Tổng cộng** | | **17 UC** | **`UC01` – `UC17`** |
+
+---
+
+## 2. Các vai trò trong hệ thống
+
+1. **Khách hàng**
+   - Duyệt sản phẩm khả dụng theo khu vực giao hàng, thêm giỏ hàng kèm số lượng và ghi chú cho từng món.
+   - Chọn địa chỉ nhận hàng trên bản đồ OpenStreetMap, chọn ngày/khung giờ giao và quy tắc xử lý khi hết hàng.
+   - Nạp tiền vào ví nội bộ ảo, theo dõi tiến độ từng món và xem ảnh đồng hồ cân theo thời gian thực.
+   - Đánh giá gian hàng và tài xế sau khi hoàn tất đơn; gửi khiếu nại kèm ảnh nếu hàng lỗi.
+2. **Người bán (Gian hàng đối tác)**
+   - Đăng ký gian hàng (tên chợ, số sạp, vị trí tọa độ sạp trên bản đồ) và chờ Admin phê duyệt.
+   - Quản lý danh mục sản phẩm, đơn giá, đơn vị bán và trạng thái còn hàng.
+   - Nhận đơn con, xem ghi chú của khách, xác nhận tình trạng hàng, cân thực tế và nhập số cân + giá thực tế kèm ảnh đồng hồ cân.
+3. **Tài xế giao hàng**
+   - Đăng ký tài khoản tài xế và chờ Admin phê duyệt.
+   - Xem danh sách chuyến chờ, nhận chuyến, di chuyển theo lộ trình nhiều điểm dừng, đối chiếu từng món tại sạp và chụp ảnh bàn giao cho khách.
+4. **Quản trị viên (Admin)**
+   - Phê duyệt hoặc từ chối hồ sơ đăng ký mới của gian hàng và tài xế.
+   - Cấu hình tham số vận hành trên một màn hình tập trung: bán kính phục vụ, bảng phí giao hàng, tỷ lệ hoa hồng, khung giờ giao và giờ chốt đơn.
+   - Xét duyệt khiếu nại và thực hiện hoàn tiền cho khách hàng.
+
+---
+
+## 3. Quy trình & Quy tắc nghiệp vụ cốt lõi
+
+### 3.1. Luồng xử lý một đơn hàng
+1. **Khách lên đơn theo sản phẩm:** Chọn món, nhập số lượng và ghi chú từng món, chọn tọa độ giao trên OpenStreetMap, ngày và khung giờ giao, cài đặt luật *"Nếu hết hàng"* (hủy món hoặc chuyển sạp khác tối đa 1 lần). Hệ thống hiển thị giá ước tính trung bình trong khu vực và **tạm giữ 115%** tổng giá trị đơn ước tính trong ví nội bộ ảo.
+2. **Phân đơn & Chuẩn bị hàng:** Hệ thống tự gán từng món về tối đa **3 gian hàng** đủ điều kiện và tách thành các **đơn con** độc lập. Người bán xác nhận còn/hết hàng, cân hàng, nhập số cân và giá thực tế kèm ảnh đồng hồ cân rồi bấm *"Đã chuẩn bị xong"*.
+3. **Lấy hàng & Giao tận bếp:** Khi các đơn con hoàn tất chuẩn bị, hệ thống tạo chuyến giao. Tài xế nhận chuyến, đi từ điểm lấy gần nhất đến các điểm tiếp theo rồi tới nhà khách, tick đối chiếu từng món và chụp ảnh bàn giao khi bấm *"Đã giao"*.
+4. **Quyết toán, Hoàn tiền thừa & Đánh giá:** Hệ thống tính tổng thực thu theo số cân và giá thực tế, **hoàn ngay phần tiền thừa** so với khoản tạm giữ 115% về ví khách, đồng thời cộng doanh thu cho từng gian hàng sau khi trừ hoa hồng. Khách hàng chấm 1–5 sao kèm nhận xét cho từng gian hàng và tài xế.
+
+> **Chuỗi trạng thái đơn hàng:**
+> `Đã đặt` → `Đang phân đơn` → `Đang chuẩn bị` → `Chờ tài xế` → `Đang giao` → `Hoàn tất` *(hoặc `Hủy`)*
+
+### 3.2. Khu vực phục vụ & Công thức phí giao hàng
+- **Đồ tươi sống (thịt, cá, rau củ):** Gian hàng phải nằm trong bán kính phục vụ `R` tính từ nhà khách (do Admin cấu hình, gợi ý `4 km`). Món ngoài khu vực không hiển thị.
+- **Đồ khô, đồ hộp (siêu thị):** Không giới hạn bán kính `R`, ưu tiên lấy từ cửa hàng còn hàng gần khách nhất.
+- **Khoảng cách lộ trình:** Tính theo công thức **`Haversine × 1,3`**, đi lần lượt qua các điểm lấy hàng rồi đến nhà khách.
+- **Công thức phí ship:**
+  ```text
+  Phí ship = Phí cơ bản (cho số km đầu) + Phí theo km vượt + Phụ phí mỗi điểm dừng thêm
+  ```
+  *(Ví dụ tham khảo: `15.000đ` cho 2 km đầu + `4.000đ`/km vượt + `3.000đ`/điểm dừng thêm; hiển thị kèm số km và số điểm dừng trước khi đặt).*
+
+### 3.3. Quy tắc tự động chọn sạp cho từng món
+Áp dụng cho đồ tươi sống theo thứ tự ưu tiên:
+1. **Lọc cứng:** Sạp còn hàng, nằm trong bán kính `R`, và đơn giá không vượt quá **120%** giá ước tính khu vực.
+2. **Lọc sao:** Giữ các sạp có điểm đánh giá từ **4.0 sao** trở lên *(nếu không có sạp nào đạt thì bỏ lọc và chọn sạp có điểm sao cao nhất)*.
+3. **Gom điểm dừng:** Ưu tiên sạp đã được chọn cho món khác trong cùng đơn hàng.
+4. **Khoảng cách gần nhất:** Chọn sạp gần nhà khách nhất *(nếu hai sạp chênh nhau dưới `0,5 km` thì chọn sạp có điểm sao cao hơn)*.
+5. **Giới hạn tối đa 3 sạp/đơn:** Nếu đơn phát sinh trên 3 sạp, hệ thống giữ lại 3 sạp có nhiều món nhất và chuyển các món còn lại sang 3 sạp đó nếu có hàng; nếu không có thì hủy món và hoàn tiền tương ứng.
+
+### 3.4. Quy định khung giờ giao hàng
+- Khách hàng chọn ngày giao từ **hôm nay đến tối đa 2 ngày tới**; các khung đã quá giờ chốt hiển thị màu xám và không cho chọn.
+- **Giỏ có đồ tươi (bao gồm giỏ hỗn hợp tươi + khô):** Chỉ mở các khung giờ buổi sáng theo cấu hình của Admin *(ví dụ: `08:30 – 10:00` chốt lúc `07:30`; `10:30 – 12:00` chốt lúc `08:30`)*.
+- **Giỏ thuần đồ khô:** Gồm 6 khung cố định mỗi 2 giờ (`09:00 – 11:00`, `11:00 – 13:00`, `13:00 – 15:00`, `15:00 – 17:00`, `17:00 – 19:00`, `19:00 – 21:00`), cho phép chọn các khung còn cách thời điểm bắt đầu ít nhất **60 phút**.
+
+### 3.5. Minh bạch cân thực tế, Khiếu nại & Tính điểm sao
+- **Dung sai cân thực tế:** Cho phép lệch tối đa **±10%** so với khối lượng khách đặt và không được làm tổng tiền thực tế vượt khoản đã tạm giữ. Nếu vượt ngưỡng, ứng dụng từ chối số nhập để người bán nhập lại hoặc báo hết hàng.
+- **Khiếu nại & Hoàn tiền 100%:** Trong vòng **2 giờ** sau khi đơn giao thành công, khách có thể gửi ảnh và lý do khiếu nại (dập nát, sai món, thiếu hàng). Khi Admin duyệt, tiền hoàn được cộng về ví khách và khấu trừ vào số dư của gian hàng vi phạm.
+- **Công thức điểm sao gian hàng** *(mỗi đơn hoàn tất đánh giá 1 lần)*:
+  ```text
+  Điểm sao gian hàng = (20 + Tổng số sao nhận được) / (5 + Số lượt đánh giá)
+  ```
+
+---
+
+## 4. Danh sách Use Case (`UC01` – `UC17`)
+
+| Mã | Use Case | Tác nhân | Phụ trách | Mô tả ngắn |
+| :-: | :--- | :--- | :--- | :--- |
+| `UC01` | Đăng ký / đăng nhập | Khách, Người bán, Tài xế, Admin | Nguyễn Tiến Đạt | Tạo tài khoản, chọn vai trò; Người bán nhập chợ, số sạp, vị trí bản đồ; Người bán & Tài xế chờ Admin duyệt |
+| `UC02` | Duyệt sản phẩm và giỏ hàng | Khách | Nguyễn Tiến Đạt | Xem sản phẩm giao được tại địa chỉ theo danh mục, thêm vào giỏ kèm số lượng và ghi chú từng món |
+| `UC03` | Đặt đơn | Khách | Cao Hoàng Phúc | Chọn địa chỉ trên OSM, ngày & khung giờ, luật hết hàng, xem phí ship, tạm giữ 115% số dư ví ảo |
+| `UC04` | Nạp tiền vào ví | Khách | Phan Thị Thùy Linh | Cộng thêm số dư vào ví nội bộ ảo |
+| `UC05` | Theo dõi đơn | Khách | Nguyễn Tiến Đạt | Theo dõi realtime trạng thái từng món, gian hàng phụ trách và ảnh đồng hồ cân |
+| `UC06` | Đánh giá đơn hàng | Khách | Nguyễn Tiến Đạt | Chấm 1–5 sao kèm nhận xét ngắn cho từng gian hàng và tài xế; cập nhật điểm sao |
+| `UC07` | Gửi khiếu nại | Khách | Phan Thị Thùy Linh | Gửi ảnh và lý do khiếu nại trong vòng 2 giờ sau khi nhận hàng |
+| `UC08` | Quản lý sản phẩm | Người bán | Nguyễn Tiến Đạt | Thêm, sửa sản phẩm, đơn giá, đơn vị bán và bật/tắt trạng thái còn hàng |
+| `UC09` | Xử lý đơn con | Người bán | Cao Hoàng Phúc | Xem ghi chú khách, xác nhận còn/hết hàng, nhập cân & giá thực tế kèm ảnh cân (ràng buộc ±10% và trần tạm giữ) |
+| `UC10` | Xem và nhận chuyến | Tài xế | Nguyễn Tiến Đạt | Xem danh sách các chuyến đang ở trạng thái chờ và bấm nhận chuyến |
+| `UC11` | Thực hiện chuyến giao | Tài xế | Nguyễn Tiến Đạt | Đi theo tuyến điểm lấy, tick đối chiếu từng món, chụp ảnh bàn giao và xác nhận đã giao |
+| `UC12` | Duyệt gian hàng và tài xế | Admin | Phan Thị Thùy Linh | Phê duyệt hoặc từ chối hồ sơ đăng ký mới của người bán và tài xế |
+| `UC13` | Cấu hình hệ thống | Admin | Phan Thị Thùy Linh | Chỉnh bán kính phục vụ, bảng phí ship, % hoa hồng, khung giờ giao và giờ chốt đơn |
+| `UC14` | Duyệt khiếu nại và hoàn tiền | Admin | Phan Thị Thùy Linh | Xem bằng chứng ảnh và lý do, duyệt hoàn tiền về ví khách và trừ số dư sạp lỗi |
+| `UC15` | Phân đơn và gom chuyến | Hệ thống | Cao Hoàng Phúc | Tự động chọn sạp theo quy tắc lọc cứng, lọc sao, gom điểm dừng (tối đa 3 sạp), chia đơn con & gom chuyến |
+| `UC16` | Tính phí ship | Hệ thống | Cao Hoàng Phúc | Sắp xếp tuyến lấy hàng, tính quãng đường `Haversine × 1,3`, tính phí ship và hiển thị chi tiết lý do |
+| `UC17` | Quyết toán và hoàn tiền thừa | Hệ thống | Cao Hoàng Phúc | Tính tiền theo cân & giá thực tế, hoàn tiền dư về ví khách, cộng tiền gian hàng sau khi trừ hoa hồng |
+
+---
+
+## 5. Công nghệ & Cấu trúc thư mục
+
+### Công nghệ sử dụng
+- **Ngôn ngữ & Nền tảng:** Java 11, Android SDK (`minSdk 24`), giao diện XML Native.
+- **Xác thực & Cơ sở dữ liệu thời gian thực:** Firebase Authentication, Cloud Firestore (`SnapshotListener`, `Transaction`).
+- **Bản đồ & Định vị:** OpenStreetMap (`osmdroid`), công thức khoảng cách Haversine.
+- **Lưu trữ hình ảnh:** Dịch vụ upload ảnh phục vụ ảnh đồng hồ cân, ảnh bàn giao chuyến và ảnh khiếu nại.
+
+### Cấu trúc mã nguồn chính
+```text
+grocer-go/
+├── app/
+│   ├── src/main/
+│   │   ├── java/com/example/grocergo/
+│   │   │   ├── MainActivity.java                 # Điều phối điều hướng chính theo vai trò
+│   │   │   ├── model/
+│   │   │   │   └── MarketData.java               # Thực thể dữ liệu & trạng thái đơn hàng
+│   │   │   ├── data/
+│   │   │   │   ├── DemoStore.java                # Kho lưu trữ dữ liệu ứng dụng (kết nối Firestore)
+│   │   │   │   └── AdminStore.java               # Kho cấu hình & hồ sơ đối tác quản trị
+│   │   │   ├── service/
+│   │   │   │   ├── OrderDispatchService.java     # Phân đơn, lọc sạp & gom chuyến (UC15)
+│   │   │   │   ├── ShippingCalculator.java       # Haversine × 1,3 & tính phí ship (UC16)
+│   │   │   │   ├── SubOrderService.java          # Dung sai cân ±10% & chuyển sạp (UC09)
+│   │   │   │   ├── SettlementService.java        # Quyết toán, hoàn dư & trừ hoa hồng (UC17)
+│   │   │   │   ├── WalletComplaintService.java   # Nạp ví, khiếu nại trong 2h & hoàn tiền (UC04, UC07, UC14)
+│   │   │   │   └── ImageUploadService.java       # Dịch vụ upload ảnh dùng chung
+│   │   │   ├── ui/
+│   │   │   │   ├── auth/
+│   │   │   │   │   └── AuthScreens.java          # Đăng ký, đăng nhập & xác thực (UC01)
+│   │   │   │   ├── customer/
+│   │   │   │   │   ├── ShoppingScreens.java      # Mở đầu, duyệt món, chi tiết món, giỏ & đặt đơn (UC02, UC03)
+│   │   │   │   │   └── CustomerScreens.java      # Theo dõi đơn, đánh giá, khiếu nại, ví & tài khoản (UC04–UC07)
+│   │   │   │   ├── seller/
+│   │   │   │   │   └── SellerScreens.java        # Quản lý sản phẩm gian hàng & xử lý đơn con (UC08, UC09)
+│   │   │   │   ├── driver/
+│   │   │   │   │   └── DriverScreens.java        # Danh sách chuyến chờ, lộ trình lấy & bàn giao (UC10, UC11)
+│   │   │   │   ├── admin/
+│   │   │   │   │   └── AdminScreens.java         # Duyệt đối tác, cấu hình hệ thống & khiếu nại (UC12–UC14)
+│   │   │   │   ├── map/
+│   │   │   │   │   └── OsmMapPicker.java         # Chọn tọa độ trên OpenStreetMap (UC03, UC01)
+│   │   │   │   └── common/
+│   │   │   │       ├── MarketViews.java          # Các thành phần UI dùng chung
+│   │   │   │       └── TabDock.java              # Thanh điều hướng chuyển tab
+│   │   │   └── util/
+│   │   │       └── Formatters.java               # Định dạng tiền tệ, khối lượng & chuẩn hóa chuỗi
+│   │   ├── res/                                  # Tài nguyên layout XML, drawable, màu sắc & theme
+│   │   └── AndroidManifest.xml
+│   └── build.gradle
+├── build.gradle
+├── settings.gradle
+└── README.md
+```
+
+---
+
+## 6. Hướng dẫn chạy dự án & Quy ước nhánh Git
+
+### Chạy dự án trên Android Studio
+1. Clone dự án về máy (ưu tiên đặt trong đường dẫn thư mục không dấu; nếu đường dẫn có dấu tiếng Việt trên Windows, thêm `android.overridePathCheck=true` vào `gradle.properties`):
+   ```bash
+   git clone https://github.com/t1endatj/grocer-go.git
+   cd grocer-go
+   git checkout develop
+   ```
+2. Mở thư mục dự án bằng **Android Studio**, chờ đồng bộ Gradle hoàn tất.
+3. Chạy ứng dụng trên máy ảo hoặc thiết bị Android (`API 24+`).
+
+### Quy ước nhánh Git
+- `main`: Nhánh ổn định phục vụ báo cáo và nộp sản phẩm hoàn chỉnh.
+- `develop`: Nhánh tích hợp chung để các thành viên gộp code và kiểm thử liên thông các Use Case.
