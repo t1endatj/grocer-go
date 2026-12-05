@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.example.grocergo.TabDock xmlns:android="http://schemas.android.com/apk/res/android"
+<com.example.grocergo.ui.common.TabDock xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tab_dock" android:layout_width="match_parent" android:layout_height="wrap_content"
     android:layout_marginStart="16dp" android:layout_marginEnd="16dp"
     android:layout_marginTop="6dp" android:layout_marginBottom="8dp"
@@ -12,4 +12,4 @@
     <LinearLayout android:id="@+id/dock_tabs" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:orientation="horizontal"
         android:translationZ="3dp" android:outlineProvider="none" />
-</com.example.grocergo.TabDock>
+</com.example.grocergo.ui.common.TabDock>

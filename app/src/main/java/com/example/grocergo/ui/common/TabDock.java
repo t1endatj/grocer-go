@@ -1,4 +1,4 @@
-package com.example.grocergo;
+package com.example.grocergo.ui.common;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -10,8 +10,8 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-
-import static com.example.grocergo.MarketViews.get;
+import com.example.grocergo.R;
+import static com.example.grocergo.ui.common.MarketViews.get;
 
 public final class TabDock extends FrameLayout {
     private LinearLayout tabs;
@@ -29,7 +29,7 @@ public final class TabDock extends FrameLayout {
         indicator = get(this, R.id.tab_indicator);
     }
 
-    void addTab(String title, int icon, boolean selected, Runnable action) {
+    public void addTab(String title, int icon, boolean selected, Runnable action) {
         View tab = LayoutInflater.from(getContext()).inflate(R.layout.view_tab, tabs, false);
         ColorStateList tint = getContext().getColorStateList(R.color.dock_tab_content);
         TextView label = get(tab, R.id.label);
@@ -44,7 +44,7 @@ public final class TabDock extends FrameLayout {
         tabs.addView(tab);
     }
 
-    void slideFrom(TabDock previous) {
+    public void slideFrom(TabDock previous) {
         if (previous != null && previous.tabs.getChildCount() == tabs.getChildCount()
                 && previous.indicator.getWidth() > 0) {
             startX = previous.indicator.getX();
