@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:id="@+id/photo" android:layout_width="44dp" android:layout_height="44dp"
+            android:padding="4dp" android:background="@drawable/bg_mint_pill" android:scaleType="fitCenter"
+            android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="10dp">
+            <TextView android:id="@+id/label" style="@style/MarketBody"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium" />
+            <TextView android:id="@+id/note" style="@style/MarketNote"
+                android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:orientation="horizontal" android:baselineAligned="false">
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:orientation="vertical" android:padding="10dp">
+            <TextView style="@style/MarketNote" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="Đã đặt" />
+            <TextView android:id="@+id/ordered_weight" style="@style/MarketSection"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="3dp" android:textSize="17sp" />
+            <TextView android:id="@+id/ordered_amount" style="@style/MarketBody"
+                android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:orientation="vertical" android:padding="10dp"
+            android:background="@drawable/bg_mint_pill">
+            <TextView style="@style/MarketNote" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="Sau cân" />
+            <TextView android:id="@+id/weighed_weight" style="@style/MarketSection"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="3dp" android:textSize="17sp" android:textColor="@color/forest" />
+            <TextView android:id="@+id/weighed_amount" style="@style/MarketBody"
+                android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:id="@+id/weight_difference" style="@style/MarketBody"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:textColor="@color/forest" />
+    <TextView android:id="@+id/weight_status" style="@style/MarketNote"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="3dp" />
+</LinearLayout>

@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_scroll" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:fillViewport="true" android:clipToPadding="false">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp"
+        android:paddingTop="22dp" android:paddingBottom="14dp" android:clipToPadding="false"
+        android:clipChildren="false">
+        <LinearLayout android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="horizontal"
+            android:gravity="center_vertical" android:clipChildren="false">
+            <ImageButton android:id="@+id/shop_pin" style="@style/MarketFloatingRound"
+                android:layout_width="44dp" android:layout_height="44dp"
+                android:padding="13dp" android:elevation="1dp"
+                android:stateListAnimator="@animator/shop_press"
+                android:background="@drawable/bg_shop_control" android:src="@drawable/ic_pin"
+                android:contentDescription="Đổi địa chỉ giao" />
+            <LinearLayout android:id="@+id/shop_address" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="44dp"
+                android:layout_marginStart="9dp" android:layout_marginEnd="12dp"
+                android:orientation="vertical" android:gravity="center_vertical">
+                <TextView style="@style/MarketNote" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="11sp"
+                    android:includeFontPadding="false" android:text="Giao đến" />
+                <TextView android:id="@+id/shop_street" style="@style/MarketBody"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp" android:fontFamily="sans-serif-medium"
+                    android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+            <ImageButton android:id="@+id/shop_order_updates" style="@style/MarketFloatingRound"
+                android:layout_width="44dp" android:layout_height="44dp"
+                android:padding="13dp" android:elevation="1dp"
+                android:stateListAnimator="@animator/shop_press"
+                android:background="@drawable/bg_shop_control" android:src="@drawable/ic_bell"
+                android:contentDescription="Cập nhật đơn hàng" />
+        </LinearLayout>
+        <TextView android:id="@+id/saved_title" style="@style/MarketHeadline"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="24dp" android:accessibilityHeading="true"
+            android:text="Món đã lưu" android:visibility="gone" />
+        <LinearLayout android:id="@+id/categories" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="horizontal"
+            android:layout_marginStart="16dp" android:layout_marginEnd="16dp"
+            android:layout_marginTop="22dp" android:layout_marginBottom="20dp"
+            android:clipChildren="false" />
+        <LinearLayout android:id="@+id/shop_search_bar"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical"
+            android:paddingEnd="3dp" android:clipChildren="false" android:clipToPadding="false"
+            android:background="@drawable/bg_light_pill" android:elevation="2dp">
+            <EditText android:id="@+id/search" style="@style/MarketField"
+                android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:background="@android:color/transparent"
+                android:paddingStart="14dp" android:paddingEnd="4dp" android:textSize="13sp"
+                android:drawableTint="@color/ink"
+                android:hint="Tìm thịt, cá, rau củ…" android:inputType="text"
+                android:imeOptions="actionSearch" android:singleLine="true"
+                android:drawableStart="@drawable/ic_search" android:drawablePadding="8dp" />
+            <ImageButton android:id="@+id/search_filter" style="@style/MarketFloatingRound"
+                android:layout_width="44dp" android:layout_height="44dp"
+                android:elevation="0dp" android:padding="13dp"
+                android:stateListAnimator="@animator/shop_press"
+                android:src="@drawable/ic_filter" android:contentDescription="Lọc theo danh mục" />
+        </LinearLayout>
+        <HorizontalScrollView android:id="@+id/active_filter_bar" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:scrollbars="none" android:overScrollMode="never" android:visibility="gone">
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <Button android:id="@+id/department_chip" style="@style/MarketFilterChip"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp" />
+                <Button android:id="@+id/query_chip" style="@style/MarketFilterChip"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            </LinearLayout>
+        </HorizontalScrollView>
+        <LinearLayout android:id="@+id/shop_results"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:clipChildren="false">
+            <include layout="@layout/view_shop_banner" android:id="@+id/banner"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" />
+            <LinearLayout android:id="@+id/shelf_heading" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" />
+            <HorizontalScrollView android:id="@+id/shelf_scroll" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:scrollbars="none" android:overScrollMode="never"
+                android:clipToPadding="false" android:paddingTop="3dp" android:paddingBottom="8dp">
+                <LinearLayout android:id="@+id/shelf" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:orientation="horizontal"
+                    android:clipChildren="false" />
+            </HorizontalScrollView>
+            <LinearLayout android:id="@+id/items" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical"
+                android:clipChildren="false" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

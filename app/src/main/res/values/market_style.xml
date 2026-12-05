@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<color name="forest">#225735</color><color name="ink">#151D17</color><color name="muted">#515C53</color><color name="mint">#E7EFE7</color><color name="paper">#FFFFFD</color><color name="canvas">#F9FAF7</color><color name="hairline">#DFE8DD</color>
+<color name="shop_sage">#91AE9B</color>
+<color name="action_shadow">#76A482</color>
+<style name="MarketHeadline"><item name="android:fontFamily">sans-serif-medium</item><item name="android:textColor">@color/ink</item><item name="android:textSize">24sp</item></style>
+<style name="MarketSection"><item name="android:fontFamily">sans-serif-medium</item><item name="android:textColor">@color/ink</item><item name="android:textSize">18sp</item></style>
+<style name="MarketBody"><item name="android:textColor">@color/ink</item><item name="android:textSize">14sp</item></style>
+<style name="MarketNote"><item name="android:textColor">@color/muted</item><item name="android:textSize">12sp</item></style>
+<style name="MarketTextButton"><item name="android:textColor">@color/forest</item><item name="android:textSize">13sp</item><item name="android:fontFamily">sans-serif-medium</item><item name="android:gravity">center</item><item name="android:minHeight">44dp</item><item name="android:paddingStart">8dp</item><item name="android:paddingEnd">8dp</item></style>
+<style name="MarketRound" parent="@android:style/Widget.Material.Light.ImageButton"><item name="android:background">@drawable/bg_mint_pill</item><item name="android:padding">11dp</item><item name="android:scaleType">fitCenter</item></style>
+<style name="MarketButton" parent="@android:style/Widget.Material.Light.Button">
+    <item name="android:textAllCaps">false</item>
+    <item name="android:textColor">@color/button_label</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:textSize">15sp</item>
+    <item name="android:minHeight">52dp</item>
+    <item name="android:padding">10dp</item>
+    <item name="android:background">@drawable/bg_button</item>
+    <item name="android:stateListAnimator">@null</item>
+    <item name="android:elevation">2dp</item>
+    <item name="android:outlineAmbientShadowColor">@color/action_shadow</item>
+    <item name="android:outlineSpotShadowColor">@color/action_shadow</item>
+</style>
+<style name="MarketSecondary" parent="MarketButton">
+    <item name="android:textColor">@color/forest</item>
+    <item name="android:background">@drawable/bg_mint_pill</item>
+    <item name="android:minHeight">44dp</item>
+    <item name="android:elevation">0dp</item>
+</style>
+<style name="MarketField" parent="@android:style/Widget.Material.Light.EditText"><item name="android:background">@drawable/bg_field</item><item name="android:textSize">14sp</item><item name="android:textColor">@color/ink</item><item name="android:textColorHint">@color/muted</item><item name="android:padding">12dp</item><item name="android:minHeight">48dp</item></style>
+<style name="MarketFloatingRound" parent="MarketRound">
+    <item name="android:background">@drawable/bg_light_pill</item>
+    <item name="android:elevation">2dp</item>
+    <item name="android:stateListAnimator">@null</item>
+    <item name="android:tint">@color/ink</item>
+</style>
+<style name="MarketFloatingButton" parent="MarketButton">
+    <item name="android:elevation">3dp</item>
+</style>
+<style name="MarketFilterChip" parent="MarketSecondary">
+    <item name="android:minHeight">48dp</item>
+    <item name="android:minWidth">0dp</item>
+    <item name="android:maxWidth">204dp</item>
+    <item name="android:textSize">13sp</item>
+    <item name="android:singleLine">true</item>
+    <item name="android:ellipsize">end</item>
+    <item name="android:paddingStart">12dp</item>
+    <item name="android:paddingEnd">8dp</item>
+    <item name="android:drawableEnd">@drawable/ic_close</item>
+    <item name="android:drawableTint">@color/forest</item>
+    <item name="android:drawablePadding">4dp</item>
+    <item name="android:stateListAnimator">@animator/shop_press</item>
+</style>
+</resources>

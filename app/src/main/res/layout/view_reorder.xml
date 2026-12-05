@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:padding="16dp" android:background="@drawable/bg_card"
+    android:clipChildren="false" android:clipToPadding="false">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical" android:clipChildren="false">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:layout_marginEnd="8dp" android:orientation="vertical">
+            <TextView style="@style/MarketHeadline" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="Mua lại" android:accessibilityHeading="true" />
+            <TextView android:id="@+id/reorder_order" style="@style/MarketNote"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="3dp" android:textSize="13sp" />
+        </LinearLayout>
+        <ImageButton android:id="@+id/reorder_close" style="@style/MarketFloatingRound"
+            android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_close"
+            android:contentDescription="Đóng bảng mua lại" />
+    </LinearLayout>
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:layout_marginTop="8dp" android:clipToPadding="false">
+        <LinearLayout android:id="@+id/reorder_items" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" />
+    </ScrollView>
+    <TextView android:id="@+id/reorder_total" style="@style/MarketBody"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" android:fontFamily="sans-serif-medium"
+        android:accessibilityLiveRegion="polite" />
+    <Button android:id="@+id/reorder_add" style="@style/MarketFloatingButton"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" />
+</LinearLayout>

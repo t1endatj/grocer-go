@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page_scroll" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:fillViewport="true" android:clipToPadding="false">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:gravity="center_horizontal"
+        android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="14dp"
+        android:clipChildren="false" android:clipToPadding="false">
+        <TextView android:id="@+id/skip_intro" style="@style/MarketTextButton"
+            android:layout_width="wrap_content" android:layout_height="44dp"
+            android:layout_gravity="end" android:text="Bỏ qua" />
+        <TextView android:id="@+id/intro_title" style="@style/MarketHeadline"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:layout_marginBottom="19dp"
+            android:fontFamily="sans-serif" android:textStyle="bold" android:textSize="43sp"
+            android:letterSpacing="-0.03" android:lineSpacingExtra="2dp"
+            android:includeFontPadding="false" android:gravity="center" />
+        <Button android:id="@+id/intro_continue" style="@style/MarketFloatingButton"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:minHeight="44dp" android:paddingStart="22dp" android:paddingEnd="22dp"
+            android:textSize="14sp" />
+        <ImageView android:id="@+id/intro_photo" android:layout_width="match_parent"
+            android:layout_height="248dp" android:layout_weight="1"
+            android:layout_marginTop="13dp" android:layout_marginBottom="8dp"
+            android:scaleType="fitCenter" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/intro_note" style="@style/MarketNote"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:paddingStart="24dp" android:paddingEnd="24dp" android:textSize="13sp"
+            android:gravity="center" />
+        <TextView android:id="@+id/intro_index" style="@style/MarketNote"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="9dp" android:textSize="10sp" />
+    </LinearLayout>
+</ScrollView>

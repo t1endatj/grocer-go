@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:gravity="center_horizontal"
+    android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="24dp"
+    android:paddingBottom="24dp">
+    <ImageView android:id="@+id/photo" android:layout_width="104dp" android:layout_height="104dp"
+        android:background="@drawable/bg_mint_pill" android:padding="16dp"
+        android:scaleType="fitCenter" android:importantForAccessibility="no" />
+    <TextView android:id="@+id/label" style="@style/MarketHeadline"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="16dp" android:textSize="21sp" android:gravity="center"
+        android:accessibilityHeading="true" />
+    <TextView android:id="@+id/note" style="@style/MarketNote"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:maxWidth="276dp" android:textSize="14sp"
+        android:lineSpacingExtra="2dp" android:gravity="center" />
+    <Button android:id="@+id/action" style="@style/MarketFloatingButton"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="18dp" android:minHeight="46dp"
+        android:paddingStart="22dp" android:paddingEnd="22dp"
+        android:stateListAnimator="@animator/shop_press" />
+</LinearLayout>

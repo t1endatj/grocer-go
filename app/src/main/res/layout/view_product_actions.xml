@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+    android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp"
+    android:paddingTop="5dp" android:paddingBottom="10dp"
+    android:clipChildren="false" android:clipToPadding="false">
+    <Button android:id="@+id/detail_add" style="@style/MarketFloatingButton"
+        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
+    <ImageButton android:id="@+id/detail_cart" style="@style/MarketFloatingRound"
+        android:layout_width="48dp" android:layout_height="48dp" android:layout_marginStart="8dp"
+        android:src="@drawable/ic_cart" android:contentDescription="Xem giỏ hàng" />
+</LinearLayout>

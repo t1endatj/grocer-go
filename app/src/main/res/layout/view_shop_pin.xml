@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:minHeight="58dp" android:orientation="horizontal" android:gravity="center_vertical"
+    android:paddingStart="12dp" android:paddingEnd="12dp"
+    android:paddingTop="6dp" android:paddingBottom="6dp">
+    <ImageView android:layout_width="34dp" android:layout_height="34dp"
+        android:background="@drawable/bg_mint_pill" android:src="@drawable/ic_shop"
+        android:padding="7dp" android:importantForAccessibility="no" />
+    <TextView android:id="@+id/label" style="@style/MarketBody" android:layout_width="0dp"
+        android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp"
+        android:layout_marginEnd="8dp" android:fontFamily="sans-serif-medium" />
+    <Button android:id="@+id/action" style="@style/MarketSecondary"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:minWidth="70dp" android:textSize="12sp" android:drawableStart="@drawable/ic_push_pin"
+        android:drawablePadding="5dp" android:stateListAnimator="@animator/shop_press" />
+</LinearLayout>

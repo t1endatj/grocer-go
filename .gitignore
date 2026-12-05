@@ -1,0 +1,24 @@
+# Android Studio and machine-specific settings
+/.idea/
+*.iml
+/local.properties
+
+# Gradle caches and build outputs
+.gradle/
+build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.apks
+
+# Local signing files
+*.jks
+*.keystore
+keystore.properties
+
+# OS metadata
+.DS_Store
+Thumbs.db
+local.properties
