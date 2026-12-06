@@ -3,7 +3,7 @@
 <LinearLayout android:id="@+id/app_header" android:layout_width="match_parent" android:layout_height="52dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="14dp" android:paddingEnd="14dp" android:clipChildren="false">
 <FrameLayout android:id="@+id/header_left" android:layout_width="48dp" android:layout_height="48dp" android:clipChildren="false" />
 <TextView android:id="@+id/header_title" style="@style/MarketSection" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" />
-<FrameLayout android:id="@+id/header_right" android:layout_width="48dp" android:layout_height="48dp" android:clipChildren="false" />
+<Space android:layout_width="48dp" android:layout_height="48dp" />
 </LinearLayout>
 <FrameLayout android:id="@+id/screen_host" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
 <LinearLayout android:id="@+id/app_footer" android:layout_width="match_parent"

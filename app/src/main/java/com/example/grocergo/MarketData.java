@@ -4,6 +4,7 @@ import java.text.Normalizer;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -11,15 +12,21 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-final class MarketData {
+public final class MarketData {
     static final String[] DEPARTMENTS = {"Tất cả", "Rau quả", "Thịt cá", "Đồ khô"};
     static final String[] SLOTS = {"08:30 – 09:30", "10:30 – 11:45", "16:00 – 17:30"};
     static final String[] PAYMENT = {"Ví đi chợ", "Thẻ Visa •••• 2486"};
     static final String[] STOCK = {"Tìm sạp khác", "Bỏ món hết hàng"};
 
-    static final class Product {
-        final int id, department, image, price, grams;
-        final String name, shop, origin, storage, description;
+    public static String[] departments() { return DEPARTMENTS.clone(); }
+    public static String[] deliverySlots() { return SLOTS.clone(); }
+    public static String[] stockOptions() { return STOCK.clone(); }
+    public static String[] paymentOptions() { return PAYMENT.clone(); }
+
+    public static final class Product {
+        public final int id, department, image, price, grams;
+        public final String name, origin, storage, description;
+        final String shop;
         final String[] preparation;
         final int[] fee;
         Product(int id, String name, int department, int image, int price, int grams, String shop,
@@ -39,77 +46,100 @@ final class MarketData {
         new Product(6,"Gạo thơm",3,R.drawable.market_rice,32000,1000,"Tiệm Gạo Hương Đồng","Đồng bằng sông Cửu Long","Đậy kín, để nơi khô ráo","Gạo hạt dài, cơm mềm và thơm nhẹ. Bán theo gói 1 kg.",new String[]{"Để nguyên"},new int[]{0})
     );
 
-    static Product product(int id) {
+    public static List<Product> catalog() { return Collections.unmodifiableList(CATALOG); }
+
+    public static Product product(int id) {
         for (Product product : CATALOG) if (product.id == id) return product;
         throw new IllegalArgumentException("Unknown product " + id);
     }
 
-    static List<String> shops() {
-        List<String> result = new ArrayList<>();
-        for (Product product : CATALOG) if (!result.contains(product.shop)) result.add(product.shop);
-        return result;
-    }
-
-    static final class Line {
+    public static final class Line {
         static final int MAX_QUANTITY=99;
-        final int productId, prep;
+        public final int productId;
+        final int prep, unitPrice;
         int quantity;
+        String note;
         Line(int productId, int prep, int quantity) {
+            this(productId,prep,quantity,"");
+        }
+        Line(int productId, int prep, int quantity, String note) {
+            this(productId,prep,quantity,note,MarketData.product(productId).price);
+        }
+        Line(int productId,int prep,int quantity,String note,int unitPrice) {
             Product item = MarketData.product(productId);
             if (prep < 0 || prep >= item.preparation.length || quantity < 1 || quantity > MAX_QUANTITY)
                 throw new IllegalArgumentException("Invalid cart line");
-            this.productId=productId; this.prep=prep; this.quantity=quantity;
+            this.productId=productId; this.prep=prep; this.quantity=quantity; this.note=note;
+            this.unitPrice=unitPrice;
         }
-        Product product() { return MarketData.product(productId); }
-        int grams() { return product().grams * quantity; }
-        int itemPrice() { return product().price * quantity; }
+        public String preparationNote() {
+            if(!note.trim().isEmpty()) return note.trim();
+            return prep==0?"":product().preparation[prep];
+        }
+        public Product product() { return MarketData.product(productId); }
+        public int quantity() { return quantity; }
+        public String note() { return note; }
+        public int grams() { return product().grams * quantity; }
+        int itemPrice() { return unitPrice * quantity; }
         int prepFee() { return product().fee[prep] * quantity; }
-        int price() { return itemPrice() + prepFee(); }
-        int priceAt(int actual) {
-            return (int) ((product().price * (long) actual + product().grams / 2) / product().grams) + prepFee();
+        public int price() { return itemPrice() + prepFee(); }
+        public int priceAt(int actual) {
+            return (int) ((unitPrice * (long) actual + product().grams / 2) / product().grams) + prepFee();
         }
-        int minWeight() { return product().department == 3 ? grams() : grams() * 90 / 100; }
-        int maxWeight() { return product().department == 3 ? grams() : grams() * 110 / 100; }
+        public int minWeight() { return product().department == 3 ? grams() : grams() * 90 / 100; }
+        public int maxWeight() { return product().department == 3 ? grams() : grams() * 110 / 100; }
         int sampleWeight() { return product().department == 3 ? grams() : grams() + grams() / 20; }
-        boolean validWeight(int grams) { return grams >= minWeight() && grams <= maxWeight(); }
-        String describe(int actual) {
-            return (actual > 0 ? "Cân " + weight(actual) : weight(grams()))
-                + (product().preparation.length > 1 ? " · " + product().preparation[prep] : "");
+        public boolean fixedWeight() { return minWeight()==maxWeight(); }
+        public boolean validWeight(int grams) { return grams >= minWeight() && grams <= maxWeight(); }
+        public String describe(int actual) {
+            return actual > 0 ? "Cân " + weight(actual) : weight(grams());
         }
     }
 
-    static final class Address {
-        final String name, street;
+    public static final class Address {
+        public final String name, street;
         final int tenths;
         Address(String name, String street, int tenths) { this.name=name; this.street=street; this.tenths=tenths; }
     }
 
-    static final class Listing {
-        final int id;
-        String name, prep;
-        int price, grams;
+    public static final class Listing {
+        static final String[] DEPARTMENTS={"Rau quả","Thịt cá","Đồ khô","Khác"};
+        static final String[] UNITS={"kg","g","mớ","con","gói"};
+        public final int id;
+        String name, unit;
+        int price, department;
         boolean available;
-        Listing(int id, String name, int price, int grams, String prep, boolean available) {
-            this.id=id; this.name=name; this.price=price; this.grams=grams; this.prep=prep; this.available=available;
+        Listing(int id,String name,int price,int department,String unit,boolean available) {
+            this.id=id; this.name=name; this.price=price; this.department=department;
+            this.unit=unit; this.available=available;
         }
+        public static String[] departments() { return DEPARTMENTS.clone(); }
+        public static String[] units() { return UNITS.clone(); }
+        public String name() { return name; }
+        public String unit() { return unit; }
+        public int price() { return price; }
+        public int department() { return department; }
+        public boolean isAvailable() { return available; }
     }
 
-    enum StopState {
+    public enum StopState {
         PENDING("Chờ nhận đơn"), ACCEPTED("Đang soạn"), READY("Sẵn sàng lấy"), PICKED("Đã lấy");
         final String label;
         StopState(String label) { this.label=label; }
         boolean ready() { return this == READY || this == PICKED; }
     }
 
-    enum Stage {
+    public enum Stage {
         PLACED("Đã nhận","Đã nhận đơn","Đơn của bạn đang được chuyển đến các sạp."),
-        PREPARING("Soạn hàng","Các sạp đang soạn hàng","Từng sạp chuẩn bị món theo số lượng và cách sơ chế đã chọn."),
+        PREPARING("Soạn hàng","Các sạp đang soạn hàng","Từng sạp chuẩn bị món theo số lượng và ghi chú bạn gửi."),
         COLLECTING("Gom món","Tài xế đang gom món","Tài xế ghé các điểm lấy để gom hàng vào một chuyến."),
         DELIVERING("Đang giao","Đang giao đến bạn","Các món đã được lấy và đang trên đường giao."),
         DELIVERED("Đã giao","Đã giao hàng","Các món trong đơn đã được bàn giao."),
         CANCELLED("Đã hủy","Đơn đã hủy","Tất cả các món trong đơn đều hết hàng.");
         final String label, title, detail;
         Stage(String label, String title, String detail) { this.label=label; this.title=title; this.detail=detail; }
+        public String title() { return title; }
+        public String detail() { return detail; }
     }
 
     enum ComplaintStatus {
@@ -119,95 +149,151 @@ final class MarketData {
     }
 
     static final class FeePolicy {
-        static final FeePolicy DEFAULT=new FeePolicy(15000,20,4000,3000,5000);
-        final int base, includedTenths, perKm, perStop, parking;
-        FeePolicy(int base,int includedTenths,int perKm,int perStop,int parking) {
-            this.base=base; this.includedTenths=includedTenths; this.perKm=perKm; this.perStop=perStop; this.parking=parking;
+        static final FeePolicy DEFAULT=new FeePolicy(15000,20,4000,3000);
+        final int base, includedTenths, perKm, perStop;
+        FeePolicy(int base,int includedTenths,int perKm,int perStop) {
+            this.base=base; this.includedTenths=includedTenths; this.perKm=perKm; this.perStop=perStop;
         }
     }
 
-    static final class Stop {
-        final String shop;
+    public static final class Stop {
+        public final String shop;
         final List<Integer> lines;
         StopState state = StopState.PENDING;
         int rating;
+        String review="";
         Stop(String shop, List<Integer> lines) { this.shop=shop; this.lines=lines; }
+        public List<Integer> lineIndexes() { return Collections.unmodifiableList(lines); }
+        public StopState state() { return state; }
+        public boolean isReady() { return state.ready(); }
+        public String statusLabel() { return state.label; }
+        public int rating() { return rating; }
+        public String review() { return review; }
     }
 
-    static final class Order {
+    public static final class Order {
         final int number, slot, stock, payment;
         final Address address;
         final FeePolicy fees;
         final List<Line> lines = new ArrayList<>();
         final List<Stop> stops = new ArrayList<>();
-        final int[] weights;
+        final int[] weights, actualPrices;
         final boolean[] proofs;
+        final String[] scalePhotos;
         final String[] assignedShops;
         final boolean[] cancelledLines;
-        boolean claimed, delivered, incidentPhoto, complaintPhoto;
-        String incident="", reply="", complaint="";
+        boolean claimed, delivered, complaintPhoto;
+        String complaint="", deliveryPhoto="";
         String dispatchDriver="";
         ComplaintStatus complaintStatus=ComplaintStatus.PENDING;
         int refundLine=-1, refundAmount;
         final Set<String> paidShops=new LinkedHashSet<>();
         int driverRating;
+        String driverReview="";
 
         Order(int number,List<Line> lines,Address address,int slot,int stock,int payment,FeePolicy fees) {
             this.number=number; this.address=address; this.slot=slot; this.stock=stock; this.payment=payment;
             this.fees=fees;
-            for (Line line : lines) this.lines.add(new Line(line.productId,line.prep,line.quantity));
+            for (Line line : lines) this.lines.add(new Line(line.productId,line.prep,line.quantity,line.note.trim(),line.unitPrice));
             int count=lines.size();
             weights=new int[count];
+            actualPrices=new int[count];
             proofs=new boolean[count];
+            scalePhotos=new String[count];
+            Arrays.fill(scalePhotos,"");
             assignedShops=new String[count];
             cancelledLines=new boolean[count];
             for(int i=0;i<count;i++) assignedShops[i]=lines.get(i).product().shop;
             rebuildStops();
         }
-        String code() { return "#DC"+number; }
-        String window() { return "Ngày mai · " + SLOTS[slot]; }
-        String otp() { return String.format(Locale.ROOT, "%04d", number * 37L % 10000); }
-        int readyCount() { int n=0; for (Stop stop : stops) if (stop.state.ready()) n++; return n; }
-        int pickedCount() { int n=0; for (Stop stop : stops) if (stop.state == StopState.PICKED) n++; return n; }
-        boolean allReady() { return !stops.isEmpty() && readyCount() == stops.size(); }
-        int nextPickup() {
+        public int number() { return number; }
+        public Address address() { return address; }
+        public List<Stop> stops() { return Collections.unmodifiableList(stops); }
+        public int lineCount() { return lines.size(); }
+        public Line line(int index) { return lines.get(index); }
+        public boolean isCancelledLine(int index) { return cancelledLines[index]; }
+        public int weighedGrams(int index) { return weights[index]; }
+        public int enteredPrice(int index) { return actualPrices[index]; }
+        public String assignedShop(int index) { return assignedShops[index]; }
+        public boolean hasScalePhoto(int index) { return proofs[index]; }
+        public String scalePhoto(int index) { return scalePhotos[index]; }
+        public boolean isClaimed() { return claimed; }
+        public boolean isDelivered() { return delivered; }
+        public boolean hasDeliveryPhoto() { return !deliveryPhoto.isEmpty(); }
+        public String deliveryPhoto() { return deliveryPhoto; }
+        public String driverName() { return dispatchDriver; }
+        public String stockOption() { return STOCK[stock]; }
+        public String paymentLabel() { return PAYMENT[payment]; }
+        public String complaint() { return complaint; }
+        public String complaintStatusLabel() { return complaintStatus.label; }
+        public boolean hasComplaintPhoto() { return complaintPhoto; }
+        public int refundAmount() { return refundAmount; }
+        public int driverRating() { return driverRating; }
+        public String driverReview() { return driverReview; }
+
+        public String code() { return "#DC"+number; }
+        public String window() { return "Ngày mai · " + SLOTS[slot]; }
+        public int pickedCount() { int n=0; for (Stop stop : stops) if (stop.state == StopState.PICKED) n++; return n; }
+        public boolean allReady() { return !stops.isEmpty() && stops.stream().allMatch(Stop::isReady); }
+        public boolean isReviewed() {
+            if(driverRating>0) return true;
+            for(Stop stop:stops) if(stop.rating>0) return true;
+            return false;
+        }
+        public int nextPickup() {
             for (int i=0;i<stops.size();i++) if (stops.get(i).state != StopState.PICKED) return i;
             return -1;
         }
-        Stage stage() {
+        public Stage stage() {
             if (stops.isEmpty()) return Stage.CANCELLED;
             if (delivered) return Stage.DELIVERED;
             if (claimed) return nextPickup() == -1 ? Stage.DELIVERING : Stage.COLLECTING;
             for (Stop stop : stops) if (stop.state != StopState.PENDING) return Stage.PREPARING;
             return Stage.PLACED;
         }
-        boolean canReady(int stop) {
+        public boolean canReady(int stop) {
             if (stops.get(stop).state != StopState.ACCEPTED) return false;
             for (int line : stops.get(stop).lines) {
-                if (!lines.get(line).validWeight(weights[line])) return false;
+                if (!lines.get(line).validWeight(weights[line]) || actualPrices[line]<=0) return false;
             }
             return !exceedsHold();
         }
         void accept(int stop) { if (stops.get(stop).state == StopState.PENDING) stops.get(stop).state=StopState.ACCEPTED; }
         void weigh(int stop, int line, int grams) {
-            if (stops.get(stop).state == StopState.ACCEPTED && stops.get(stop).lines.contains(line)) {
-                weights[line]=grams;
+            if(canEditMeasurement(stop,line)) weights[line]=grams;
+        }
+        void setActualPrice(int stop,int line,int amount) {
+            if(canEditMeasurement(stop,line)) actualPrices[line]=Math.max(0,amount);
+        }
+        private boolean canEditMeasurement(int stop,int line) {
+            Stop target=stops.get(stop);
+            return target.state==StopState.ACCEPTED && target.lines.contains(line);
+        }
+        void fillSampleMeasurements(int stop) {
+            Stop target=stops.get(stop);
+            if(target.state!=StopState.ACCEPTED) return;
+            for(int i:target.lines) {
+                Line line=lines.get(i);
+                weights[i]=line.sampleWeight();
+                if(actualPrices[i]==0) actualPrices[i]=line.priceAt(weights[i]);
             }
         }
-        void sampleWeights(int stop) {
-            for (int i : stops.get(stop).lines) weigh(stop,i,lines.get(i).sampleWeight());
+
+        boolean markReady(int stop) {
+            if(!canReady(stop)) return false;
+            stops.get(stop).state=StopState.READY;
+            return true;
         }
-        void markReady(int stop) { if (canReady(stop)) stops.get(stop).state=StopState.READY; }
-        void claim() { if (allReady()) claimed=true; }
+
         void pickup(int stop) {
-            if (stage() == Stage.COLLECTING && nextPickup() == stop && stops.get(stop).state == StopState.READY)
+            if(claimed && !delivered && stop>=0 && nextPickup()==stop && stops.get(stop).state==StopState.READY)
                 stops.get(stop).state=StopState.PICKED;
         }
-        void handoff(String otp) { if (stage()==Stage.DELIVERING && otp().equals(otp)) delivered=true; }
-        int actual(int line) {
-            return lines.get(line).priceAt(weights[line]);
+        void finishDelivery() { if(stage()==Stage.DELIVERING && !deliveryPhoto.isEmpty()) delivered=true; }
+        public int actual(int line) {
+            return actualPrices[line]>0?actualPrices[line]:lines.get(line).priceAt(weights[line]);
         }
-        int total() {
+        public int total() {
             Quote quote=currentQuote();
             if (!allReady()) return quote.total();
             int price=quote.delivery;
@@ -215,22 +301,17 @@ final class MarketData {
             return price;
         }
 
-        int hold() { return quote(lines,address,fees).hold(); }
+        public int hold() { return quote(lines,address,fees).hold(); }
 
-        int parkingAllowance() {
-            for(Stop stop:stops) if(stop.shop.startsWith("Sạp ")) return fees.parking;
-            return 0;
-        }
-
-        Quote currentQuote() {
+        public Quote currentQuote() {
             List<Line> active=new ArrayList<>();
             for(int i=0;i<lines.size();i++) if(!cancelledLines[i]) active.add(lines.get(i));
             return quote(active,address,stops.size(),fees);
         }
 
-        boolean changedShop(int line) { return !assignedShops[line].equals(lines.get(line).product().shop); }
+        public boolean changedShop(int line) { return !assignedShops[line].equals(lines.get(line).product().shop); }
 
-        boolean canReportStock(int stop,int line) {
+        public boolean canReportStock(int stop,int line) {
             Stop pickup=stops.get(stop);
             return !claimed && !pickup.state.ready() && pickup.lines.contains(line);
         }
@@ -238,7 +319,9 @@ final class MarketData {
         void reportStock(int stop,int line) {
             if(!canReportStock(stop,line)) return;
             weights[line]=0;
+            actualPrices[line]=0;
             proofs[line]=false;
+            scalePhotos[line]="";
             if(stock==1 || changedShop(line)) {
                 cancelledLines[line]=true;
             } else {
@@ -261,32 +344,34 @@ final class MarketData {
                 if(old!=null) {
                     stop.state=old.state.ready() && !old.lines.equals(stop.lines) ? StopState.ACCEPTED : old.state;
                     stop.rating=old.rating;
+                    stop.review=old.review;
                 }
                 stops.add(stop);
             }
         }
 
-        boolean exceedsHold() {
-            int total=currentQuote().delivery;
+        public boolean exceedsHold() {
+            long total=currentQuote().delivery;
             for(Stop stop:stops) {
                 for(int index:stop.lines) {
                     Line line=lines.get(index);
-                    boolean useWeight=stop.state.ready() || line.validWeight(weights[index]);
-                    total+=useWeight?actual(index):line.price();
+                    boolean hasActual=actualPrices[index]>0 || stop.state.ready() || line.validWeight(weights[index]);
+                    total+=hasActual?actual(index):line.price();
                 }
             }
             return total>hold();
         }
     }
 
-    static final class Quote {
-        final int goods, prep, distance, stops, delivery;
+    public static final class Quote {
+        public final int goods, delivery;
+        final int prep, distance, stops;
         Quote(int goods, int prep, int distance, int stops, int delivery) {
             this.goods=goods; this.prep=prep; this.distance=distance; this.stops=stops; this.delivery=delivery;
         }
-        int total() { return goods+prep+delivery; }
-        int hold() { return (int) ((total()*115L+99)/100); }
-        String route() { return distance/10 + "," + distance%10 + " km · " + stops + " điểm lấy"; }
+        public int total() { return goods+prep+delivery; }
+        public int hold() { return (int) ((total()*115L+99)/100); }
+        public String route() { return distance/10 + "," + distance%10 + " km · " + stops + " điểm lấy"; }
     }
 
     private static Map<String,List<Integer>> grouped(List<Line> lines) {
@@ -330,17 +415,17 @@ final class MarketData {
         return order;
     }
 
-    static String money(int amount) { return NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(amount)+"đ"; }
-    static String weight(int grams) {
+    public static String money(int amount) { return NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(amount)+"đ"; }
+    public static String weight(int grams) {
         if(grams<1000) return grams+" g";
         int remainder=grams%1000;
         return grams/1000+(remainder==0?"":","+String.format(Locale.ROOT,"%03d",remainder).replaceFirst("0+$",""))+" kg";
     }
-    static String searchKey(String value) {
+    public static String searchKey(String value) {
         return Normalizer.normalize(value.toLowerCase(Locale.ROOT),Normalizer.Form.NFD).replaceAll("\\p{M}+","").replace('đ','d');
     }
-    static String digits(CharSequence value) { return value.toString().replaceAll("[^0-9]",""); }
-    static int number(CharSequence value) {
+    public static String digits(CharSequence value) { return value.toString().replaceAll("[^0-9]",""); }
+    public static int number(CharSequence value) {
         try { return Integer.parseInt(digits(value)); } catch (NumberFormatException error) { return 0; }
     }
 

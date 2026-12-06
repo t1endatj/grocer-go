@@ -45,7 +45,7 @@ public final class TabDock extends FrameLayout {
     }
 
     void slideFrom(TabDock previous) {
-        if (previous != null && previous.tabs.getChildCount() == tabs.getChildCount()
+        if (previous != null && getTag().equals(previous.getTag())
                 && previous.indicator.getWidth() > 0) {
             startX = previous.indicator.getX();
         }

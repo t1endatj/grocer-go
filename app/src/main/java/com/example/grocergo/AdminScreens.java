@@ -22,18 +22,18 @@ final class AdminScreens {
     private static final int TK_DECIMAL=TK_NUM|InputType.TYPE_NUMBER_FLAG_DECIMAL;
     private final MainActivity app;
     private final MarketViews ui;
-    private final DemoStore data;
+    private final DemoOrders orders;
     private final AdminStore state;
     private int partnerFilter;
     private int editingArea=-2;
 
     AdminScreens(MainActivity app) {
-        this.app=app; ui=app.ui; data=app.data; state=data.admin;
+        this.app=app; ui=app.ui; orders=app.data.orders(); state=app.data.admin;
     }
 
     void orders() {
         int active=0, delivered=0, awaiting=0;
-        for(Order order:data.orders) {
+        for(Order order:orders.history()) {
             if(order.delivered) delivered++;
             else if(order.stage()!=Stage.CANCELLED) active++;
             if(!order.complaint.isEmpty() && order.complaintStatus==ComplaintStatus.PENDING) awaiting++;
@@ -48,9 +48,10 @@ final class AdminScreens {
         ui.link(tools,"Cảnh báo","Giá bất thường và dấu hiệu gian lận",R.drawable.ic_order,() -> app.navigate(ADMIN_ALERTS));
         ui.link(tools,"Khiếu nại và hoàn tiền","Xử lý yêu cầu trên đơn đã giao",R.drawable.ic_chat,() -> app.navigate(ADMIN_COMPLAINTS));
         ui.link(tools,"Đối soát và chi trả","Tiền hàng, hoa hồng và khấu trừ hoàn",R.drawable.ic_card,() -> app.navigate(ADMIN_PAYOUTS));
+        ui.button(tools,"Đăng xuất",app::logout,true);
         LinearLayout items=app.slot(R.id.items);
         ui.heading(items,"Đơn đã đặt trên Android","",null);
-        for(Order order:data.orders) {
+        for(Order order:orders.history()) {
             String detail=order.stage().label+" · "+order.window()+" · "+money(order.total());
             ui.link(items,order.code(),detail,R.drawable.ic_order,() -> inspectOrder(order));
         }
@@ -161,12 +162,11 @@ final class AdminScreens {
         Field included=decimal(card,"Km có trong phí cơ bản",fees.includedTenths);
         Field perKm=integer(card,"Phí mỗi km vượt (đ)",fees.perKm,6);
         Field perStop=integer(card,"Phí mỗi điểm lấy thêm (đ)",fees.perStop,6);
-        Field parking=integer(card,"Hỗ trợ gửi xe (đ)",fees.parking,6);
         Field gap=decimal(card,"Khoảng cách tối đa giữa điểm lấy (km)",state.maxGapTenths);
         Field rotation=integer(card,"Tỷ lệ xoay vòng cho sạp mới (%)",state.rotationPercent,3);
         ui.note(card,"Khoảng cách và tỷ lệ xoay vòng là cấu hình mẫu cho bộ phân đơn.");
         Button save=ui.button(card,"Lưu quy tắc mẫu",() -> {
-            state.fees=feesFrom(base,included,perKm,perStop,parking);
+            state.fees=feesFrom(base,included,perKm,perStop);
             state.maxGapTenths=tenths(gap.value());
             state.rotationPercent=number(rotation.value());
             state.save();
@@ -174,19 +174,19 @@ final class AdminScreens {
         });
         Address sample=new Address("Nhà mẫu","Thảo Điền",24);
         Runnable validate=() -> {
-            FeePolicy candidate=feesFrom(base,included,perKm,perStop,parking);
+            FeePolicy candidate=feesFrom(base,included,perKm,perStop);
             boolean valid=candidate!=null && tenths(gap.value())>=1 && tenths(gap.value())<=200
                 && !rotation.value().isEmpty() && number(rotation.value())<=100;
             save.setEnabled(valid);
             perStop.helper(valid?"Ví dụ 2,9 km, hai điểm lấy: "+money(tripFee(sample,2,candidate)):"",false,ui.color(R.color.muted));
         };
-        watch(validate,base,included,perKm,perStop,parking,gap,rotation);
+        watch(validate,base,included,perKm,perStop,gap,rotation);
     }
 
-    private FeePolicy feesFrom(Field base,Field included,Field perKm,Field perStop,Field parking) {
+    private FeePolicy feesFrom(Field base,Field included,Field perKm,Field perStop) {
         int km=tenths(included.value());
-        if(km<0 || km>300 || base.value().isEmpty() || perKm.value().isEmpty() || perStop.value().isEmpty() || parking.value().isEmpty()) return null;
-        return new FeePolicy(number(base.value()),km,number(perKm.value()),number(perStop.value()),number(parking.value()));
+        if(km<0 || km>300 || base.value().isEmpty() || perKm.value().isEmpty() || perStop.value().isEmpty()) return null;
+        return new FeePolicy(number(base.value()),km,number(perKm.value()),number(perStop.value()));
     }
 
     void alerts() {
@@ -222,7 +222,7 @@ final class AdminScreens {
         ui.hero(app.slot(R.id.hero),"Đơn trên điện thoại","Khiếu nại và hoàn tiền",
             "Chọn món bị ảnh hưởng và duyệt khoản hoàn mẫu.",R.drawable.ic_chat);
         LinearLayout items=app.slot(R.id.items);
-        for(Order order:data.orders) if(!order.complaint.isEmpty()) {
+        for(Order order:orders.history()) if(!order.complaint.isEmpty()) {
             LinearLayout card=ui.card(items);
             ui.title(card,order.code());
             ui.note(card,order.complaint);
@@ -272,7 +272,7 @@ final class AdminScreens {
     void payouts() {
         ui.hero(app.slot(R.id.hero),"Đối soát mẫu","Chi trả gian hàng","Tiền hàng sau cân, hoa hồng 5% và khoản hoàn đã duyệt.",R.drawable.ic_card);
         Map<String,Settlement> byShop=new LinkedHashMap<>();
-        for(Order order:data.orders) if(order.delivered) {
+        for(Order order:orders.history()) if(order.delivered) {
             for(Stop stop:order.stops) {
                 Settlement account=byShop.computeIfAbsent(stop.shop,name -> new Settlement());
                 if(order.paidShops.contains(stop.shop)) {

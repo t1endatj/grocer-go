@@ -34,16 +34,12 @@
                 android:background="@drawable/bg_shop_control" android:src="@drawable/ic_bell"
                 android:contentDescription="Cập nhật đơn hàng" />
         </LinearLayout>
-        <TextView android:id="@+id/saved_title" style="@style/MarketHeadline"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="24dp" android:accessibilityHeading="true"
-            android:text="Món đã lưu" android:visibility="gone" />
         <LinearLayout android:id="@+id/categories" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:orientation="horizontal"
             android:layout_marginStart="16dp" android:layout_marginEnd="16dp"
             android:layout_marginTop="22dp" android:layout_marginBottom="20dp"
             android:clipChildren="false" />
-        <LinearLayout android:id="@+id/shop_search_bar"
+        <LinearLayout
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical"
             android:paddingEnd="3dp" android:clipChildren="false" android:clipToPadding="false"

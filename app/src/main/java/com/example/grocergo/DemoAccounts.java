@@ -1,0 +1,106 @@
+package com.example.grocergo;
+
+import java.util.LinkedHashSet;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+public final class DemoAccounts {
+    static final String SAMPLE_OTP="123456";
+
+    public enum Role {
+        CUSTOMER("Khách hàng"), SELLER("Người bán"), DRIVER("Tài xế"), ADMIN("Admin");
+        public final String label;
+        Role(String label) { this.label=label; }
+    }
+
+    private final AdminStore admin;
+    private final Runnable persist;
+    private final Set<String> customers=new LinkedHashSet<>();
+    private String phone="";
+
+    DemoAccounts(AdminStore admin,Runnable persist) {
+        this.admin=admin;
+        this.persist=persist;
+    }
+
+    public String phone() { return phone; }
+    public boolean isSignedIn() { return !phone.isEmpty(); }
+    public boolean isAdmin() { return AdminStore.SAMPLE_PHONE.equals(phone); }
+    public String[] demoAccounts() { return admin.demoNames(); }
+    public String demoPhone(int index) { return AdminStore.demoPhone(index); }
+
+    boolean hasAccount(String number) {
+        return AdminStore.SAMPLE_PHONE.equals(number) || AdminStore.demoPhone(0).equals(number)
+            || admin.partnerForPhone(number)!=null || customers.contains(number);
+    }
+
+    public Role role() {
+        if(isAdmin()) return Role.ADMIN;
+        AdminStore.Partner partner=partner();
+        return partner==null?Role.CUSTOMER:partner.driver?Role.DRIVER:Role.SELLER;
+    }
+
+    public boolean awaitsApproval() {
+        AdminStore.Partner partner=partner();
+        return partner!=null && partner.status!=AdminStore.PartnerStatus.APPROVED;
+    }
+
+    public boolean approvalRejected() {
+        AdminStore.Partner partner=partner();
+        return partner!=null && partner.status==AdminStore.PartnerStatus.REJECTED;
+    }
+
+    public String partnerName() {
+        AdminStore.Partner partner=partner();
+        return partner==null?"":partner.name;
+    }
+
+    AdminStore.Partner partner() { return admin.partnerForPhone(phone); }
+
+    boolean login(String number,String code) {
+        if(!validPhone(number) || !SAMPLE_OTP.equals(code) || !hasAccount(number)) return false;
+        startSession(number);
+        return true;
+    }
+
+    static boolean validPhone(String number) { return number.matches("0[0-9]{9}"); }
+
+    String registrationError(String number,Role role) {
+        if(role==Role.ADMIN) return AdminStore.SAMPLE_PHONE.equals(number)?"":"Admin mẫu dùng số "+AdminStore.SAMPLE_PHONE+".";
+        if(hasAccount(number)) return "Số này đã có tài khoản. Hãy dùng Đăng nhập.";
+        return "";
+    }
+
+    boolean register(String number,String code,Role role,String name,String detail) {
+        if(!validPhone(number) || !SAMPLE_OTP.equals(code) || !registrationError(number,role).isEmpty()) return false;
+        if(role==Role.CUSTOMER) customers.add(number);
+        else if(role==Role.SELLER || role==Role.DRIVER) admin.registerPartner(number,name,detail,role==Role.DRIVER);
+        startSession(number);
+        return true;
+    }
+
+    void logout() { startSession(""); }
+
+    private void startSession(String number) {
+        phone=number;
+        persist.run();
+    }
+
+    void writeState(JSONObject state) throws JSONException {
+        state.put("phone",phone).put("customers",new JSONArray(customers));
+    }
+
+    void restoreState(JSONObject state) throws JSONException {
+        phone=state.optString("phone");
+        JSONArray saved=state.optJSONArray("customers");
+        if(saved!=null) for(int i=0;i<saved.length();i++) customers.add(saved.getString(i));
+        if(isSignedIn() && role()==Role.CUSTOMER) customers.add(phone);
+    }
+
+    void reset() {
+        customers.clear();
+        phone="";
+    }
+}

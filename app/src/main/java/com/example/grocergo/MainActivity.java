@@ -1,6 +1,7 @@
 package com.example.grocergo;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Insets;
 import android.os.Build;
@@ -10,34 +11,42 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
-import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
+import com.example.grocergo.ui.OrderPhotoPicker;
+import com.example.grocergo.ui.account.AccountScreens;
+import com.example.grocergo.ui.account.RegistrationScreen;
+import com.example.grocergo.ui.cart.CartScreen;
+import com.example.grocergo.ui.driver.DriverScreens;
+import com.example.grocergo.ui.orders.OrderScreens;
+import com.example.grocergo.ui.seller.SellerScreens;
+import com.example.grocergo.ui.shop.ShopScreen;
+import com.example.grocergo.ui.welcome.WelcomeScreen;
 
 import static com.example.grocergo.MarketData.*;
 import static com.example.grocergo.MarketViews.get;
 
 public final class MainActivity extends Activity {
-    static final String SAMPLE_OTP="123456";
-    enum Page {
+    public enum Page {
         WELCOME(R.layout.screen_welcome,""),
         SHOP(R.layout.screen_shop,""), PRODUCT(R.layout.screen_product,"Chi tiết món"),
         CART(R.layout.screen_cart,"Giỏ hàng"), CHECKOUT(R.layout.screen_checkout,"Xác nhận đặt đơn"),
         TRACKING(R.layout.screen_tracking,"Theo dõi đơn"), ORDERS(R.layout.screen_orders,"Đơn hàng"),
-        INCIDENT(R.layout.screen_hero_items,"Xử lý sự cố"), RECEIPT(R.layout.screen_receipt,"Biên nhận"),
+        RECEIPT(R.layout.screen_receipt,"Biên nhận"),
         ACCOUNT(R.layout.screen_account,"Tài khoản"), ADDRESSES(R.layout.screen_addresses,"Địa chỉ giao hàng"),
         WALLET(R.layout.screen_hero_items,"Ví và thanh toán"), COMPLAINT(R.layout.screen_hero_items,"Khiếu nại"),
         REVIEW(R.layout.screen_hero_items,"Đánh giá"), LOGIN(R.layout.screen_hero_items,"Đăng nhập"),
-        OTP(R.layout.screen_hero_items,"Xác thực OTP"),
+        OTP(R.layout.screen_hero_items,"Xác thực OTP"), REGISTER(R.layout.screen_hero_items,"Đăng ký"),
+        APPROVAL(R.layout.screen_hero_items,"Trạng thái hồ sơ"),
         SELLER(R.layout.screen_hero_items_tools,"Đơn con của gian hàng"), SELLER_DETAIL(R.layout.screen_hero_items_tools,"Chi tiết đơn con"),
         SELLER_WEIGH(R.layout.screen_hero_tools_items,"Cân hàng và ảnh cân"),
         SELLER_PROFILE(R.layout.screen_hero_items,"Hồ sơ gian hàng"), SELLER_CATALOG(R.layout.screen_seller_catalog,"Danh mục và tồn kho"),
         SELLER_EDIT(R.layout.screen_hero_items,"Mặt hàng"), SELLER_EARNINGS(R.layout.screen_hero_items,"Tiền hàng và chi trả"),
         DRIVER(R.layout.screen_hero_items_tools,"Nhận chuyến"), DRIVER_ROUTE(R.layout.screen_hero_tools_items,"Tuyến giao"),
-        DRIVER_HANDOFF(R.layout.screen_hero_items,"Bàn giao"), DRIVER_INCIDENT(R.layout.screen_hero_items,"Báo sự cố"),
+        DRIVER_HANDOFF(R.layout.screen_hero_items,"Bàn giao"),
         DRIVER_PROFILE(R.layout.screen_hero_items,"Hồ sơ tài xế"), DRIVER_HISTORY(R.layout.screen_hero_items,"Lịch sử và thu nhập"),
         ADMIN_ORDERS(R.layout.screen_hero_tools_items,"Quản trị viên"),
         ADMIN_PARTNERS(R.layout.screen_hero_tools_items,"Duyệt đối tác"),
@@ -52,43 +61,51 @@ public final class MainActivity extends Activity {
         boolean seller() { return ordinal()>=SELLER.ordinal() && ordinal()<=SELLER_EARNINGS.ordinal(); }
         boolean driver() { return ordinal()>=DRIVER.ordinal() && ordinal()<=DRIVER_HISTORY.ordinal(); }
         boolean admin() { return ordinal()>=ADMIN_ORDERS.ordinal(); }
-        boolean orderPage() { return this==TRACKING || this==INCIDENT || this==RECEIPT || this==COMPLAINT || this==REVIEW; }
+        boolean orderPage() { return this==TRACKING || this==RECEIPT || this==COMPLAINT || this==REVIEW; }
     }
 
     DemoStore data;
+    private DemoAccounts accounts;
+    private DemoOrders orderData;
     MarketViews ui;
-    View screen;
-    Page page;
-    Page cartBack=Page.SHOP, ordersBack=Page.SHOP, walletBack=Page.ACCOUNT, introBack=Page.SHOP, addressBack=Page.ACCOUNT;
-    int productId=1, quantity=1, preparation, department, introStep, orderId, stopIndex, orderFilter;
-    int editingAddress=-2, editingListing=-1;
-    String query="", otpPhone="";
-    boolean onlySaved, expanded;
+    private View screen;
+    private Page page;
+    private Page cartBack=Page.SHOP, ordersBack=Page.SHOP, walletBack=Page.ACCOUNT, introBack=Page.LOGIN, addressBack=Page.ACCOUNT;
+    private int orderId, stopIndex;
+    private OrderPhotoPicker photoPicker;
+    private String otpPhone="";
+    private Bundle registrationDraft;
     private SharedPreferences preferences;
     private View root;
-    private FrameLayout host, headerLeft, headerRight;
+    private FrameLayout host, headerLeft;
     private LinearLayout header, footer;
     private TextView headerTitle;
-    private ShoppingScreens shopping;
-    private CustomerScreens customer;
-    private OperatorScreens operator;
+    private WelcomeScreen welcomeScreen;
+    private ShopScreen shopScreen;
+    private CartScreen cartScreen;
+    private OrderScreens orderScreens;
+    private AccountScreens accountScreens;
+    private RegistrationScreen registrationScreen;
+    private SellerScreens sellerScreens;
+    private DriverScreens driverScreens;
     private AdminScreens admin;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         preferences=getSharedPreferences("grocergo_demo",MODE_PRIVATE);
         data=new DemoStore(preferences);
-        page=data.isAdmin()?Page.ADMIN_ORDERS:preferences.getBoolean("intro_seen",false)?Page.SHOP:Page.WELCOME;
-        orderId=data.orders.get(0).number;
+        accounts=data.accounts();
+        orderData=data.orders();
+        page=accounts.isSignedIn() || preferences.getBoolean("intro_seen",false)?homePage():Page.WELCOME;
+        orderId=orderData.latestNumber();
         if(state!=null) {
-            page=Page.valueOf(state.getString("page",page.name()));
-            productId=state.getInt("product",1); quantity=state.getInt("quantity",1); preparation=state.getInt("prep");
+            String savedPage=state.getString("page",page.name());
+            if(savedPage.equals("INCIDENT")) page=Page.TRACKING;
+            else if(savedPage.equals("DRIVER_INCIDENT")) page=Page.DRIVER_ROUTE;
+            else page=Page.valueOf(savedPage);
             orderId=state.getInt("order",orderId); stopIndex=state.getInt("stop");
-            orderFilter=state.getInt("orderFilter");
-            introStep=state.getInt("intro"); department=state.getInt("department");
-            editingAddress=state.getInt("address",-2); editingListing=state.getInt("listing",-1);
-            onlySaved=state.getBoolean("onlySaved"); expanded=state.getBoolean("expanded");
-            query=state.getString("query",""); otpPhone=state.getString("otpPhone","");
+            otpPhone=state.getString("otpPhone","");
+            registrationDraft=state.getBundle("registrationDraft");
             cartBack=Page.valueOf(state.getString("cartBack",cartBack.name()));
             ordersBack=Page.valueOf(state.getString("ordersBack",ordersBack.name()));
             walletBack=Page.valueOf(state.getString("walletBack",walletBack.name()));
@@ -100,15 +117,27 @@ public final class MainActivity extends Activity {
         root.setSaveFromParentEnabled(false);
         prepareInsets(root);
         ui=new MarketViews(this);
+        photoPicker=new OrderPhotoPicker(this,ui);
+        if(state!=null) photoPicker.restoreState(state);
         host=findViewById(R.id.screen_host);
         footer=findViewById(R.id.app_footer);
         header=findViewById(R.id.app_header);
         headerLeft=findViewById(R.id.header_left);
-        headerRight=findViewById(R.id.header_right);
         headerTitle=findViewById(R.id.header_title);
-        shopping=new ShoppingScreens(this);
-        customer=new CustomerScreens(this);
-        operator=new OperatorScreens(this);
+        welcomeScreen=new WelcomeScreen(ui);
+        shopScreen=new ShopScreen(ui,data,this);
+        if(state!=null) shopScreen.restoreState(state);
+        cartScreen=new CartScreen(ui,data,this);
+        orderScreens=new OrderScreens(ui,data,this);
+        accountScreens=new AccountScreens(ui,data,this);
+        registrationScreen=new RegistrationScreen(this,ui,accounts);
+        sellerScreens=new SellerScreens(ui,data,this);
+        driverScreens=new DriverScreens(ui,data,this);
+        if(state!=null) {
+            orderScreens.setOrderFilter(state.getInt("orderFilter"));
+            accountScreens.setEditingAddress(state.getInt("address",accountScreens.editingAddress()));
+            sellerScreens.setEditingListing(state.getInt("listing",-1));
+        }
         admin=new AdminScreens(this);
         if(Build.VERSION.SDK_INT>=33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::back);
@@ -149,24 +178,21 @@ public final class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("page",page.name());
-        state.putInt("product",productId); state.putInt("quantity",quantity); state.putInt("prep",preparation);
+        shopScreen.saveState(state);
         state.putInt("order",orderId); state.putInt("stop",stopIndex);
-        state.putInt("orderFilter",orderFilter);
-        state.putInt("intro",introStep); state.putInt("department",department);
-        state.putInt("address",editingAddress); state.putInt("listing",editingListing);
-        state.putBoolean("onlySaved",onlySaved); state.putBoolean("expanded",expanded);
-        state.putString("query",query); state.putString("otpPhone",otpPhone);
+        photoPicker.saveState(state);
+        state.putInt("orderFilter",orderScreens.orderFilter());
+        state.putInt("address",accountScreens.editingAddress()); state.putInt("listing",sellerScreens.editingListing());
+        state.putString("otpPhone",otpPhone);
+        state.putBundle("registrationDraft",registrationDraft);
         state.putString("cartBack",cartBack.name()); state.putString("ordersBack",ordersBack.name());
         state.putString("walletBack",walletBack.name()); state.putString("introBack",introBack.name());
         state.putString("addressBack",addressBack.name());
     }
 
-    void render(int scrollY) {
-        if(page.admin() && !data.isAdmin()) {
-            otpPhone=AdminStore.SAMPLE_PHONE;
-            page=Page.LOGIN;
-        }
-        pageColors(page==Page.WELCOME && introStep==0);
+    public void render(int scrollY) {
+        if(!canOpen(page)) page=homePage();
+        pageColors(page==Page.WELCOME);
         TabDock previousDock=get(footer,R.id.tab_dock);
         installScreen();
         bindHeader();
@@ -176,11 +202,34 @@ public final class MainActivity extends Activity {
         if(scrollY>0 && scroll!=null) scroll.post(() -> scroll.scrollTo(0,scrollY));
     }
 
+    private Page homePage() {
+        if(!accounts.isSignedIn()) return Page.LOGIN;
+        if(accounts.awaitsApproval()) return Page.APPROVAL;
+        switch(accounts.role()) {
+            case ADMIN: return Page.ADMIN_ORDERS;
+            case SELLER: return Page.SELLER;
+            case DRIVER: return Page.DRIVER;
+            default: return Page.SHOP;
+        }
+    }
+
+    private boolean canOpen(Page target) {
+        if(target==Page.WELCOME || target==Page.LOGIN || target==Page.REGISTER || target==Page.OTP) return true;
+        if(!accounts.isSignedIn()) return false;
+        if(accounts.awaitsApproval()) return target==Page.APPROVAL;
+        if(target==Page.APPROVAL) return false;
+        switch(accounts.role()) {
+            case ADMIN: return target.admin();
+            case SELLER: return target.seller();
+            case DRIVER: return target.driver();
+            default: return !target.admin() && !target.seller() && !target.driver();
+        }
+    }
+
     private void installScreen() {
         host.removeAllViews();
         footer.removeAllViews();
         headerLeft.removeAllViews();
-        headerRight.removeAllViews();
         screen=ui.inflate(page.layout,host);
         host.addView(screen);
     }
@@ -196,35 +245,35 @@ public final class MainActivity extends Activity {
 
     private void renderPage() {
         switch(page) {
-            case WELCOME: shopping.welcome(); break;
-            case SHOP: shopping.shop(); break;
-            case PRODUCT: shopping.product(); break;
-            case CART: shopping.cart(); break;
-            case CHECKOUT: shopping.checkout(); break;
-            case ORDERS: customer.orders(); break;
-            case TRACKING: customer.tracking(); break;
-            case INCIDENT: customer.incident(); break;
-            case RECEIPT: customer.receipt(); break;
-            case ACCOUNT: customer.account(); break;
-            case ADDRESSES: customer.addresses(); break;
-            case WALLET: customer.wallet(); break;
-            case COMPLAINT: customer.complaint(); break;
-            case REVIEW: customer.review(); break;
-            case LOGIN: customer.login(); break;
-            case OTP: customer.otp(); break;
-            case SELLER: operator.seller(); break;
-            case SELLER_DETAIL: operator.sellerDetail(false); break;
-            case SELLER_WEIGH: operator.sellerDetail(true); break;
-            case SELLER_PROFILE: operator.profile(true); break;
-            case SELLER_CATALOG: operator.catalog(); break;
-            case SELLER_EDIT: operator.editListing(); break;
-            case SELLER_EARNINGS: operator.earnings(); break;
-            case DRIVER: operator.driver(); break;
-            case DRIVER_ROUTE: operator.route(); break;
-            case DRIVER_HANDOFF: operator.handoff(); break;
-            case DRIVER_INCIDENT: operator.driverIncident(); break;
-            case DRIVER_PROFILE: operator.profile(false); break;
-            case DRIVER_HISTORY: operator.history(); break;
+            case WELCOME: welcomeScreen.show(screen,introBack==Page.ACCOUNT,this::finishWelcome); break;
+            case SHOP: shopScreen.showCatalog(); break;
+            case PRODUCT: shopScreen.showProduct(); break;
+            case CART: cartScreen.showCart(); break;
+            case CHECKOUT: cartScreen.showCheckout(); break;
+            case ORDERS: orderScreens.showOrders(); break;
+            case TRACKING: orderScreens.showTracking(order()); break;
+            case RECEIPT: orderScreens.showReceipt(order()); break;
+            case ACCOUNT: accountScreens.showAccount(); break;
+            case ADDRESSES: accountScreens.showAddresses(); break;
+            case WALLET: accountScreens.showWallet(); break;
+            case COMPLAINT: orderScreens.showComplaint(order()); break;
+            case REVIEW: orderScreens.showReview(order()); break;
+            case LOGIN: accountScreens.showLogin(otpPhone,AdminStore.SAMPLE_PHONE.equals(otpPhone)); break;
+            case OTP: accountScreens.showOtp(otpPhone,DemoAccounts.SAMPLE_OTP); break;
+            case REGISTER: registrationScreen.show(otpPhone,registrationDraft==null?new Bundle():registrationDraft); break;
+            case APPROVAL: registrationScreen.showApproval(); break;
+            case SELLER: sellerScreens.showOrders(); break;
+            case SELLER_DETAIL: sellerScreens.showStop(order(),stopIndex,false); break;
+            case SELLER_WEIGH: sellerScreens.showStop(order(),stopIndex,true); break;
+            case SELLER_PROFILE: sellerScreens.showProfile(); break;
+            case SELLER_CATALOG: sellerScreens.showCatalog(); break;
+            case SELLER_EDIT: sellerScreens.showListingEditor(); break;
+            case SELLER_EARNINGS: sellerScreens.showEarnings(); break;
+            case DRIVER: driverScreens.showTrips(); break;
+            case DRIVER_ROUTE: driverScreens.showRoute(order()); break;
+            case DRIVER_HANDOFF: driverScreens.showHandoff(order()); break;
+            case DRIVER_PROFILE: driverScreens.showProfile(); break;
+            case DRIVER_HISTORY: driverScreens.showHistory(); break;
             case ADMIN_ORDERS: admin.orders(); break;
             case ADMIN_PARTNERS: admin.partners(); break;
             case ADMIN_AREAS: admin.areas(); break;
@@ -237,15 +286,14 @@ public final class MainActivity extends Activity {
 
     private void bindTabs(TabDock previousDock) {
         if(page==Page.SHOP || page==Page.CART || page==Page.ACCOUNT) customerTabs().slideFrom(previousDock);
-        if(page.seller() || page.driver() || page.orderPage()) roleTabs().slideFrom(previousDock);
     }
 
-    void refresh() {
+    public void refresh() {
         ScrollView scroll=screen.findViewById(R.id.page_scroll);
         render(scroll==null?0:scroll.getScrollY());
     }
     void changed() { data.save(); refresh(); }
-    void navigate(Page target) {
+    public void navigate(Page target) {
         View focus=getCurrentFocus();
         if(focus!=null) {
             ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(focus.getWindowToken(),0);
@@ -254,105 +302,172 @@ public final class MainActivity extends Activity {
         page=target;
         render(0);
     }
-    LinearLayout slot(int viewId) { return get(screen,viewId); }
-    Order order() { return data.order(orderId); }
-    void openOrder(int id,Page target) { orderId=id; stopIndex=0; navigate(target); }
-    void shop(boolean saved) { onlySaved=saved; department=0; expanded=false; query=""; navigate(Page.SHOP); }
-    void cart() { if(page!=Page.CART) { cartBack=page; navigate(Page.CART); } }
-    void orders() { ordersBack=page; navigate(Page.ORDERS); }
-    void wallet() { walletBack=page; navigate(Page.WALLET); }
-    void addresses() { addressBack=page; editingAddress=-2; navigate(Page.ADDRESSES); }
-    void detail(int id) { productId=id; quantity=1; preparation=0; navigate(Page.PRODUCT); }
-    void startIntro() { introBack=Page.ACCOUNT; introStep=0; navigate(Page.WELCOME); }
-    void endIntro() { preferences.edit().putBoolean("intro_seen",true).apply(); navigate(introBack); }
-    void customerLogin() { otpPhone=data.phone; navigate(Page.LOGIN); }
-    void adminLogin() { otpPhone=AdminStore.SAMPLE_PHONE; navigate(Page.LOGIN); }
-    void finishLogin(String code) {
-        if(page!=Page.OTP || !SAMPLE_OTP.equals(code) || !otpPhone.matches("0[0-9]{9}")) return;
-        data.phone=otpPhone;
-        data.save();
-        navigate(data.isAdmin()?Page.ADMIN_ORDERS:Page.ACCOUNT);
+    public LinearLayout slot(int viewId) { return get(screen,viewId); }
+    public View screen() { return screen; }
+    private Order order() { return orderData.find(orderId); }
+    public void openOrder(int id,Page target) { orderId=id; stopIndex=0; navigate(target); }
+    public void openSellerStop(int number,int index) {
+        orderId=number;
+        stopIndex=index;
+        navigate(Page.SELLER_DETAIL);
     }
-    void logout() {
-        data.phone="";
+    public void shop() { shopScreen.resetCatalog(); navigate(Page.SHOP); }
+    public void cart() { if(page!=Page.CART) { cartBack=page; navigate(Page.CART); } }
+    public void orders() { ordersBack=page; navigate(Page.ORDERS); }
+    public void wallet() { walletBack=page; navigate(Page.WALLET); }
+    public void addresses() { addressBack=page; accountScreens.resetAddressForm(); navigate(Page.ADDRESSES); }
+    public void detail(int id) { shopScreen.selectProduct(id); navigate(Page.PRODUCT); }
+    public void startIntro() { introBack=Page.ACCOUNT; navigate(Page.WELCOME); }
+    private void endIntro() { preferences.edit().putBoolean("intro_seen",true).apply(); navigate(introBack); }
+    private View finishWelcome(View intro) {
+        if(screen!=intro) return null;
+        endIntro();
+        return screen;
+    }
+    public void customerLogin() { otpPhone=accounts.phone(); navigate(Page.LOGIN); }
+    public void adminLogin() { otpPhone=AdminStore.SAMPLE_PHONE; navigate(Page.LOGIN); }
+    public void requestOtp(String phone) {
+        if(!DemoAccounts.validPhone(phone)) return;
+        if(!accounts.hasAccount(phone)) {
+            startRegistration(phone);
+            return;
+        }
+        registrationDraft=null;
+        otpPhone=phone;
+        navigate(Page.OTP);
+    }
+    public void startRegistration(String phone) {
+        registrationDraft=new Bundle();
+        otpPhone=phone;
+        navigate(Page.REGISTER);
+    }
+    public void requestRegistration(String phone,Bundle draft) {
+        DemoAccounts.Role role=DemoAccounts.Role.values()[draft.getInt("role")];
+        String error=accounts.registrationError(phone,role);
+        if(!error.isEmpty()) {
+            Toast.makeText(this,error,Toast.LENGTH_SHORT).show();
+            return;
+        }
+        registrationDraft=draft;
+        otpPhone=phone;
+        navigate(Page.OTP);
+    }
+    public void finishLogin(String code) {
+        if(page!=Page.OTP) return;
+        boolean signedIn=registrationDraft==null?accounts.login(otpPhone,code):registerPendingAccount(code);
+        if(!signedIn) return;
+        registrationDraft=null;
+        orderId=orderData.latestNumber();
+        stopIndex=0;
+        navigate(homePage());
+    }
+    private boolean registerPendingAccount(String code) {
+        Bundle draft=registrationDraft;
+        DemoAccounts.Role role=DemoAccounts.Role.values()[draft.getInt("role")];
+        if(role==DemoAccounts.Role.SELLER) {
+            String detail=draft.getString("market")+" · Sạp "+draft.getString("booth")+" · "+
+                RegistrationScreen.locationLabel(draft.getInt("location",-1));
+            return accounts.register(otpPhone,code,role,draft.getString("shop"),detail);
+        }
+        if(role==DemoAccounts.Role.DRIVER) {
+            return accounts.register(otpPhone,code,role,draft.getString("driver"),draft.getString("plate"));
+        }
+        return accounts.register(otpPhone,code,role,"","");
+    }
+    public void checkApproval() { navigate(homePage()); }
+    public void logout() {
+        accounts.logout();
         otpPhone="";
-        data.save();
-        navigate(Page.ACCOUNT);
+        registrationDraft=null;
+        navigate(Page.LOGIN);
     }
-    boolean add(int id,int prep,int n) {
-        boolean added=data.add(id,prep,n);
+    public boolean addToCart(int id,int quantity,String note) {
+        boolean added=data.add(id,quantity,note);
         Toast.makeText(this,added?"Đã thêm "+product(id).name+" vào giỏ":"Đã đạt số lượng tối đa",Toast.LENGTH_SHORT).show();
         return added;
     }
-    void toggleFavorite(int id) { if(!data.favorites.add(id)) data.favorites.remove(id); data.save(); }
-    void togglePin(String shop) { if(!data.pinned.add(shop)) data.pinned.remove(shop); changed(); }
-    void placeOrder() {
-        if(data.cartLines().isEmpty()) return;
+    public void placeOrder() {
+        if(!data.canPlaceOrder()) return;
         Order order=data.placeOrder();
-        orderFilter=0;
+        orderScreens.setOrderFilter(0);
         ordersBack=Page.SHOP;
         openOrder(order.number,Page.TRACKING);
     }
-    LinearLayout actionFooter() {
+    public void chooseDeliveryPhoto() { photoPicker.choose(orderId,-1); }
+    public void chooseScalePhoto(int line) { photoPicker.choose(orderId,line); }
+
+    @Override @SuppressWarnings("deprecation")
+    protected void onActivityResult(int request,int result,Intent response) {
+        super.onActivityResult(request,result,response);
+        OrderPhotoPicker.Photo photo=photoPicker.readResult(request,result,response,this::canAttachPhoto);
+        if(photo==null) return;
+        orderData.attachOrderPhoto(order(),photo.line,photo.source);
+        refresh();
+    }
+
+    private boolean canAttachPhoto(int targetOrder,int line) {
+        if(targetOrder!=orderId) return false;
+        Order order=order();
+        if(line<0) return page==Page.DRIVER_HANDOFF && order.stage()==Stage.DELIVERING;
+        if(page!=Page.SELLER_WEIGH || stopIndex<0 || stopIndex>=order.stops.size()) return false;
+        Stop stop=order.stops.get(stopIndex);
+        return stop.state==StopState.ACCEPTED && stop.lines.contains(line);
+    }
+
+    public LinearLayout actionFooter() {
         return (LinearLayout)actionFooter(R.layout.view_footer);
     }
-    View actionFooter(int layout) {
+    public View actionFooter(int layout) {
         View content=ui.inflate(layout,footer);
         footer.addView(content);
         return content;
     }
-    ImageButton rightAction(int icon,String label,Runnable callback) { return ui.header(headerRight,icon,label,callback); }
 
     @Override @SuppressWarnings("deprecation") public void onBackPressed() { back(); }
-    void back() {
+    public void back() {
         switch(page) {
             case WELCOME: endIntro(); break;
-            case SHOP: if(onlySaved || expanded || !query.isEmpty() || department!=0) shop(false); else finish(); break;
+            case SHOP: if(shopScreen.hasCatalogSelection()) shop(); else finish(); break;
             case PRODUCT: case ACCOUNT: navigate(Page.SHOP); break;
             case CART: navigate(cartBack); break;
             case CHECKOUT: navigate(Page.CART); break;
             case ORDERS: navigate(ordersBack); break;
             case TRACKING: navigate(Page.ORDERS); break;
-            case LOGIN: navigate(Page.ACCOUNT); break;
+            case LOGIN: if(accounts.isSignedIn()) navigate(homePage()); else finish(); break;
+            case REGISTER: navigate(Page.LOGIN); break;
+            case APPROVAL: finish(); break;
             case ADDRESSES: navigate(addressBack); break;
-            case OTP: navigate(Page.LOGIN); break;
+            case OTP: navigate(registrationDraft==null?Page.LOGIN:Page.REGISTER); break;
             case WALLET: navigate(walletBack); break;
-            case INCIDENT: case RECEIPT: case COMPLAINT: case REVIEW: case SELLER: case DRIVER: navigate(Page.TRACKING); break;
+            case RECEIPT: case COMPLAINT: case REVIEW: navigate(Page.TRACKING); break;
+            case SELLER: case DRIVER: case ADMIN_ORDERS: finish(); break;
             case SELLER_DETAIL: case SELLER_PROFILE: case SELLER_CATALOG: case SELLER_EARNINGS: navigate(Page.SELLER); break;
             case SELLER_WEIGH: navigate(Page.SELLER_DETAIL); break;
             case SELLER_EDIT: navigate(Page.SELLER_CATALOG); break;
             case DRIVER_ROUTE: case DRIVER_PROFILE: case DRIVER_HISTORY: navigate(Page.DRIVER); break;
-            case DRIVER_HANDOFF: case DRIVER_INCIDENT: navigate(Page.DRIVER_ROUTE); break;
-            case ADMIN_ORDERS: navigate(Page.ACCOUNT); break;
+            case DRIVER_HANDOFF: navigate(Page.DRIVER_ROUTE); break;
             case ADMIN_PARTNERS: case ADMIN_AREAS: case ADMIN_RULES: case ADMIN_ALERTS:
             case ADMIN_COMPLAINTS: case ADMIN_PAYOUTS: navigate(Page.ADMIN_ORDERS); break;
         }
     }
 
     private TabDock customerTabs() {
-        TabDock dock=dock();
-        dock.addTab("Đi chợ",R.drawable.ic_home,page==Page.SHOP&&!onlySaved,() -> shop(false));
-        dock.addTab("Đã lưu",R.drawable.ic_heart,page==Page.SHOP&&onlySaved,() -> shop(true));
+        TabDock dock=dock("customer");
+        dock.addTab("Đi chợ",R.drawable.ic_home,page==Page.SHOP,this::shop);
         int count=0;
         for(Line line:data.cartLines()) count+=line.quantity;
         dock.addTab(count==0?"Giỏ hàng":"Giỏ ("+count+")",R.drawable.ic_cart,page==Page.CART,this::cart);
         dock.addTab("Tài khoản",R.drawable.ic_user,page==Page.ACCOUNT,() -> navigate(Page.ACCOUNT));
         return dock;
     }
-    void updateCustomerTabs() {
+    public void updateCustomerTabs() {
         TabDock previousDock=get(footer,R.id.tab_dock);
         footer.removeAllViews();
         customerTabs().slideFrom(previousDock);
     }
-    private TabDock roleTabs() {
-        TabDock dock=dock();
-        dock.addTab("Khách hàng",R.drawable.ic_order,page.orderPage(),() -> navigate(Page.TRACKING));
-        dock.addTab("Gian hàng",R.drawable.ic_shop,page.seller(),() -> navigate(Page.SELLER));
-        dock.addTab("Tài xế",R.drawable.ic_truck,page.driver(),() -> navigate(Page.DRIVER));
-        return dock;
-    }
-    private TabDock dock() {
+    private TabDock dock(String group) {
         TabDock dock=(TabDock)ui.inflate(R.layout.view_dock,footer);
+        dock.setTag(group);
         footer.addView(dock);
         return dock;
     }

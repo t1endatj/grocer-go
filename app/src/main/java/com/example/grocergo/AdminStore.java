@@ -24,6 +24,7 @@ final class AdminStore {
         final String id,name,detail;
         final boolean driver;
         PartnerStatus status;
+        String[] profile;
         Partner(String id,String name,String detail,boolean driver,PartnerStatus status) {
             this.id=id; this.name=name; this.detail=detail; this.driver=driver; this.status=status;
         }
@@ -48,7 +49,8 @@ final class AdminStore {
         }
     }
 
-    final List<Partner> partners=Arrays.asList(
+    private static final int SAMPLE_PARTNER_COUNT=11;
+    final List<Partner> partners=new ArrayList<>(Arrays.asList(
         new Partner("S01","Sạp Rau Cô Lan","Chợ Thảo Điền · Rau quả",false,PartnerStatus.APPROVED),
         new Partner("S02","Sạp Cá Anh Tư","Chợ Thảo Điền · Cá tươi",false,PartnerStatus.APPROVED),
         new Partner("S03","Sạp Gà Bà Năm","Chợ Thảo Điền · Thịt tươi",false,PartnerStatus.APPROVED),
@@ -56,8 +58,11 @@ final class AdminStore {
         new Partner("S05","Sạp Rau Cô Mai","Chợ Thảo Điền · Rau quả",false,PartnerStatus.PENDING),
         new Partner("T01","Nguyễn Minh An","Xe máy · 59-AB 248.60",true,PartnerStatus.APPROVED),
         new Partner("T02","Lê Hoàng Nam","Xe máy · 59-B2 193.25",true,PartnerStatus.APPROVED),
-        new Partner("T03","Trần Quốc Việt","Xe máy · 59-C1 476.18",true,PartnerStatus.PENDING)
-    );
+        new Partner("T03","Trần Quốc Việt","Xe máy · 59-C1 476.18",true,PartnerStatus.PENDING),
+        new Partner("S06","Sạp Gà Cô Hạnh","Vị trí mẫu · Thảo Điền",false,PartnerStatus.APPROVED),
+        new Partner("S07","Sạp Cá Chú Sáu","Vị trí mẫu · An Khánh",false,PartnerStatus.APPROVED),
+        new Partner("S08","Tiệm Gạo Chợ Mới","Vị trí mẫu · An Khánh",false,PartnerStatus.APPROVED)
+    ));
     final List<Area> areas=new ArrayList<>(Arrays.asList(
         new Area("Thảo Điền",4,8,"07:30","08:30","09:30",true),
         new Area("An Khánh",5,8,"08:30","10:30","11:45",true),
@@ -78,6 +83,30 @@ final class AdminStore {
         restore();
     }
 
+    String[] demoNames() {
+        String[] names=new String[SAMPLE_PARTNER_COUNT+2];
+        names[0]="Khách hàng · 0900000000";
+        names[1]="Admin · "+SAMPLE_PHONE;
+        for(int i=0;i<SAMPLE_PARTNER_COUNT;i++) names[i+2]=partners.get(i).name+" · "+demoPhone(i+2);
+        return names;
+    }
+
+    static String demoPhone(int index) { return String.format(java.util.Locale.ROOT,"09000000%02d",index); }
+
+    Partner partnerForPhone(String phone) {
+        for(int i=0;i<partners.size();i++) {
+            Partner partner=partners.get(i);
+            if(phone.equals(partner.id) || (i<SAMPLE_PARTNER_COUNT && phone.equals(demoPhone(i+2)))) return partner;
+        }
+        return null;
+    }
+
+    void registerPartner(String phone,String name,String detail,boolean driver) {
+        if(partnerForPhone(phone)!=null) return;
+        partners.add(new Partner(phone,name,detail,driver,PartnerStatus.PENDING));
+        save();
+    }
+
     String[] approvedDrivers() {
         List<String> result=new ArrayList<>();
         for(Partner partner:partners) if(partner.driver && partner.status==PartnerStatus.APPROVED) result.add(partner.name);
@@ -89,14 +118,22 @@ final class AdminStore {
             JSONObject state=new JSONObject();
             state.put("fees",writeFees(fees)).put("gap",maxGapTenths).put("rotation",rotationPercent);
             state.put("normal",normalThreshold).put("high",highThreshold).put("highVariance",highVariance);
-            JSONObject partnerStates=new JSONObject(), alertStates=new JSONObject();
-            for(Partner partner:partners) partnerStates.put(partner.id,partner.status.ordinal());
+            JSONObject partnerStates=new JSONObject(), alertStates=new JSONObject(), profiles=new JSONObject();
+            JSONArray registered=new JSONArray();
+            for(int i=0;i<partners.size();i++) {
+                Partner partner=partners.get(i);
+                partnerStates.put(partner.id,partner.status.ordinal());
+                if(partner.profile!=null) profiles.put(partner.id,new JSONArray(Arrays.asList(partner.profile)));
+                if(i>=SAMPLE_PARTNER_COUNT) registered.put(new JSONObject().put("id",partner.id).put("name",partner.name)
+                    .put("detail",partner.detail).put("driver",partner.driver));
+            }
             for(Alert alert:alerts) alertStates.put(alert.id,alert.reviewed);
             JSONArray areaList=new JSONArray();
             for(Area area:areas) areaList.put(new JSONObject().put("name",area.name).put("fresh",area.freshRadius)
                 .put("dry",area.dryRadius).put("cutoff",area.cutoff).put("start",area.start)
                 .put("end",area.end).put("active",area.active));
-            state.put("partners",partnerStates).put("alerts",alertStates).put("areas",areaList);
+            state.put("partners",partnerStates).put("registered",registered).put("profiles",profiles)
+                .put("alerts",alertStates).put("areas",areaList);
             preferences.edit().putString(KEY,state.toString()).apply();
         } catch(JSONException error) {
             Log.w("GrocerGo","Could not save admin demo data",error);
@@ -115,9 +152,23 @@ final class AdminStore {
             highThreshold=state.optInt("high",25);
             highVariance=state.optBoolean("highVariance");
             JSONObject partnerStates=state.optJSONObject("partners"), alertStates=state.optJSONObject("alerts");
-            for(Partner partner:partners) if(partnerStates!=null) {
-                int value=partnerStates.optInt(partner.id,partner.status.ordinal());
-                if(value>=0 && value<PartnerStatus.values().length) partner.status=PartnerStatus.values()[value];
+            JSONArray registered=state.optJSONArray("registered");
+            if(registered!=null) for(int i=0;i<registered.length();i++) {
+                JSONObject partner=registered.getJSONObject(i);
+                partners.add(new Partner(partner.getString("id"),partner.getString("name"),
+                    partner.getString("detail"),partner.optBoolean("driver"),PartnerStatus.PENDING));
+            }
+            JSONObject profiles=state.optJSONObject("profiles");
+            for(Partner partner:partners) {
+                if(partnerStates!=null) {
+                    int value=partnerStates.optInt(partner.id,partner.status.ordinal());
+                    if(value>=0 && value<PartnerStatus.values().length) partner.status=PartnerStatus.values()[value];
+                }
+                JSONArray profile=profiles==null?null:profiles.optJSONArray(partner.id);
+                int fieldCount=partner.driver?3:2;
+                if(profile==null || profile.length()!=fieldCount) continue;
+                partner.profile=new String[fieldCount];
+                for(int i=0;i<fieldCount;i++) partner.profile[i]=profile.getString(i);
             }
             for(Alert alert:alerts) if(alertStates!=null) alert.reviewed=alertStates.optBoolean(alert.id);
             JSONArray areaList=state.optJSONArray("areas");
@@ -138,12 +189,12 @@ final class AdminStore {
 
     static JSONObject writeFees(FeePolicy fees) throws JSONException {
         return new JSONObject().put("base",fees.base).put("included",fees.includedTenths)
-            .put("km",fees.perKm).put("stop",fees.perStop).put("parking",fees.parking);
+            .put("km",fees.perKm).put("stop",fees.perStop);
     }
 
     static FeePolicy readFees(JSONObject fees) {
         if(fees==null) return FeePolicy.DEFAULT;
         return new FeePolicy(fees.optInt("base",15000),fees.optInt("included",20),fees.optInt("km",4000),
-            fees.optInt("stop",3000),fees.optInt("parking",5000));
+            fees.optInt("stop",3000));
     }
 }

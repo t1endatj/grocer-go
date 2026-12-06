@@ -9,6 +9,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.InputFilter;
+import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -22,48 +23,45 @@ import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 import static com.example.grocergo.MarketData.*;
 
-final class MarketViews {
-    final MainActivity activity;
+public final class MarketViews {
+    private static final int NOTE_LENGTH=120;
+    private final MainActivity activity;
     private final LayoutInflater inflater;
 
     MarketViews(MainActivity activity) { this.activity=activity; inflater=activity.getLayoutInflater(); }
-    int dp(float value) { return (int)(value*activity.getResources().getDisplayMetrics().density+.5f); }
-    int color(int tint) { return activity.getColor(tint); }
-    View inflate(int layout,ViewGroup parent) { return inflater.inflate(layout,parent,false); }
-    static <T extends View> T get(View root,int id) { return root.findViewById(id); }
-    static void text(View root,int id,CharSequence value) { MarketViews.<TextView>get(root,id).setText(value); }
-    static void visible(View view,boolean on) { view.setVisibility(on?View.VISIBLE:View.GONE); }
+    public int dp(float value) { return (int)(value*activity.getResources().getDisplayMetrics().density+.5f); }
+    public int color(int tint) { return activity.getColor(tint); }
+    public View inflate(int layout,ViewGroup parent) { return inflater.inflate(layout,parent,false); }
+    public static <T extends View> T get(View root,int id) { return root.findViewById(id); }
+    public static void text(View root,int id,CharSequence value) { MarketViews.<TextView>get(root,id).setText(value); }
+    public static void visible(View view,boolean on) { view.setVisibility(on?View.VISIBLE:View.GONE); }
 
-    void append(LinearLayout parent,View child,int top) {
+    public void append(LinearLayout parent,View child,int top) {
         LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)child.getLayoutParams();
         if(p==null) p=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin=dp(top);
         parent.addView(child,p);
     }
 
-    LinearLayout stack(LinearLayout parent,int gap) {
-        LinearLayout result=(LinearLayout)inflate(R.layout.view_stack,parent);
-        append(parent,result,gap);
-        return result;
-    }
-    LinearLayout row(LinearLayout parent,int gap) {
+    public LinearLayout row(LinearLayout parent,int gap) {
         LinearLayout result=(LinearLayout)inflate(R.layout.view_row,parent);
         append(parent,result,gap);
         return result;
     }
-    LinearLayout card(LinearLayout parent) {
+    public LinearLayout card(LinearLayout parent) {
         LinearLayout card=(LinearLayout)inflate(R.layout.view_card,parent);
         append(parent,card,parent.getChildCount()==0?0:9);
         return card;
     }
-    void title(LinearLayout target,String text) { addText(target,R.layout.view_title,text,target.getChildCount()==0?0:8); }
-    TextView body(LinearLayout target,String text) { return addText(target,R.layout.view_body,text,target.getChildCount()==0?0:5); }
-    void note(LinearLayout target,String text) { addText(target,R.layout.view_note,text,target.getChildCount()==0?0:5); }
+    public void title(LinearLayout target,String text) { addText(target,R.layout.view_title,text,target.getChildCount()==0?0:8); }
+    public TextView body(LinearLayout target,String text) { return addText(target,R.layout.view_body,text,target.getChildCount()==0?0:5); }
+    public void note(LinearLayout target,String text) { addText(target,R.layout.view_note,text,target.getChildCount()==0?0:5); }
 
     private TextView addText(LinearLayout target,int layout,String value,int gap) {
         TextView view=(TextView)inflate(layout,target);
@@ -72,7 +70,7 @@ final class MarketViews {
         return view;
     }
 
-    void heading(LinearLayout target,String label,String action,Runnable callback) {
+    public void heading(LinearLayout target,String label,String action,Runnable callback) {
         View item=inflate(R.layout.view_heading,target);
         text(item,R.id.label,label);
         TextView click=get(item,R.id.action);
@@ -80,7 +78,7 @@ final class MarketViews {
         if(callback!=null) { click.setText(action); click.setOnClickListener(v -> callback.run()); }
         append(target,item,3);
     }
-    void hero(LinearLayout target,String kicker,String label,String note,int image) {
+    public void hero(LinearLayout target,String kicker,String label,String note,int image) {
         View hero=inflate(R.layout.view_hero,target);
         text(hero,R.id.eyebrow,kicker);
         visible(get(hero,R.id.eyebrow),!kicker.isEmpty());
@@ -91,15 +89,15 @@ final class MarketViews {
         if(image!=0) photo.setImageResource(image);
         append(target,hero,target.getChildCount()==0?0:9);
     }
-    void link(LinearLayout target,String label,String description,int icon,Runnable callback) {
+    public void link(LinearLayout target,String label,String description,int icon,Runnable callback) {
         append(target,linkView(target,label,description,icon,callback),target.getChildCount()==0?0:8);
     }
-    void listLink(LinearLayout target,String label,String description,int icon,Runnable callback) {
+    public void listLink(LinearLayout target,String label,String description,int icon,Runnable callback) {
         View link=linkView(target,label,description,icon,callback);
         link.setBackgroundColor(Color.TRANSPARENT);
         listRow(target,link);
     }
-    void listRow(LinearLayout target,View row) {
+    public void listRow(LinearLayout target,View row) {
         if(target.getChildCount()>0) target.addView(inflate(R.layout.view_divider,target));
         target.addView(row);
     }
@@ -111,11 +109,11 @@ final class MarketViews {
         link.setOnClickListener(view -> callback.run());
         return link;
     }
-    void line(LinearLayout target,String label,String value,boolean total) {
+    public void price(LinearLayout target,String label,int value,boolean total) {
         View row=inflate(R.layout.view_line,target);
         text(row,R.id.label,label);
         TextView amount=get(row,R.id.amount);
-        amount.setText(value);
+        amount.setText(money(value));
         if(total) {
             amount.setTextSize(21);
             amount.setTextColor(color(R.color.forest));
@@ -123,19 +121,30 @@ final class MarketViews {
         }
         append(target,row,target.getChildCount()==0?0:6);
     }
-    void price(LinearLayout target,String label,int value,boolean total) { line(target,label,money(value),total); }
-    void divider(LinearLayout target) { append(target,inflate(R.layout.view_divider,target),8); }
+    public void divider(LinearLayout target) { append(target,inflate(R.layout.view_divider,target),8); }
 
-    void food(LinearLayout target,Line line,int actual) {
+    public void food(LinearLayout target,Line line) {
+        food(target,line,true);
+    }
+    public void food(LinearLayout target,Line line,boolean showNote) {
+        food(target,line,0,line.price(),showNote);
+    }
+    public void orderFood(LinearLayout target,Order order,int index,boolean weighed) {
+        Line line=order.line(index);
+        int grams=weighed?order.weighedGrams(index):0;
+        food(target,line,grams,grams>0?order.actual(index):line.price(),true);
+    }
+    private void food(LinearLayout target,Line line,int actual,int amount,boolean showNote) {
         View row=inflate(R.layout.view_food,target);
         MarketViews.<ImageView>get(row,R.id.photo).setImageResource(line.product().image);
         text(row,R.id.label,line.product().name);
         text(row,R.id.note,line.describe(actual));
-        text(row,R.id.amount,money(actual>0?line.priceAt(actual):line.price()));
+        text(row,R.id.amount,money(amount));
         append(target,row,5);
+        if(showNote && !line.preparationNote().isEmpty()) note(target,"Ghi chú: "+line.preparationNote());
     }
-    Button button(LinearLayout target,String label,Runnable action) { return button(target,label,action,false); }
-    Button button(LinearLayout target,String label,Runnable action,boolean secondary) {
+    public Button button(LinearLayout target,String label,Runnable action) { return button(target,label,action,false); }
+    public Button button(LinearLayout target,String label,Runnable action,boolean secondary) {
         Button button=addButton(target,label,secondary);
         button.setOnClickListener(view -> action.run());
         return button;
@@ -146,25 +155,25 @@ final class MarketViews {
         append(target,button,8);
         return button;
     }
-    void smallAction(LinearLayout row,String label,Runnable action) {
+    public void smallAction(LinearLayout row,String label,Runnable action) {
         TextView link=(TextView)inflate(R.layout.view_text_button,row);
         link.setText(label);
         link.setOnClickListener(view -> action.run());
         row.addView(link);
     }
-    IntSupplier choiceButton(LinearLayout target,String title,String[] choices) {
-        int[] selected={0};
-        Button button=addButton(target,choices[0]+" ▾",true);
+    public IntSupplier choiceButton(LinearLayout target,String title,String[] choices,int initial) {
+        int[] selected={initial};
+        Button button=addButton(target,choices[initial]+" ▾",true);
         button.setOnClickListener(view -> pick(title,choices,selected[0],index -> {
             selected[0]=index;
             button.setText(choices[index]+" ▾");
         }));
         return () -> selected[0];
     }
-    void photoButton(LinearLayout target,String label,boolean attached,Consumer<Boolean> onChange) {
+    public void photoButton(LinearLayout target,String label,boolean attached,Consumer<Boolean> onChange) {
         toggleButton(target,attached,"Bỏ "+label,"Đính kèm "+label,onChange);
     }
-    void toggleButton(LinearLayout target,boolean selected,String onLabel,String offLabel,Consumer<Boolean> onChange) {
+    public void toggleButton(LinearLayout target,boolean selected,String onLabel,String offLabel,Consumer<Boolean> onChange) {
         Button button=addButton(target,selected?onLabel:offLabel,true);
         button.setSelected(selected);
         button.setOnClickListener(view -> {
@@ -174,7 +183,7 @@ final class MarketViews {
             onChange.accept(next);
         });
     }
-    void badge(LinearLayout target,String label) {
+    public void badge(LinearLayout target,String label) {
         TextView badge=(TextView)inflate(R.layout.view_chip,target);
         badge.setText(label);
         badge.setTextColor(color(R.color.forest));
@@ -184,7 +193,7 @@ final class MarketViews {
         params.topMargin=dp(5);
         target.addView(badge,params);
     }
-    void choices(LinearLayout target,String[] options,int selected,IntConsumer choose) {
+    public void choices(LinearLayout target,String[] options,int selected,IntConsumer choose) {
         LinearLayout row=row(target,5);
         for(int i=0;i<options.length;i++) {
             final int index=i;
@@ -204,33 +213,32 @@ final class MarketViews {
         }
     }
 
-    ImageButton icon(ViewGroup target,int icon,String description,Runnable action) {
+    public ImageButton icon(ViewGroup target,int icon,String description,Runnable action) {
         ImageButton button=(ImageButton)inflate(R.layout.view_round,target);
         button.setImageResource(icon);
         button.setContentDescription(description);
         button.setOnClickListener(view -> action.run());
         return button;
     }
-    ImageButton header(FrameLayout target,int icon,String description,Runnable action) {
+    void header(FrameLayout target,int icon,String description,Runnable action) {
         ImageButton button=icon(target,icon,description,action);
         FrameLayout.LayoutParams layout=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.CENTER);
         target.addView(button,layout);
-        return button;
     }
-    void tint(ImageView image,int tint) { image.setImageTintList(ColorStateList.valueOf(tint)); }
+    public void tint(ImageView image,int tint) { image.setImageTintList(ColorStateList.valueOf(tint)); }
 
-    static final class Field {
-        final EditText entry;
+    public static final class Field {
+        public final EditText entry;
         private final TextView note;
         Field(EditText entry,TextView note) { this.entry=entry; this.note=note; }
-        String value() { return entry.getText().toString().trim(); }
-        void helper(String message,boolean error,int color) {
+        public String value() { return entry.getText().toString().trim(); }
+        public void helper(String message,boolean error,int color) {
             note.setText(message);
             note.setTextColor(error?0xff9b2b20:color);
             visible(note,!message.isEmpty());
         }
     }
-    Field field(LinearLayout target,String label,String value,int input,int max,boolean multiline) {
+    public Field field(LinearLayout target,String label,String value,int input,int max,boolean multiline) {
         View view=inflate(R.layout.view_field,target);
         text(view,R.id.label,label);
         EditText entry=get(view,R.id.entry);
@@ -244,20 +252,20 @@ final class MarketViews {
         append(target,view,8);
         return new Field(entry,get(view,R.id.note));
     }
-    void watch(EditText entry,Consumer<String> action) {
+    public void watch(EditText entry,Consumer<String> action) {
         entry.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text,int start,int count,int after) {}
             @Override public void onTextChanged(CharSequence text,int start,int before,int count) { action.accept(text.toString()); }
             @Override public void afterTextChanged(Editable editable) {}
         });
     }
-    void pick(String title,String[] choices,int selected,IntConsumer selection) {
+    public void pick(String title,String[] choices,int selected,IntConsumer selection) {
         new AlertDialog.Builder(activity).setTitle(title).setSingleChoiceItems(choices,selected,(dialog,index) -> {
             dialog.dismiss();
             selection.accept(index);
         }).setNegativeButton("Hủy",null).show();
     }
-    Dialog showBottomSheet(View content,String title) {
+    public Dialog showBottomSheet(View content,String title) {
         Dialog dialog=new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setContentView(content);
@@ -269,7 +277,57 @@ final class MarketViews {
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
         return dialog;
     }
-    void colorPlate(View view,int fill,int border,float corners) {
+    public void emptyState(LinearLayout target,int image,String title,String note,String action,Runnable onClick) {
+        View state=inflate(R.layout.view_empty_state,target);
+        MarketViews.<ImageView>get(state,R.id.photo).setImageResource(image);
+        text(state,R.id.label,title);
+        text(state,R.id.note,note);
+        text(state,R.id.action,action);
+        get(state,R.id.action).setOnClickListener(v -> onClick.run());
+        target.addView(state);
+    }
+
+    public EditText lineNoteField(LinearLayout target,String value) {
+        EditText entry=field(target,"Ghi chú cho món (tùy chọn)",value,
+            InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,NOTE_LENGTH,false).entry;
+        entry.setHint("Ví dụ: đánh vảy cá, thái mỏng…");
+        return entry;
+    }
+
+    public void profileForm(LinearLayout target,String[] names,String[] values,double score,Consumer<String[]> onSave) {
+        LinearLayout card=card(target);
+        note(card,score>0?String.format(Locale.forLanguageTag("vi-VN"),"Điểm đánh giá · %.1f/5 sao",score):
+            "Chưa có đánh giá");
+        Field[] fields=new Field[values.length];
+        for(int i=0;i<fields.length;i++) fields[i]=field(card,names[i],values[i],InputType.TYPE_CLASS_TEXT,50,false);
+        Button save=button(card,"Lưu hồ sơ",() -> {
+            for(int i=0;i<fields.length;i++) values[i]=fields[i].value();
+            onSave.accept(values);
+        });
+        Runnable validate=() -> {
+            boolean valid=true;
+            for(Field field:fields) valid &= !field.value().isEmpty();
+            save.setEnabled(valid);
+        };
+        for(Field field:fields) watch(field.entry,v -> validate.run());
+        validate.run();
+    }
+
+    public void quantity(LinearLayout target,String label,boolean canDecrease,boolean canIncrease,Runnable decrease,Runnable increase) {
+        LinearLayout row=row(target,4);
+        row.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        ImageButton less=icon(row,R.drawable.ic_less,"Giảm số lượng",decrease);
+        less.setEnabled(canDecrease); less.setAlpha(canDecrease?1f:.45f);
+        row.addView(less,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        TextView value=(TextView)inflate(R.layout.view_text_button,row);
+        value.setText(label);
+        row.addView(value);
+        ImageButton plus=icon(row,R.drawable.ic_add,"Tăng số lượng",increase);
+        plus.setEnabled(canIncrease); plus.setAlpha(canIncrease?1f:.45f);
+        row.addView(plus,new LinearLayout.LayoutParams(dp(44),dp(44)));
+    }
+
+    public void colorPlate(View view,int fill,int border,float corners) {
         GradientDrawable shape=new GradientDrawable();
         shape.setColor(fill);
         shape.setCornerRadius(dp(corners));

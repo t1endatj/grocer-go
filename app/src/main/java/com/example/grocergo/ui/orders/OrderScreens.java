@@ -1,0 +1,444 @@
+package com.example.grocergo.ui.orders;
+
+import android.app.Dialog;
+import android.graphics.Color;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import com.example.grocergo.DemoStore;
+import com.example.grocergo.DemoOrders;
+import com.example.grocergo.MainActivity;
+import com.example.grocergo.MarketViews;
+import com.example.grocergo.R;
+import com.example.grocergo.ui.OrderPhotos;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
+import static com.example.grocergo.MainActivity.Page.*;
+import static com.example.grocergo.MarketData.*;
+import static com.example.grocergo.MarketViews.*;
+
+public final class OrderScreens {
+    private static final String[] TRACKING_STEPS={
+        "Đã đặt","Đang phân đơn","Đang chuẩn bị","Chờ tài xế","Đang giao","Hoàn tất"
+    };
+    private static final int[] TRACKING_ICONS={
+        R.drawable.ic_order,R.drawable.ic_list,R.drawable.ic_shop,
+        R.drawable.ic_clock,R.drawable.ic_truck,R.drawable.ic_check
+    };
+    private final MarketViews ui;
+    private final DemoStore data;
+    private final DemoOrders orders;
+    private final MainActivity app;
+    private int orderFilter;
+
+    public OrderScreens(MarketViews ui,DemoStore data,MainActivity app) {
+        this.ui=ui;
+        this.data=data;
+        orders=data.orders();
+        this.app=app;
+    }
+
+    public int orderFilter() { return orderFilter; }
+    public void setOrderFilter(int index) { orderFilter=index; }
+
+    public void showOrders() {
+        ui.choices(get(app.screen(),R.id.filters),new String[]{"Tất cả","Đang xử lý","Đã giao","Đã hủy"},orderFilter,index -> {
+            orderFilter=index; app.refresh();
+        });
+        LinearLayout items=get(app.screen(),R.id.items);
+        for(Order order:orders.history()) {
+            boolean cancelled=order.stage()==Stage.CANCELLED;
+            if(orderFilter==1 && (order.isDelivered() || cancelled)) continue;
+            if(orderFilter==2 && !order.isDelivered()) continue;
+            if(orderFilter==3 && !cancelled) continue;
+            int activeLines=0;
+            for(Stop stop:order.stops()) activeLines+=stop.lineIndexes().size();
+            String summary=cancelled?"Hủy · Không thu tiền":
+                TRACKING_STEPS[trackingStep(order,order.stage())]+" · "+activeLines+" dòng món · "+money(order.total());
+            ui.link(items,"Đơn "+order.code(),summary,R.drawable.ic_order,() -> app.openOrder(order.number(),TRACKING));
+        }
+        if(items.getChildCount()==0) {
+            ui.note(ui.card(items),"Chưa có đơn phù hợp.");
+            ui.button(items,"Đi chợ",app::shop);
+        }
+    }
+
+    public void showTracking(Order order) {
+        Stage stage=order.stage();
+        showOrderProgress(order,stage);
+        if(stage!=Stage.CANCELLED) showShipment(order,stage);
+        showTrackingActions(order,stage);
+        showTrackedItems(order,stage);
+
+        LinearLayout totals=ui.card(get(app.screen(),R.id.totals));
+        if(stage==Stage.CANCELLED) {
+            ui.price(totals,"Tổng thực thu mẫu",0,true);
+            ui.price(totals,"Giải phóng tạm giữ",order.hold(),false);
+        } else {
+            ui.price(totals,order.allReady()?"Tổng sau cân":"Tổng ước tính",order.total(),true);
+            if(!order.allReady() && order.exceedsHold()) {
+                ui.note(totals,"Tổng dự kiến vượt khoản tạm giữ mẫu. Đơn đang chờ xử lý.");
+            }
+            ui.note(totals,"Nếu hết hàng: "+order.stockOption()+".");
+        }
+    }
+
+    private void showOrderProgress(Order order,Stage stage) {
+        boolean awaiting=order.allReady()&&!order.isClaimed();
+        LinearLayout progress=get(app.screen(),R.id.progress);
+        int current=trackingStep(order,stage);
+        String detail=awaiting?"Các sạp đã cân và chuẩn bị xong tất cả món.":stage.detail();
+        ui.hero(progress,"Đơn mẫu "+order.code(),stage==Stage.CANCELLED?"Hủy":TRACKING_STEPS[current],
+            detail,R.drawable.market_basket);
+        if(stage==Stage.CANCELLED) return;
+        LinearLayout card=ui.card(progress);
+        for(int first=0;first<TRACKING_STEPS.length;first+=3) {
+            LinearLayout steps=ui.row(card,first==0?0:6);
+            for(int i=first;i<first+3;i++) {
+                View tab=ui.inflate(R.layout.view_tab,steps);
+                tab.setLayoutParams(new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
+                tab.setMinimumHeight(ui.dp(54));
+                TextView label=get(tab,R.id.label);
+                label.setText(TRACKING_STEPS[i]);
+                label.setGravity(Gravity.CENTER);
+                ImageView glyph=get(tab,R.id.glyph);
+                glyph.setImageResource(TRACKING_ICONS[i]);
+                if(i==current) {
+                    tab.setBackgroundResource(R.drawable.bg_forest_pill);
+                    ui.tint(glyph,Color.WHITE);
+                    label.setTextColor(Color.WHITE);
+                } else if(i<current) {
+                    glyph.setImageResource(R.drawable.ic_check);
+                    ui.tint(glyph,ui.color(R.color.forest));
+                }
+                tab.setContentDescription(TRACKING_STEPS[i]+(i==current?", hiện tại":i<current?", đã qua":", sắp tới"));
+                tab.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                steps.addView(tab);
+            }
+        }
+    }
+
+    private int trackingStep(Order order,Stage stage) {
+        switch(stage) {
+            case PLACED: return 1;
+            case PREPARING: return order.allReady()?3:2;
+            case COLLECTING: case DELIVERING: return 4;
+            case DELIVERED: return 5;
+            default: return 0;
+        }
+    }
+
+    private void showShipment(Order order,Stage stage) {
+        LinearLayout delivery=ui.card(get(app.screen(),R.id.shipment));
+        ui.title(delivery,"Giao đến");
+        ui.body(delivery,order.address().street);
+        String stops=stage==Stage.COLLECTING || stage==Stage.DELIVERING?
+            "Đã lấy "+order.pickedCount()+"/"+order.stops().size()+" sạp":order.stops().size()+" điểm lấy";
+        ui.note(delivery,order.window()+" · "+stops);
+        if(!order.driverName().isEmpty()) ui.note(delivery,"Tài xế: "+order.driverName());
+    }
+
+    private void showTrackingActions(Order order,Stage stage) {
+        LinearLayout tools=get(app.screen(),R.id.tools);
+        if(order.isDelivered()) {
+            ui.link(tools,"Biên nhận","Tiền hàng sau cân, phí giao và khoản tạm giữ",R.drawable.ic_order,() -> app.navigate(RECEIPT));
+            ui.link(tools,"Khiếu nại","Gửi thông tin và ảnh mẫu khi có vấn đề",R.drawable.ic_chat,() -> app.navigate(COMPLAINT));
+            ui.link(tools,order.isReviewed()?"Xem đánh giá":"Đánh giá","Chấm điểm từng sạp và tài xế",
+                R.drawable.ic_star,() -> app.navigate(REVIEW));
+        } else if(stage==Stage.CANCELLED) {
+            ui.link(tools,"Đối chiếu khoản tạm giữ","Xem số tiền được giải phóng khi đơn hủy",
+                R.drawable.ic_order,() -> app.navigate(RECEIPT));
+        }
+    }
+
+    private void showTrackedItems(Order order,Stage stage) {
+        LinearLayout items=get(app.screen(),R.id.items);
+        ui.heading(items,"Từng món trong đơn","",null);
+        for(Stop stop:order.stops()) {
+            LinearLayout card=ui.card(items);
+            ui.title(card,stop.shop);
+            ui.badge(card,order.isDelivered()?"Đã giao":stage==Stage.DELIVERING?"Đang giao":stop.statusLabel());
+            boolean published=stop.isReady();
+            List<Integer> indexes=stop.lineIndexes();
+            for(int index:indexes) {
+                if(index!=indexes.get(0)) ui.divider(card);
+                Line line=order.line(index);
+                if(line.fixedWeight()) {
+                    ui.orderFood(card,order,index,published);
+                    if(published) showScalePhoto(card,order,index);
+                } else {
+                    int grams=order.weighedGrams(index);
+                    String status="";
+                    if(published) status=line.validWeight(grams)?"Trong mức tự duyệt":"Số cân đã chốt";
+                    else if(grams>0 && !line.validWeight(grams)) status="Cân lệch quá 10% · Chờ xử lý";
+                    weightComparison(card,order,index,published?grams:0,status);
+                }
+                if(order.changedShop(index)) ui.note(card,"Đã chuyển sạp cho "+line.product().name);
+            }
+        }
+        showDroppedItems(items,order);
+    }
+
+    private void showDroppedItems(LinearLayout items,Order order) {
+        LinearLayout dropped=null;
+        for(int i=0;i<order.lineCount();i++) {
+            if(!order.isCancelledLine(i)) continue;
+            if(dropped==null) {
+                dropped=ui.card(items);
+                ui.title(dropped,"Món đã bỏ do hết hàng");
+            }
+            Line line=order.line(i);
+            ui.body(dropped,line.product().name+" · "+line.describe(0));
+        }
+    }
+
+    private void weightComparison(LinearLayout target,Order order,int index,int grams,String status) {
+        Line line=order.line(index);
+        Product item=line.product();
+        boolean weighed=grams>0;
+        View comparison=ui.inflate(R.layout.view_weight_comparison,target);
+        MarketViews.<ImageView>get(comparison,R.id.photo).setImageResource(item.image);
+        text(comparison,R.id.label,item.name);
+        String note=line.preparationNote();
+        text(comparison,R.id.note,note.isEmpty()?"":"Ghi chú: "+note);
+        visible(get(comparison,R.id.note),!note.isEmpty());
+        text(comparison,R.id.ordered_weight,weight(line.grams()));
+        text(comparison,R.id.ordered_amount,money(line.price()));
+        text(comparison,R.id.weighed_weight,weighed?weight(grams):"Chờ sạp chốt");
+        visible(get(comparison,R.id.weighed_amount),weighed);
+        visible(get(comparison,R.id.weight_difference),weighed);
+        if(weighed) {
+            int actual=order.actual(index);
+            int weightChange=grams-line.grams();
+            int priceChange=actual-line.price();
+            String weightText=weightChange==0?"Giữ nguyên khối lượng":
+                (weightChange>0?"Tăng ":"Giảm ")+weight(Math.abs(weightChange));
+            String priceText=priceChange==0?"Giữ nguyên giá":
+                "Chênh "+(priceChange>0?"+":"−")+money(Math.abs(priceChange));
+            text(comparison,R.id.weighed_amount,money(actual));
+            text(comparison,R.id.weight_difference,weightText+" · "+priceText);
+        }
+        boolean legacyPhoto=weighed && order.hasScalePhoto(index) && order.scalePhoto(index).isEmpty();
+        text(comparison,R.id.weight_status,legacyPhoto?status+" · Có ảnh cân mẫu":status);
+        visible(get(comparison,R.id.weight_status),!status.isEmpty());
+        ui.append(target,comparison,10);
+        if(weighed) OrderPhotos.show(ui,target,order.scalePhoto(index),"Ảnh cân "+item.name);
+    }
+
+    private void showScalePhoto(LinearLayout target,Order order,int index) {
+        String photo=order.scalePhoto(index);
+        if(photo.isEmpty() && order.hasScalePhoto(index)) ui.badge(target,"Có ảnh cân mẫu");
+        else OrderPhotos.show(ui,target,photo,"Ảnh cân "+order.line(index).product().name);
+    }
+
+    public void showReceipt(Order order) {
+        Quote quote=order.currentQuote();
+        int total=order.total();
+        boolean cancelled=order.stage()==Stage.CANCELLED;
+        LinearLayout hero=get(app.screen(),R.id.hero);
+        ui.hero(hero,"Biên nhận "+order.code(),cancelled?"Đơn hủy · Không thu tiền":money(total),
+            cancelled?"Toàn bộ khoản tạm giữ mẫu được giải phóng.":"Thanh toán mẫu bằng "+order.paymentLabel()+".",
+            R.drawable.ic_order);
+        if(order.isDelivered()) ui.button(hero,"Mua lại",() -> reorder(order),true);
+        LinearLayout items=get(app.screen(),R.id.items);
+        if(!cancelled) showReceiptItems(ui.card(items),order);
+        showDroppedItems(items,order);
+
+        LinearLayout totals=ui.card(get(app.screen(),R.id.totals));
+        if(!cancelled) {
+            ui.price(totals,"Tiền hàng",total-quote.delivery,false);
+            ui.price(totals,"Phí giao",quote.delivery,false);
+            ui.divider(totals);
+        }
+        ui.price(totals,"Tổng thực thu mẫu",total,true);
+        if(order.refundAmount()>0) {
+            ui.price(totals,"Đã duyệt hoàn mẫu",order.refundAmount(),false);
+            ui.price(totals,"Còn lại sau hoàn",total-order.refundAmount(),true);
+        }
+        ui.price(totals,"Khoản tạm giữ mẫu",order.hold(),false);
+        ui.price(totals,"Giải phóng tạm giữ",Math.max(0,order.hold()-total),false);
+    }
+
+    private void showReceiptItems(LinearLayout items,Order order) {
+        ui.title(items,"Tiền hàng sau cân");
+        boolean first=true;
+        for(int i=0;i<order.lineCount();i++) {
+            if(order.isCancelledLine(i)) continue;
+            if(!first) ui.divider(items);
+            first=false;
+            Line line=order.line(i);
+            if(line.fixedWeight()) {
+                ui.orderFood(items,order,i,true);
+                showScalePhoto(items,order,i);
+            }
+            else weightComparison(items,order,i,order.weighedGrams(i),"Đã đối chiếu sau cân");
+        }
+    }
+
+    private void reorder(Order order) {
+        View panel=ui.inflate(R.layout.view_reorder,null);
+        text(panel,R.id.reorder_order,"Đơn "+order.code()+" · Giá danh mục hiện tại");
+        LinearLayout items=get(panel,R.id.reorder_items);
+        Button add=get(panel,R.id.reorder_add);
+        List<Line> selected=new ArrayList<>();
+        Runnable update=() -> updateReorderSummary(panel,add,selected);
+        for(int i=0;i<order.lineCount();i++) {
+            if(order.isCancelledLine(i)) continue;
+            ui.listRow(items,reorderRow(items,order.line(i),selected,update));
+        }
+        if(items.getChildCount()==0) ui.note(items,"Đơn này không có món đã giao để mua lại.");
+        update.run();
+        Dialog dialog=ui.showBottomSheet(panel,"Mua lại đơn "+order.code());
+        get(panel,R.id.reorder_close).setOnClickListener(v -> dialog.dismiss());
+        add.setOnClickListener(v -> {
+            int added=data.addAll(selected);
+            dialog.dismiss();
+            if(added>0) app.cart();
+        });
+    }
+
+    private View reorderRow(LinearLayout items,Line original,List<Line> selected,Runnable update) {
+        int quantity=Math.min(original.quantity(),data.cartRoom(original.productId));
+        boolean deliverable=data.estimatedPrice(original.productId)>0;
+        boolean canAdd=deliverable && quantity>0;
+        Line choice=data.cartLine(original,canAdd?quantity:original.quantity());
+        View row=ui.inflate(R.layout.view_reorder_item,items);
+        LinearLayout detail=get(row,R.id.reorder_item_detail);
+        ui.food(detail,choice);
+
+        String limit=!deliverable?"Chưa giao được món này tại địa chỉ đã chọn.":
+            canAdd?(quantity<original.quantity()?"Giỏ còn chỗ cho "+weight(choice.grams())+".":""):
+            "Giỏ đã đủ số lượng cho món này.";
+        if(!limit.isEmpty()) ui.note(detail,limit);
+        CheckBox check=get(row,R.id.reorder_selected);
+        check.setContentDescription(choice.product().name+", "+choice.describe(0)+", "+money(choice.price())+
+            (limit.isEmpty()?"":". "+limit));
+        check.setEnabled(canAdd);
+        if(canAdd) {
+            selected.add(choice);
+            check.setChecked(true);
+            check.setOnCheckedChangeListener((button,checked) -> {
+                if(checked) selected.add(choice);
+                else selected.remove(choice);
+                update.run();
+            });
+            row.setOnClickListener(v -> check.toggle());
+        }
+        return row;
+    }
+
+    private void updateReorderSummary(View panel,Button add,List<Line> selected) {
+        int total=0;
+        Map<Integer,Integer> quantities=new HashMap<>();
+        boolean overLimit=false;
+        for(Line line:selected) {
+            total+=line.price();
+            int count=quantities.merge(line.productId,line.quantity(),Integer::sum);
+            if(count>data.cartRoom(line.productId)) overLimit=true;
+        }
+        text(panel,R.id.reorder_total,overLimit?"Vui lòng bỏ chọn bớt dòng món trùng để vừa giỏ.":
+            "Tiền món · "+money(total));
+        add.setEnabled(!selected.isEmpty() && !overLimit);
+        add.setText(selected.isEmpty()?"Thêm vào giỏ":"Thêm "+selected.size()+" món vào giỏ");
+    }
+
+    public void showComplaint(Order order) {
+        ui.hero(get(app.screen(),R.id.hero),"Đơn "+order.code(),order.complaint().isEmpty()?"Báo vấn đề về đơn":"Đã gửi khiếu nại",
+            order.complaint().isEmpty()?"Gửi trong 2 giờ kể từ khi nhận hàng.":order.complaintStatusLabel(),R.drawable.ic_chat);
+        LinearLayout card=ui.card(get(app.screen(),R.id.items));
+        if(!order.complaint().isEmpty()) {
+            ui.body(card,order.complaint());
+            if(order.hasComplaintPhoto()) ui.badge(card,"Có ảnh mẫu");
+            if(order.refundAmount()>0) ui.price(card,"Khoản hoàn đã duyệt",order.refundAmount(),true);
+            return;
+        }
+        String[] reasons={"Thiếu món","Sai món","Dập nát"};
+        Field note=ui.field(card,"Mô tả","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE,160,true);
+        boolean[] photo={false};
+        IntSupplier reason=ui.choiceButton(card,"Vấn đề",reasons,0);
+        ui.photoButton(card,"ảnh mẫu",false,attached -> photo[0]=attached);
+        Button send=ui.button(card,"Gửi khiếu nại mẫu",() -> {
+            orders.submitComplaint(order,reasons[reason.getAsInt()]+" · "+note.value(),photo[0]);
+            app.refresh();
+        });
+        send.setEnabled(false);
+        ui.watch(note.entry,v -> send.setEnabled(!note.value().isEmpty()));
+    }
+
+    public void showReview(Order order) {
+        LinearLayout list=get(app.screen(),R.id.items);
+        if(!order.isDelivered()) {
+            ui.note(ui.card(list),"Bạn có thể đánh giá sau khi đơn hoàn tất.");
+            return;
+        }
+        ui.hero(get(app.screen(),R.id.hero),"Đơn "+order.code(),order.isReviewed()?"Đã gửi đánh giá":"Chấm điểm đơn hàng",
+            order.isReviewed()?"Điểm sao và nhận xét đã lưu.":"Chọn sao cho tài xế và từng sạp.",R.drawable.ic_star);
+        if(order.isReviewed()) {
+            showSavedReview(list,"Tài xế",order.driverRating(),order.driverReview());
+            for(Stop stop:order.stops()) showSavedReview(list,stop.shop,stop.rating(),stop.review());
+            return;
+        }
+        List<Stop> stops=order.stops();
+        int[] scores=new int[stops.size()+1];
+        Field[] comments=new Field[scores.length];
+        Button save=ui.button(app.actionFooter(),"Gửi đánh giá",() -> {
+            String[] remarks=new String[comments.length];
+            for(int i=0;i<comments.length;i++) remarks[i]=comments[i].value();
+            if(orders.submitReview(order,scores,remarks)) app.refresh();
+        });
+        save.setEnabled(false);
+        comments[0]=reviewFields(list,"Tài xế",value -> setReviewScore(scores,0,value,save));
+        for(int i=0;i<stops.size();i++) {
+            int index=i+1;
+            comments[index]=reviewFields(list,stops.get(i).shop,value -> setReviewScore(scores,index,value,save));
+        }
+    }
+
+    private void showSavedReview(LinearLayout list,String title,int score,String comment) {
+        LinearLayout card=ui.card(list);
+        ui.title(card,title);
+        ui.note(card,score==0?"Chưa chấm sao":score+"/5 sao");
+        if(!comment.isEmpty()) ui.body(card,comment);
+    }
+
+    private void setReviewScore(int[] scores,int index,int value,Button save) {
+        scores[index]=value;
+        for(int score:scores) if(score==0) return;
+        save.setEnabled(true);
+    }
+
+    private Field reviewFields(LinearLayout list,String title,IntConsumer choose) {
+        LinearLayout card=ui.card(list);
+        ui.title(card,title);
+        LinearLayout row=ui.row(card,5);
+        ImageButton[] stars=new ImageButton[5];
+        for(int i=0;i<stars.length;i++) {
+            int score=i+1;
+            stars[i]=ui.icon(row,R.drawable.ic_star,score+" sao cho "+title,() -> {
+                choose.accept(score);
+                for(int j=0;j<stars.length;j++) {
+                    boolean filled=j<score;
+                    stars[j].setSelected(j==score-1);
+                    stars[j].setBackgroundResource(filled?R.drawable.bg_forest_pill:R.drawable.bg_light_pill);
+                    ui.tint(stars[j],filled?Color.WHITE:ui.color(R.color.ink));
+                }
+            });
+            LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(0,ui.dp(48),1);
+            size.setMarginEnd(ui.dp(3));
+            row.addView(stars[i],size);
+        }
+        return ui.field(card,"Nhận xét (tùy chọn)","",InputType.TYPE_CLASS_TEXT,140,false);
+    }
+}
