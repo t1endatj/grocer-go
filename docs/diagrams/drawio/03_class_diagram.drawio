@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-12-06T15:45:00.000Z" agent="GrocerGo" version="24.7.17" type="device">
+  <diagram id="class-grocergo" name="Class Diagram - GrocerGo">
+    <mxGraphModel dx="2100" dy="1460" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2100" pageHeight="1460" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="title" value="CLASS DIAGRAM — HỆ THỐNG ỨNG DỤNG ĐI CHỢ HỘ (GROCERGO)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=18;fontStyle=1;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="550" y="14" width="1000" height="32" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 6 PHÂN VÙNG NGHIỆP VỤ (THEO MẪU THAM KHẢO) ==================== -->
+        <!-- 1. Quản lý Người dùng & Phân quyền -->
+        <mxCell id="p1_tab" value="1. Quản lý Người dùng &amp; Phân quyền (TV1)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.2;fontFamily=Arial;fontSize=11.5;fontStyle=1;fontColor=#111827;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="35" y="64" width="275" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="p1" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="35" y="88" width="330" height="620" as="geometry" />
+        </mxCell>
+
+        <!-- 2. Quản lý Gian hàng & Sản phẩm -->
+        <mxCell id="p2_tab" value="2. Quản lý Gian hàng &amp; Sản phẩm (TV1)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.2;fontFamily=Arial;fontSize=11.5;fontStyle=1;fontColor=#111827;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="415" y="64" width="265" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="p2" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="415" y="88" width="665" height="620" as="geometry" />
+        </mxCell>
+
+        <!-- 3. Quản lý Giỏ hàng, Đơn tổng & Đơn con -->
+        <mxCell id="p3_tab" value="3. Giỏ hàng, Đơn tổng &amp; Đơn con (TV1 &amp; TV2)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.2;fontFamily=Arial;fontSize=11.5;fontStyle=1;fontColor=#111827;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="1130" y="64" width="290" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="p3" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="1130" y="88" width="930" height="620" as="geometry" />
+        </mxCell>
+
+        <!-- 4. Phân hệ Phân đơn, Phí ship & Quyết toán -->
+        <mxCell id="p4_tab" value="4. Phân đơn, Tính phí ship &amp; Quyết toán (TV2)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.2;fontFamily=Arial;fontSize=11.5;fontStyle=1;fontColor=#111827;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="35" y="776" width="295" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="p4" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="35" y="800" width="960" height="600" as="geometry" />
+        </mxCell>
+
+        <!-- 5. Ví ảo, Đánh giá & Khiếu nại -->
+        <mxCell id="p5_tab" value="5. Ví ảo, Đánh giá &amp; Khiếu nại (TV1 &amp; TV3)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.2;fontFamily=Arial;fontSize=11.5;fontStyle=1;fontColor=#111827;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="1045" y="776" width="280" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="p5" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="1045" y="800" width="1015" height="295" as="geometry" />
+        </mxCell>
+
+        <!-- 6. Quản trị & Cấu hình Hệ thống -->
+        <mxCell id="p6_tab" value="6. Quản trị &amp; Cấu hình Hệ thống (TV3)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.2;fontFamily=Arial;fontSize=11.5;fontStyle=1;fontColor=#111827;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="1045" y="1136" width="250" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="p6" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="1045" y="1160" width="1015" height="240" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== PACKAGE 1 CLASSES (SLATE #334155) ==================== -->
+        <mxCell id="c_user" value="&lt;div style=&quot;background:#334155;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;User&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;border-bottom:1px solid #CBD5E1;font-size:10.5px;line-height:1.4;&quot;&gt;- uid : String&lt;br/&gt;- fullName : String&lt;br/&gt;- email : String&lt;br/&gt;- phone : String&lt;br/&gt;- role : UserRole&lt;br/&gt;- status : AccountStatus&lt;br/&gt;- walletBalance : Long&lt;br/&gt;- ratingScore : Double&lt;br/&gt;- activeOrderId : String?&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.4;&quot;&gt;+ login(email, pass) : Boolean&lt;br/&gt;+ updateProfile() : void&lt;br/&gt;+ topUpWallet(amount) : void&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#F8FAFC;strokeColor=#334155;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="65" y="120" width="270" height="275" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_addr" value="&lt;div style=&quot;background:#334155;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;Address&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;border-bottom:1px solid #CBD5E1;font-size:10.5px;line-height:1.4;&quot;&gt;- addressId : String&lt;br/&gt;- userId : String&lt;br/&gt;- label : String&lt;br/&gt;- fullAddress : String&lt;br/&gt;- lat : Double&lt;br/&gt;- lng : Double&lt;br/&gt;- isDefault : Boolean&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.4;&quot;&gt;+ getGeoPoint() : GeoPoint&lt;br/&gt;+ setAsDefault() : void&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#F8FAFC;strokeColor=#334155;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="65" y="455" width="270" height="215" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== PACKAGE 2 CLASSES (BURGUNDY #881337) ==================== -->
+        <mxCell id="c_shop" value="&lt;div style=&quot;background:#881337;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;Shop&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;border-bottom:1px solid #E2E8F0;font-size:10.5px;line-height:1.4;&quot;&gt;- shopId : String&lt;br/&gt;- ownerId : String&lt;br/&gt;- name : String&lt;br/&gt;- shopType : ShopType&lt;br/&gt;- approvalStatus : ApprovalStatus&lt;br/&gt;- lat / lng : Double&lt;br/&gt;- ratingScore : Double&lt;br/&gt;- walletBalance : Long&lt;br/&gt;- isOpen : Boolean&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.4;&quot;&gt;+ toggleOpen(open: Boolean) : void&lt;br/&gt;+ updateRating(stars: Int) : void&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#881337;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="445" y="120" width="275" height="262" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_cat" value="&lt;div style=&quot;background:#881337;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;CatalogProduct&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;border-bottom:1px solid #E2E8F0;font-size:10.5px;line-height:1.4;&quot;&gt;- productId : String&lt;br/&gt;- name : String&lt;br/&gt;- category : FRESH | DRY&lt;br/&gt;- subCategory : String&lt;br/&gt;- unit : String&lt;br/&gt;- isWeighted : Boolean&lt;br/&gt;- estimatedPrice : Long&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.4;&quot;&gt;+ getMaxAllowedPrice(cap) : Long&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#881337;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="780" y="120" width="270" height="205" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_sp" value="&lt;div style=&quot;background:#881337;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;ShopProduct&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;border-bottom:1px solid #E2E8F0;font-size:10.5px;line-height:1.4;&quot;&gt;- id : String ({shopId}_{productId})&lt;br/&gt;- shopId : String&lt;br/&gt;- productId : String&lt;br/&gt;- price : Long&lt;br/&gt;- inStock : Boolean&lt;br/&gt;- stockQty : Double&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.4;&quot;&gt;+ updatePrice(price: Long) : void&lt;br/&gt;+ setStockStatus(inStock) : void&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#881337;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="615" y="455" width="275" height="205" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== PACKAGE 3 CLASSES (NAVY #1E3A8A) ==================== -->
+        <mxCell id="c_cart" value="&lt;div style=&quot;background:#1E3A8A;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;CartItem&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;border-bottom:1px solid #E2E8F0;font-size:10.5px;line-height:1.4;&quot;&gt;- productId : String&lt;br/&gt;- quantity : Double&lt;br/&gt;- note : String&lt;br/&gt;- selected : Boolean&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.4;&quot;&gt;+ calcEstimatedTotal() : Long&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#1E3A8A;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="1160" y="120" width="240" height="160" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_order" value="&lt;div style=&quot;background:#1E3A8A;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;Order&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;border-bottom:1px solid #E2E8F0;font-size:10.5px;line-height:1.4;&quot;&gt;- orderId : String&lt;br/&gt;- customerId : String&lt;br/&gt;- driverId : String?&lt;br/&gt;- status : OrderStatus&lt;br/&gt;- deliveryDate / timeSlot : String&lt;br/&gt;- outOfStockRule : OutOfStockRule&lt;br/&gt;- shippingFee : Long&lt;br/&gt;- holdAmount : Long (115%)&lt;br/&gt;- finalTotal : Long&lt;br/&gt;- deliveredAt : Timestamp?&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.4;&quot;&gt;+ claimByDriver(driverId) : Boolean&lt;br/&gt;+ markDelivered(proofUrl) : void&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#1E3A8A;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="115" width="280" height="302" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_sub" value="&lt;div style=&quot;background:#1E3A8A;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;SubOrder&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;border-bottom:1px solid #E2E8F0;font-size:10.5px;line-height:1.4;&quot;&gt;- subOrderId : String&lt;br/&gt;- orderId / shopId : String&lt;br/&gt;- status : SubOrderStatus&lt;br/&gt;- scalePhotoUrl : String?&lt;br/&gt;- subtotalActual : Long&lt;br/&gt;- reassignCount : Int (0..1)&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.4;&quot;&gt;+ accept() : void&lt;br/&gt;+ confirmReady(weight, photo) : void&lt;br/&gt;+ markPicked() : void&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#1E3A8A;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="468" width="280" height="222" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_item" value="&lt;div style=&quot;background:#1E3A8A;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;OrderItem&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;border-bottom:1px solid #E2E8F0;font-size:10.5px;line-height:1.4;&quot;&gt;- productId : String&lt;br/&gt;- requestedQty : Double&lt;br/&gt;- actualWeight : Double?&lt;br/&gt;- unitPrice : Long&lt;br/&gt;- note : String&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.4;&quot;&gt;+ calcLineTotal() : Long&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#1E3A8A;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="1790" y="465" width="245" height="190" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== PACKAGE 4 CLASSES (TEAL #115E59) ==================== -->
+        <mxCell id="c_disp" value="&lt;div style=&quot;background:#115E59;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;DispatchService (UC15)&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.45;&quot;&gt;+ dispatchOrder(cart, loc, cfg) : List&amp;lt;SubOrder&amp;gt;&lt;br/&gt;+ filterFreshHard(R, price≤120%) : List&amp;lt;Shop&amp;gt;&lt;br/&gt;+ filterRating(min=4.0) : List&amp;lt;Shop&amp;gt;&lt;br/&gt;+ minimizeStopsAndDistance() : Shop&lt;br/&gt;+ capToMaxThreeShops() : List&amp;lt;SubOrder&amp;gt;&lt;br/&gt;+ dispatchDryNearestSupermarket() : Shop?&lt;br/&gt;+ reassignOnce(subOrder, cfg) : SubOrder?&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#115E59;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="65" y="835" width="420" height="195" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_ship" value="&lt;div style=&quot;background:#115E59;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;ShippingCalculator (UC16)&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.45;&quot;&gt;+ haversineKm(a, b) : Double&lt;br/&gt;+ sortStopsNearestFirst(stops) : List&amp;lt;Shop&amp;gt;&lt;br/&gt;+ estimateRoadKm(route) : Double (× 1.3)&lt;br/&gt;+ calculateFee(stops, custLoc, cfg) : Long&lt;br/&gt;+ recalcOnShopDrop(stops, oldFee) : Long&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#115E59;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="530" y="835" width="435" height="175" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_settle" value="&lt;div style=&quot;background:#115E59;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;SettlementService (UC03 / UC09 / UC17)&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.45;&quot;&gt;+ calcHoldAmount(est, ship) : Long (115%)&lt;br/&gt;+ validateWeightTolerance(req, actual) : Boolean (±10%)&lt;br/&gt;+ checkWithinHoldCap(total, hold) : Boolean&lt;br/&gt;+ settleOrder(order, subOrders, cfg) : SettlementPlan&lt;br/&gt;+ getAvailableSlots(orderType, now, cfg) : List&amp;lt;Slot&amp;gt;&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#115E59;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="65" y="1085" width="445" height="175" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_rate" value="&lt;div style=&quot;background:#115E59;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;RatingAndRuleHelper (UC06 / UC07)&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.45;&quot;&gt;+ computeScore(sumStars, count) : Double&lt;br/&gt;&amp;nbsp;&amp;nbsp;((20 + sumStars) / (5 + count))&lt;br/&gt;+ canFileComplaint(deliveredAt, now) : Boolean&lt;br/&gt;&amp;nbsp;&amp;nbsp;(≤ 2 giờ sau thời điểm giao hàng)&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#115E59;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="550" y="1085" width="415" height="160" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== PACKAGE 5 CLASSES (BROWN #78350F) ==================== -->
+        <mxCell id="c_tx" value="&lt;div style=&quot;background:#78350F;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;WalletTransaction&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;border-bottom:1px solid #E2E8F0;font-size:10.5px;line-height:1.4;&quot;&gt;- txId : String&lt;br/&gt;- userId / orderId : String?&lt;br/&gt;- type : TxType&lt;br/&gt;- amount : Long&lt;br/&gt;- balanceAfter : Long&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.4;&quot;&gt;+ recordAtomic() : void&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#78350F;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="1075" y="835" width="295" height="215" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_rev" value="&lt;div style=&quot;background:#78350F;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;Review&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;border-bottom:1px solid #E2E8F0;font-size:10.5px;line-height:1.4;&quot;&gt;- id : String ({orderId}_{targetId})&lt;br/&gt;- orderId / customerId : String&lt;br/&gt;- targetType : SHOP | DRIVER&lt;br/&gt;- targetId : String&lt;br/&gt;- stars : Int (1..5)&lt;br/&gt;- comment : String?&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.4;&quot;&gt;+ submitOnce() : Boolean&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#78350F;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="1405" y="835" width="300" height="225" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_comp" value="&lt;div style=&quot;background:#78350F;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;Complaint&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;border-bottom:1px solid #E2E8F0;font-size:10.5px;line-height:1.4;&quot;&gt;- complaintId / orderId : String&lt;br/&gt;- customerId / shopId : String&lt;br/&gt;- reason : String&lt;br/&gt;- evidencePhotoUrl : String&lt;br/&gt;- refundAmount : Long&lt;br/&gt;- status : PENDING|APPROVED|REJECTED&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.4;&quot;&gt;+ approveAndRefund() : void&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#78350F;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="1740" y="835" width="295" height="225" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== PACKAGE 6 CLASSES (PURPLE #581C87) ==================== -->
+        <mxCell id="c_cfg" value="&lt;div style=&quot;background:#581C87;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;SystemConfig&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.4;&quot;&gt;- searchRadiusKm : Double (4.0)&lt;br/&gt;- priceCapMultiplier : Double (1.20)&lt;br/&gt;- holdMultiplier : Double (1.15)&lt;br/&gt;- maxShopsPerOrder : Int (3)&lt;br/&gt;- commissionRate : Double (0.10)&lt;br/&gt;- baseShipFee / perKmFee / extraStopFee : Long&lt;br/&gt;- morningSlots : List&amp;lt;TimeSlotConfig&amp;gt;&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#581C87;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="1075" y="1185" width="460" height="190" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_adm" value="&lt;div style=&quot;background:#581C87;color:#fff;font-weight:bold;padding:5px 8px;text-align:center;font-size:12px;&quot;&gt;AdminService (UC12 / UC13 / UC14)&lt;/div&gt;&lt;div style=&quot;padding:6px 8px;font-size:10.5px;line-height:1.45;&quot;&gt;+ approveShopOrDriver(id, approved) : void&lt;br/&gt;+ updateSystemConfig(config) : void&lt;br/&gt;+ resolveComplaint(id, approve) : void&lt;br/&gt;&amp;nbsp;&amp;nbsp;(hoàn 100% ví khách, trừ số dư sạp)&lt;/div&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;align=left;verticalAlign=top;fillColor=#FFFFFF;strokeColor=#581C87;strokeWidth=1.3;fontFamily=Arial;" vertex="1" parent="1">
+          <mxGeometry x="1585" y="1185" width="450" height="150" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== RELATIONSHIPS (CLEAN CLASSIC UML) ==================== -->
+        <mxCell id="cl1" value="sở hữu (1 .. 0..*)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#333333;strokeWidth=1.2;startArrow=diamondThin;startFill=1;endArrow=none;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="c_user" target="c_addr"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="cl2" value="quản lý (1 .. 0..1)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="c_user" target="c_shop"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="cl3" value="1 .. 0..*" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.25;entryY=0;" edge="1" parent="1" source="c_shop" target="c_sp"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="cl4" value="1 .. 0..*" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.75;entryY=0;" edge="1" parent="1" source="c_cat" target="c_sp"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="cl5" value="chuyển thành" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#333333;strokeWidth=1.2;dashed=1;endArrow=open;endFill=0;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="c_cart" target="c_order"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="cl6" value="gồm (1 .. 1..3)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#333333;strokeWidth=1.3;startArrow=diamondThin;startFill=1;endArrow=none;fontFamily=Arial;fontSize=10;fontStyle=1;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="c_order" target="c_sub"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="cl7" value="chứa (1 .. 1..*)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#333333;strokeWidth=1.3;startArrow=diamondThin;startFill=1;endArrow=none;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="c_sub" target="c_item"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="cl8" value="tham chiếu sạp" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#333333;strokeWidth=1.2;endArrow=open;endFill=0;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=1;entryY=0.75;" edge="1" parent="1" source="c_sub" target="c_shop">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1105" y="568" /><mxPoint x="1105" y="395" /><mxPoint x="750" y="395" /><mxPoint x="750" y="300" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="cl9" value="phân đơn &amp; tính ship" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#333333;strokeWidth=1.2;dashed=1;endArrow=open;endFill=0;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.2;entryY=1;" edge="1" parent="1" source="c_disp" target="c_sub">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="275" y="742" /><mxPoint x="1506" y="742" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="cl10" value="0..* (1 lần/đối tượng)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.75;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_order" target="c_rev">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1660" y="425" /><mxPoint x="1765" y="425" /><mxPoint x="1765" y="742" /><mxPoint x="1555" y="742" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="cl11" value="0..1 (≤ 2h)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_order" target="c_comp">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="2045" y="258" /><mxPoint x="2045" y="742" /><mxPoint x="1888" y="742" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="cl12" value="ghi biến động ví" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#333333;strokeWidth=1.2;dashed=1;endArrow=open;endFill=0;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="c_settle" target="c_tx">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1020" y="1173" /><mxPoint x="1020" y="943" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="cl13" value="đọc cấu hình" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#333333;strokeWidth=1.2;dashed=1;endArrow=open;endFill=0;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.65;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_cfg" target="c_settle">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="288" y="1309" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="cl14" value="cập nhật" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#333333;strokeWidth=1.2;dashed=1;endArrow=open;endFill=0;fontFamily=Arial;fontSize=10;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="c_adm" target="c_cfg"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

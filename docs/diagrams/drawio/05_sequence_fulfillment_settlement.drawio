@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-12-06T15:52:00.000Z" agent="GrocerGo" version="24.7.17" type="device">
+  <diagram id="seq-fulfillment" name="Sequence - Fulfillment, Delivery &amp; Settlement">
+    <mxGraphModel dx="1740" dy="1380" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1740" pageHeight="1380" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="title" value="SEQUENCE DIAGRAM — XỬ LÝ ĐƠN CON, GIAO HÀNG &amp; QUYẾT TOÁN (UC09, UC10, UC11, UC17)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="220" y="14" width="1300" height="32" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== PHÂN VÙNG NHIỆM VỤ BANDS ==================== -->
+        <mxCell id="b1" value="Tác nhân thực hiện (Người bán &amp; Tài xế)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#CBD5E1;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="45" y="54" width="405" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="b2" value="Ứng dụng &amp; Dịch vụ Lõi (TV1 &amp; TV2)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#CBD5E1;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#1E3A8A;" vertex="1" parent="1">
+          <mxGeometry x="480" y="54" width="600" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="b3" value="CSDL &amp; Khách hàng" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#CBD5E1;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="1115" y="54" width="580" height="24" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== LIFELINE HEADERS ==================== -->
+        <mxCell id="h1" value="Người bán&#xa;(Gian hàng)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#111827;strokeWidth=1.4;fontFamily=Arial;fontSize=11.5;fontStyle=1;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="84" y="92" width="34" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="h2" value="Tài xế&#xa;giao hàng" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#111827;strokeWidth=1.4;fontFamily=Arial;fontSize=11.5;fontStyle=1;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="334" y="92" width="34" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="h3" value="Seller / Driver App&#xa;(ViewModel)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontStyle=1;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="530" y="102" width="175" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="h4" value="Dispatch &amp; Settlement&#xa;Service (TV2)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E3A8A;strokeWidth=1.4;fontFamily=Arial;fontSize=12;fontStyle=1;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="850" y="102" width="185" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="h5" value="Cloud Firestore&#xa;&amp; Storage" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=9;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.4;fontFamily=Arial;fontSize=11.5;fontStyle=1;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="90" width="145" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="h6" value="Khách hàng" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#111827;strokeWidth=1.4;fontFamily=Arial;fontSize=11.5;fontStyle=1;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="1572" y="92" width="34" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== LIFELINES ==================== -->
+        <mxCell id="l1" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;strokeWidth=1.2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="101" y="182" as="sourcePoint" /><mxPoint x="101" y="1340" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="l2" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;strokeWidth=1.2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="351" y="182" as="sourcePoint" /><mxPoint x="351" y="1340" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="l3" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;strokeWidth=1.2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="617" y="150" as="sourcePoint" /><mxPoint x="617" y="1340" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="l4" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;strokeWidth=1.2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="942" y="150" as="sourcePoint" /><mxPoint x="942" y="1340" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="l5" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;strokeWidth=1.2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1252" y="152" as="sourcePoint" /><mxPoint x="1252" y="1340" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="l6" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#64748B;strokeWidth=1.2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1589" y="182" as="sourcePoint" /><mxPoint x="1589" y="1340" as="targetPoint" /></mxGeometry></mxCell>
+
+        <!-- ==================== FRAMES ==================== -->
+        <mxCell id="f_alt1" value="alt  [Giai đoạn 1: Xử lý đơn con tại gian hàng — UC09 (TV2)]" style="shape=umlFrame;whiteSpace=wrap;html=1;width=365;height=24;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.3;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#111827;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="50" y="254" width="1265" height="304" as="geometry" />
+        </mxCell>
+        <mxCell id="f_alt1_div" value="" style="endArrow=none;dashed=1;html=1;strokeColor=#334155;strokeWidth=1.2;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="50" y="392" as="sourcePoint" /><mxPoint x="1315" y="392" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="f_alt1_g1" value="[Món hết hàng]" style="text;html=1;strokeColor=none;fillColor=#F1F5F9;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=10.5;fontStyle=1;fontColor=#111827;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="62" y="282" width="105" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="f_alt1_g2" value="[Còn hàng — Cân ±10% &amp; ảnh cân]" style="text;html=1;strokeColor=none;fillColor=#F1F5F9;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=10.5;fontStyle=1;fontColor=#111827;spacingLeft=6;spacingRight=6;" vertex="1" parent="1">
+          <mxGeometry x="62" y="400" width="205" height="20" as="geometry" />
+        </mxCell>
+
+        <mxCell id="f_loop" value="loop  [Giai đoạn 3: Lấy hàng tại từng sạp (1..3 sạp) — UC11 (TV1)]" style="shape=umlFrame;whiteSpace=wrap;html=1;width=385;height=24;fillColor=#FFFFFF;strokeColor=#334155;strokeWidth=1.3;fontFamily=Arial;fontSize=11;fontStyle=1;fontColor=#111827;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="295" y="758" width="1020" height="122" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== ACTIVATION BARS ==================== -->
+        <mxCell id="ab3a" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E2E8F0;strokeColor=#334155;" vertex="1" parent="1"><mxGeometry x="611" y="200" width="12" height="390" as="geometry" /></mxCell>
+        <mxCell id="ab3b" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E2E8F0;strokeColor=#334155;" vertex="1" parent="1"><mxGeometry x="611" y="642" width="12" height="445" as="geometry" /></mxCell>
+        <mxCell id="ab4a" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E2E8F0;strokeColor=#334155;" vertex="1" parent="1"><mxGeometry x="936" y="305" width="12" height="230" as="geometry" /></mxCell>
+        <mxCell id="ab4b" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E2E8F0;strokeColor=#334155;" vertex="1" parent="1"><mxGeometry x="936" y="1072" width="12" height="230" as="geometry" /></mxCell>
+        <mxCell id="ab5a" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E2E8F0;strokeColor=#334155;" vertex="1" parent="1"><mxGeometry x="1246" y="212" width="12" height="520" as="geometry" /></mxCell>
+        <mxCell id="ab5b" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E2E8F0;strokeColor=#334155;" vertex="1" parent="1"><mxGeometry x="1246" y="1160" width="12" height="160" as="geometry" /></mxCell>
+
+        <!-- ==================== MESSAGES ==================== -->
+        <mxCell id="m1" value="1. Nhận đơn con (PENDING → ACCEPTED)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.3;fontFamily=Arial;fontSize=11;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="101" y="212" as="sourcePoint" /><mxPoint x="611" y="212" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m2" value="2. Cập nhật sub_orders.status = ACCEPTED" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="623" y="232" as="sourcePoint" /><mxPoint x="1246" y="232" as="targetPoint" /></mxGeometry></mxCell>
+
+        <mxCell id="m3a" value="3a. Báo hết món (productId)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="101" y="312" as="sourcePoint" /><mxPoint x="611" y="312" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m4a" value="4a. Xử lý hết hàng theo outOfStockRule" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="623" y="340" as="sourcePoint" /><mxPoint x="936" y="340" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m5a" value="5a. Hủy món hoặc Chuyển sạp (tối đa 1 lần, giữ ≤ 3 sạp, không tăng phí ship)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="948" y="372" as="sourcePoint" /><mxPoint x="1246" y="372" as="targetPoint" /></mxGeometry></mxCell>
+
+        <mxCell id="m3b" value="3b. Nhập cân thực tế (±10%) + Chụp ảnh đồng hồ cân + Bấm Sẵn sàng" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.3;fontFamily=Arial;fontSize=11;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="101" y="434" as="sourcePoint" /><mxPoint x="611" y="434" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m4b" value="4b. validateWeightTolerance(±10%) &amp; checkWithinHoldCap(≤115%)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="623" y="468" as="sourcePoint" /><mxPoint x="936" y="468" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m5b" value="5b. Hợp lệ (tính subtotalActual)" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="936" y="502" as="sourcePoint" /><mxPoint x="623" y="502" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m6b" value="6b. Upload scalePhotoUrl &amp; cập nhật sub_orders.status = READY" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="623" y="538" as="sourcePoint" /><mxPoint x="1246" y="538" as="targetPoint" /></mxGeometry></mxCell>
+
+        <mxCell id="m7" value="7. Mọi đơn con READY/CANCELLED → orders.status = WAITING_DRIVER" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.3;fontFamily=Arial;fontSize=11;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="623" y="582" as="sourcePoint" /><mxPoint x="1246" y="582" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m7n" value="Cập nhật realtime: Chờ tài xế" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1258" y="604" as="sourcePoint" /><mxPoint x="1589" y="604" as="targetPoint" /></mxGeometry></mxCell>
+
+        <!-- Phase 2: UC10 -->
+        <mxCell id="m8" value="8. Xem đơn WAITING_DRIVER &amp; bấm Nhận chuyến — UC10 (TV1)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.3;fontFamily=Arial;fontSize=11;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="351" y="655" as="sourcePoint" /><mxPoint x="611" y="655" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m9" value="9. runTransaction(): check WAITING_DRIVER &amp;&amp; driverId==null &amp;&amp; activeOrderId==null → gán driverId" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.3;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="623" y="692" as="sourcePoint" /><mxPoint x="1246" y="692" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m10" value="10. Nhận chuyến thành công (tránh nhận trùng)" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1246" y="726" as="sourcePoint" /><mxPoint x="351" y="726" as="targetPoint" /></mxGeometry></mxCell>
+
+        <!-- Phase 3: UC11 -->
+        <mxCell id="m11" value="11. Đến sạp, tick đối chiếu đủ món &amp; xác nhận Đã lấy" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="351" y="812" as="sourcePoint" /><mxPoint x="611" y="812" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m12" value="12. Cập nhật sub_orders.status = PICKED (pickedAt)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="623" y="852" as="sourcePoint" /><mxPoint x="1246" y="852" as="targetPoint" /></mxGeometry></mxCell>
+
+        <mxCell id="m13" value="13. Lấy đủ tất cả sạp → orders.status = DELIVERING" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.3;fontFamily=Arial;fontSize=11;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="623" y="920" as="sourcePoint" /><mxPoint x="1246" y="920" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m13n" value="Cập nhật realtime: Đang giao hàng" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1258" y="942" as="sourcePoint" /><mxPoint x="1589" y="942" as="targetPoint" /></mxGeometry></mxCell>
+
+        <mxCell id="m14" value="14. Giao hàng, chụp ảnh bàn giao &amp; bấm Hoàn tất" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.3;fontFamily=Arial;fontSize=11;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="351" y="1002" as="sourcePoint" /><mxPoint x="611" y="1002" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m15" value="15. Upload ảnh bàn giao (deliveryProofUrl)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="623" y="1038" as="sourcePoint" /><mxPoint x="1246" y="1038" as="targetPoint" /></mxGeometry></mxCell>
+
+        <!-- Phase 4: UC17 -->
+        <mxCell id="m16" value="16. settleOrder(order, subOrders, config) — UC17 (TV2)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.3;fontFamily=Arial;fontSize=11;fontStyle=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="623" y="1082" as="sourcePoint" /><mxPoint x="936" y="1082" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m16a" value="17. Tính quyết toán:&#xa;finalTotal = Σ(subtotalActual) + shipFee&#xa;refund = holdAmount − finalTotal&#xa;shopPayout = subtotalActual × (1 − hoa hồng)" style="edgeStyle=orthogonalEdgeStyle;html=1;align=left;spacingLeft=8;endArrow=block;endFill=1;rounded=0;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;labelBackgroundColor=#FFFFFF;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry"><mxPoint x="948" y="1100" as="sourcePoint" /><mxPoint x="948" y="1162" as="targetPoint" /><Array as="points"><mxPoint x="984" y="1100" /><mxPoint x="984" y="1162" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="m17" value="18. runTransaction(): COMPLETED, deliveredAt, giải phóng tài xế,&#xa;hoàn tiền thừa Khách + cộng tiền bán Sạp (sau hoa hồng) &amp; ghi lịch sử ví" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;strokeColor=#333333;strokeWidth=1.3;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="948" y="1225" as="sourcePoint" /><mxPoint x="1246" y="1225" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m18" value="19. Hoàn tất đơn + Biên lai&#xa;(Mở đánh giá UC06 &amp; khiếu nại 2h UC07)" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1258" y="1276" as="sourcePoint" /><mxPoint x="1589" y="1276" as="targetPoint" /></mxGeometry></mxCell>
+        <mxCell id="m19" value="20. Thông báo tiền bán đã cộng ví sạp (sau hoa hồng)" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;strokeColor=#333333;strokeWidth=1.2;fontFamily=Arial;fontSize=10.5;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="1246" y="1315" as="sourcePoint" /><mxPoint x="101" y="1315" as="targetPoint" /></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
