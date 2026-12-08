@@ -6,6 +6,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+// giữ phiên đăng nhập mẫu và xác định vai trò theo số điện thoại
 public final class DemoAccounts {
     static final String SAMPLE_OTP="123456";
 
@@ -68,11 +69,12 @@ public final class DemoAccounts {
     static boolean validPhone(String number) { return number.matches("0[0-9]{9}"); }
 
     String registrationError(String number,Role role) {
-        if(role==Role.ADMIN) return AdminStore.SAMPLE_PHONE.equals(number)?"":"Admin mẫu dùng số "+AdminStore.SAMPLE_PHONE+".";
+        if(role==Role.ADMIN) return "Dùng Đăng nhập cho tài khoản quản trị.";
         if(hasAccount(number)) return "Số này đã có tài khoản. Hãy dùng Đăng nhập.";
         return "";
     }
 
+    // tạo tài khoản khách ngay và đưa hồ sơ đối tác vào hàng chờ duyệt
     boolean register(String number,String code,Role role,String name,String detail) {
         if(!validPhone(number) || !SAMPLE_OTP.equals(code) || !registrationError(number,role).isEmpty()) return false;
         if(role==Role.CUSTOMER) customers.add(number);

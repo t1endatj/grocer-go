@@ -16,6 +16,7 @@ import static com.example.grocergo.MainActivity.Page.*;
 import static com.example.grocergo.MarketData.*;
 import static com.example.grocergo.MarketViews.Field;
 
+// hiển thị các màn vận hành mẫu dành cho quản trị viên
 final class AdminScreens {
     private static final int TK_NUM=InputType.TYPE_CLASS_NUMBER;
     private static final int TK_TEXT=InputType.TYPE_CLASS_TEXT;
@@ -81,6 +82,7 @@ final class AdminScreens {
         overview.show();
     }
 
+    // xem và duyệt hồ sơ đăng ký của người bán hoặc tài xế
     void partners() {
         ui.hero(app.slot(R.id.hero),"Hồ sơ mẫu","Duyệt đối tác","Xác nhận gian hàng và tài xế trước khi vận hành.",R.drawable.ic_user);
         ui.choices(app.slot(R.id.tools),new String[]{"Tất cả","Gian hàng","Tài xế"},partnerFilter,index -> {
@@ -154,6 +156,7 @@ final class AdminScreens {
         ui.button(card,"Hủy",() -> { editingArea=-2; app.render(0); },true);
     }
 
+    // chỉnh tham số phí giao và xem ví dụ tiền phí trước khi lưu
     void rules() {
         ui.hero(app.slot(R.id.hero),"Bản mẫu","Phí giao và phân đơn","Giá giao mới áp dụng cho giỏ hàng và đơn đặt sau khi lưu.",R.drawable.ic_cart);
         LinearLayout card=ui.card(app.slot(R.id.items));
@@ -172,13 +175,12 @@ final class AdminScreens {
             state.save();
             app.refresh();
         });
-        Address sample=new Address("Nhà mẫu","Thảo Điền",24);
         Runnable validate=() -> {
             FeePolicy candidate=feesFrom(base,included,perKm,perStop);
             boolean valid=candidate!=null && tenths(gap.value())>=1 && tenths(gap.value())<=200
                 && !rotation.value().isEmpty() && number(rotation.value())<=100;
             save.setEnabled(valid);
-            perStop.helper(valid?"Ví dụ 2,9 km, hai điểm lấy: "+money(tripFee(sample,2,candidate)):"",false,ui.color(R.color.muted));
+            perStop.helper(valid?"Ví dụ 2,9 km, hai điểm lấy: "+money(feeAtDistance(29,2,candidate)):"",false,ui.color(R.color.muted));
         };
         watch(validate,base,included,perKm,perStop,gap,rotation);
     }
@@ -218,6 +220,7 @@ final class AdminScreens {
         }
     }
 
+    // xem khiếu nại và chọn dòng hàng cần xử lý hoàn tiền mẫu
     void complaints() {
         ui.hero(app.slot(R.id.hero),"Đơn trên điện thoại","Khiếu nại và hoàn tiền",
             "Chọn món bị ảnh hưởng và duyệt khoản hoàn mẫu.",R.drawable.ic_chat);
@@ -269,6 +272,7 @@ final class AdminScreens {
         watch(() -> confirm.setEnabled(number(amount.value())>0 && number(amount.value())<=limit),amount);
     }
 
+    // đối soát tiền hàng sau cân, hoa hồng và các khoản hoàn của từng sạp
     void payouts() {
         ui.hero(app.slot(R.id.hero),"Đối soát mẫu","Chi trả gian hàng","Tiền hàng sau cân, hoa hồng 5% và khoản hoàn đã duyệt.",R.drawable.ic_card);
         Map<String,Settlement> byShop=new LinkedHashMap<>();

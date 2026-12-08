@@ -7,33 +7,59 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import static com.example.grocergo.MarketData.*;
 
+// chuyển địa chỉ, dòng giỏ và đơn mẫu giữa đối tượng Java và dữ liệu JSON
 final class DemoOrderJson {
     private DemoOrderJson() {}
 
     static int bounded(int index,int count) { return index>=0 && index<count?index:0; }
 
     static JSONObject writeAddress(Address a) throws JSONException {
-        return new JSONObject().put("name",a.name).put("street",a.street).put("km",a.tenths);
+        JSONObject saved=new JSONObject().put("name",a.name).put("street",a.street).put("km",a.tenths);
+        if(a.point!=null) saved.put("lat",a.point.lat).put("lon",a.point.lon);
+        return saved;
     }
     static Address readAddress(JSONObject a) throws JSONException {
-        return new Address(a.getString("name"),a.getString("street"),a.getInt("km"));
+        GeoPoint point=a.has("lat") && a.has("lon")?new GeoPoint(a.getDouble("lat"),a.getDouble("lon")):null;
+        return new Address(a.getString("name"),a.getString("street"),a.getInt("km"),point);
     }
+    // lưu cả thông tin món và đơn giá để đơn cũ đọc lại đúng số tiền
     static JSONArray writeLines(List<Line> lines) throws JSONException {
         JSONArray list=new JSONArray();
-        for(Line line:lines) list.put(new JSONArray().put(line.productId).put(line.prep).put(line.quantity)
-            .put(line.note).put(line.unitPrice));
+        for(Line line:lines) {
+            Product item=line.product();
+            JSONObject snapshot=new JSONObject().put("name",item.name).put("unit",item.unit)
+                .put("department",item.department).put("basis",item.grams).put("shop",item.shop);
+            list.put(new JSONArray().put(line.productId).put(line.prep).put(line.quantity)
+                .put(line.note).put(line.unitPrice).put(snapshot).put(line.selected));
+        }
         return list;
     }
+    // đọc cả dòng có khối lượng linh hoạt và dòng lưu theo số phần của bản cũ
     static List<Line> readLines(JSONArray list) throws JSONException {
         List<Line> result=new ArrayList<>();
         for(int i=0;i<list.length();i++) {
             JSONArray line=list.getJSONArray(i);
             int id=line.getInt(0);
+            JSONObject snapshot=line.optJSONObject(5);
             int price=line.length()>4?line.getInt(4):product(id).price;
-            result.add(new Line(id,line.getInt(1),line.getInt(2),line.optString(3,""),price));
+            int amount=line.getInt(2);
+            int prep=line.getInt(1);
+            String note=line.optString(3,"");
+            Line restored=snapshot==null?new Line(id,prep,amount,note,price):
+                new Line(readProduct(id,price,snapshot),prep,amount,note,price);
+            restored.selected=line.optBoolean(6,true);
+            result.add(restored);
         }
         return result;
     }
+    private static Product readProduct(int id,int price,JSONObject saved) throws JSONException {
+        int department=saved.getInt("department");
+        Product template=DemoOffers.template(id,department-1);
+        return new Product(id,saved.getString("name"),department,template.image,price,saved.getInt("basis"),
+            saved.getString("unit"),saved.getString("shop"),template.origin,template.storage,template.description,
+            template.preparation,template.fee);
+    }
+
     static JSONObject writeOrder(Order order) throws JSONException {
         JSONArray weights=new JSONArray(), prices=new JSONArray(), proof=new JSONArray(), stops=new JSONArray(), ratings=new JSONArray();
         JSONArray shops=new JSONArray(), cancelled=new JSONArray(), reviews=new JSONArray(), scalePhotos=new JSONArray();
@@ -57,6 +83,9 @@ final class DemoOrderJson {
             .put("assignedShops",shops).put("cancelledLines",cancelled)
             .put("proofs",proof).put("scalePhotos",scalePhotos).put("stops",stops).put("ratings",ratings)
             .put("claimed",order.claimed).put("delivered",order.delivered)
+            .put("dispatchStarted",order.dispatchStarted).put("customerCancelled",order.customerCancelled)
+            .put("scheduledWindow",order.scheduledWindow).put("walletCharged",order.walletCharged)
+            .put("customerPhone",order.customerPhone)
             .put("deliveryPhoto",order.deliveryPhoto).put("complaint",order.complaint)
             .put("dispatchDriver",order.dispatchDriver).put("complaintStatus",order.complaintStatus.ordinal())
             .put("refundLine",order.refundLine).put("refundAmount",order.refundAmount).put("paidShops",new JSONArray(order.paidShops))
@@ -88,6 +117,11 @@ final class DemoOrderJson {
         }
         order.claimed=entry.optBoolean("claimed");
         order.delivered=entry.optBoolean("delivered");
+        order.dispatchStarted=entry.optBoolean("dispatchStarted");
+        order.customerCancelled=entry.optBoolean("customerCancelled");
+        order.scheduledWindow=entry.optString("scheduledWindow");
+        order.walletCharged=entry.optBoolean("walletCharged");
+        order.customerPhone=entry.optString("customerPhone");
         order.deliveryPhoto=entry.optString("deliveryPhoto");
         order.complaint=entry.optString("complaint");
         order.dispatchDriver=entry.optString("dispatchDriver");
@@ -103,6 +137,7 @@ final class DemoOrderJson {
         return order;
     }
 
+    // áp dụng lại báo hết hàng từ định dạng đơn cũ khi mở dữ liệu đã lưu
     private static void applySavedStockReports(Order order,JSONArray proposals) {
         if(proposals==null || order.claimed || order.delivered) return;
         for(int line=0;line<order.lines.size();line++) {

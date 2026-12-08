@@ -10,6 +10,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import static com.example.grocergo.MarketData.FeePolicy;
 
+// lưu hồ sơ đối tác, khu vực giao và cấu hình quản trị mẫu trên thiết bị
 final class AdminStore {
     static final String SAMPLE_PHONE="0900000001";
     private static final String KEY="grocergo_mobile_admin_v1";
@@ -101,6 +102,7 @@ final class AdminStore {
         return null;
     }
 
+    // ghi hồ sơ đăng ký mới vào danh sách chờ quản trị viên duyệt
     void registerPartner(String phone,String name,String detail,boolean driver) {
         if(partnerForPhone(phone)!=null) return;
         partners.add(new Partner(phone,name,detail,driver,PartnerStatus.PENDING));

@@ -13,6 +13,7 @@ import com.example.grocergo.R;
 import java.util.function.Function;
 import static com.example.grocergo.MarketViews.get;
 
+// hiển thị màn giới thiệu và hiệu ứng xe đẩy chạy vào hoặc ra khi chuyển màn
 public final class WelcomeScreen {
     private final MarketViews ui;
 
@@ -53,6 +54,7 @@ public final class WelcomeScreen {
         });
     }
 
+    // chạy xe ra khỏi màn và khóa nút trong lúc chuyển giao diện
     private void leaveIntro(View intro,View button,Function<View,View> finish) {
         View art=get(intro,R.id.intro_art);
         View moving=get(art,R.id.intro_cart_motion);

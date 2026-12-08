@@ -9,9 +9,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Iterator;
 import static com.example.grocergo.DemoOrderJson.*;
 import static com.example.grocergo.MarketData.*;
 
+// quản lý giỏ hàng, địa chỉ, danh mục và ví mẫu trên thiết bị
 public final class DemoStore {
     private final SharedPreferences preferences;
     final AdminStore admin;
@@ -21,98 +25,259 @@ public final class DemoStore {
     private final List<Line> cartView = Collections.unmodifiableList(cart);
     private final List<Address> addresses = new ArrayList<>();
     private final List<Listing> listings = new ArrayList<>();
+    private final Map<String,Integer> walletTopUps = new LinkedHashMap<>();
     private String[] sellerProfile = {"Sạp Rau Cô Lan", "Chợ Thảo Điền"};
     private String[] driverProfile = {"Nguyễn Minh An", "59-AB 248.60", "Xe máy"};
-    int address, slot, stock, payment;
+    int address, stock;
+    private long deliveryDay;
+    private String deliveryWindow="";
 
     DemoStore(SharedPreferences preferences) {
         this.preferences=preferences;
         admin=new AdminStore(preferences);
         accounts=new DemoAccounts(admin,this::save);
-        orders=new DemoOrders(accounts,() -> driverProfile[0],this::save);
+        orders=new DemoOrders(accounts,() -> driverProfile[0],this::alternateShop,this::save);
         defaults();
         restore();
     }
 
     private void defaults() {
-        addresses.clear(); listings.clear(); cart.clear();
+        addresses.clear(); listings.clear(); cart.clear(); walletTopUps.clear();
         accounts.reset();
-        address=slot=stock=payment=0;
-        addresses.add(new Address("Nhà","18 Đường số 12, Thảo Điền, TP.HCM",24));
-        addresses.add(new Address("Văn phòng","42 Quốc Hương, Thảo Điền, TP.HCM",32));
+        address=stock=0;
+        deliveryDay=0;
+        deliveryWindow="";
+        addresses.add(new Address("Nhà","18 Đường số 12, Thảo Điền, TP.HCM",24,THAO_DIEN));
+        addresses.add(new Address("Văn phòng","42 Quốc Hương, An Khánh, TP.HCM",32,AN_KHANH));
         orders.reset(addresses.get(0));
-        for (Product product : CATALOG) {
-            listings.add(new Listing(product.id,product.name,product.price,product.department-1,
-                legacyListingUnit(product.grams),true));
-        }
+        listings.addAll(DemoOffers.seed());
     }
 
     public Address address() { return addresses.get(address); }
     public List<Address> deliveryAddresses() { return Collections.unmodifiableList(addresses); }
     public List<Line> cartLines() { return cartView; }
     public DemoOrders orders() { return orders; }
-    public List<Listing> sellerListings() { return Collections.unmodifiableList(listings); }
-    public Quote cartQuote() { return quote(cart,address(),admin.fees); }
+    // chỉ lấy các sản phẩm do gian hàng đang đăng nhập quản lý
+    public List<Listing> sellerListings() {
+        List<Listing> owned=new ArrayList<>();
+        for(Listing listing:listings) if(listing.shop.equals(sellerId())) owned.add(listing);
+        return owned;
+    }
+
+    private String sellerId() {
+        AdminStore.Partner partner=accounts.partner();
+        return partner!=null && !partner.driver?partner.id:"S01";
+    }
+
+    // lấy các dòng đã chọn để xác nhận đơn và tính tiền tạm giữ
+    public List<Line> selectedCartLines() {
+        List<Line> selected=new ArrayList<>();
+        for(Line line:cart) if(line.selected) selected.add(line);
+        return selected;
+    }
+
+    public void selectCartLine(Line line,boolean selected) {
+        if(!cart.contains(line) || line.selected==selected) return;
+        line.selected=selected;
+        save();
+    }
+
+    public void selectAllCartLines(boolean selected) {
+        for(Line line:cart) line.selected=selected && estimatedPrice(line.productId)>0;
+        save();
+    }
+
+    public Quote cartQuote() { return quote(selectedCartLines(),address(),admin.fees); }
 
     public int selectedAddress() { return address; }
-    public int selectedSlot() { return slot; }
     public int selectedStockOption() { return stock; }
-    public int selectedPayment() { return payment; }
-    public String selectedPaymentLabel() { return PAYMENT[payment]; }
+    public long deliveryDay(long now) {
+        long today=DeliveryWindows.day(now,0);
+        return deliveryDay>=today && deliveryDay<=DeliveryWindows.day(now,2)?deliveryDay:today;
+    }
+
+    public String deliveryWindow() { return deliveryWindow; }
+
+    public List<DeliveryWindows.Slot> deliverySlots() {
+        boolean fresh=cart.stream().anyMatch(line -> line.selected && line.product().department!=3);
+        return DeliveryWindows.slots(fresh,admin.areas);
+    }
+
+    public boolean hasValidDelivery(long now) {
+        if(deliveryDay!=deliveryDay(now)) return false;
+        return deliverySlots().stream().anyMatch(slot -> slot.label.equals(deliveryWindow)
+            && slot.available(deliveryDay,now));
+    }
+
+    public void chooseDelivery(long day,String window) {
+        deliveryDay=day;
+        deliveryWindow=window;
+        save();
+    }
 
     public void selectAddress(int index) {
         address=index;
-        for(int i=0;i<cart.size();i++) cart.set(i,cartLine(cart.get(i),cart.get(i).quantity));
+        refreshCartPrices();
         save();
     }
-    public void selectSlot(int index) { slot=index; save(); }
     public void selectStockOption(int index) { stock=index; save(); }
-    public void selectPayment(int index) { payment=index; save(); }
 
-    public void saveDeliveryAddress(int index,String name,String street) {
-        if(index<0) addresses.add(new Address(name,street,28));
-        else addresses.set(index,new Address(name,street,addresses.get(index).tenths));
+    public void saveDeliveryAddress(int index,String name,String street,GeoPoint point) {
+        Address entry=new Address(name,street,28,point);
+        if(index<0) {
+            addresses.add(entry);
+            address=addresses.size()-1;
+        } else addresses.set(index,entry);
+        refreshCartPrices();
         save();
     }
 
     public DemoAccounts accounts() { return accounts; }
     public Listing listing(int id) {
-        for (Listing listing : listings) if (listing.id==id) return listing;
+        String seller=sellerId();
+        for(Listing listing:listings) if(listing.id==id && listing.shop.equals(seller)) return listing;
         return null;
     }
 
-    public int estimatedPrice(int productId) { return DemoOffers.estimatedPrice(productId,address()); }
+    // gom các gian hàng đủ điều kiện theo mã sản phẩm để tính giá trung bình
+    public List<Product> marketCatalog() {
+        Map<Integer,List<Listing>> offers=new LinkedHashMap<>();
+        for(Listing listing:listings) {
+            if(eligible(listing,address())) offers.computeIfAbsent(listing.productId,id -> new ArrayList<>()).add(listing);
+        }
+        List<Product> products=new ArrayList<>();
+        for(List<Listing> matches:offers.values()) products.add(quoteProduct(matches));
+        return products;
+    }
+
+    // giữ thông tin mô tả món khi vùng giao hiện tại không còn gian hàng bán
+    public Product marketProduct(int id) {
+        Listing fallback=null;
+        List<Listing> offers=new ArrayList<>();
+        for(Listing listing:listings) {
+            if(listing.productId!=id) continue;
+            if(eligible(listing,address())) offers.add(listing);
+            if(fallback==null) fallback=listing;
+        }
+        if(!offers.isEmpty()) return quoteProduct(offers);
+        return fallback==null?null:DemoOffers.snapshot(fallback,shopName(fallback),0);
+    }
+
+    private Product quoteProduct(List<Listing> offers) {
+        Listing first=offers.get(0);
+        long total=0;
+        for(Listing listing:offers) total+=listing.price;
+        int average=(int)((total+offers.size()/2)/offers.size());
+        return DemoOffers.snapshot(first,shopName(first),average);
+    }
+
+    private String shopName(Listing listing) {
+        for(AdminStore.Partner partner:admin.partners) if(partner.id.equals(listing.shop)) return partner.name;
+        return "";
+    }
+
+    private boolean eligible(Listing listing,Address delivery) {
+        if(!listing.available || (listing.areas & DemoOffers.area(delivery))==0) return false;
+        for(AdminStore.Partner partner:admin.partners)
+            if(partner.id.equals(listing.shop)) return partner.status==AdminStore.PartnerStatus.APPROVED;
+        return false;
+    }
+
+    // tìm sạp thay thế mà vẫn giữ số điểm lấy trong giới hạn
+    private String alternateShop(Order order,int line) {
+        boolean replacesStop=order.stops().stream().anyMatch(stop -> stop.lines.size()==1 && stop.lines.contains(line));
+        for(Listing listing:listings) {
+            if(listing.productId!=order.line(line).productId || !eligible(listing,order.address())) continue;
+            String shop=shopName(listing);
+            if(shop.equals(order.assignedShop(line))) continue;
+            if(replacesStop || order.stops().size()<3 || order.stops().stream().anyMatch(stop -> stop.shop.equals(shop)))
+                return shop;
+        }
+        return "";
+    }
+
+    public int estimatedPrice(int productId) {
+        Product item=marketProduct(productId);
+        return item==null?0:item.price;
+    }
+
+    public boolean canCheckout() {
+        boolean selected=false;
+        for(Line line:cart) {
+            if(!line.selected) continue;
+            if(estimatedPrice(line.productId)<=0) return false;
+            selected=true;
+        }
+        return selected;
+    }
 
     public boolean canPlaceOrder() {
-        return !cart.isEmpty() && cart.stream().allMatch(line -> estimatedPrice(line.productId)>0);
+        return canCheckout() && hasValidDelivery(System.currentTimeMillis()) && walletBalance()>=cartQuote().hold();
     }
 
-    public Line estimateLine(int id,int quantity) {
-        int price=estimatedPrice(id);
-        return new Line(id,0,quantity,"",price>0?price:product(id).price);
+    // tính số dư khả dụng từ tiền nạp, tiền tạm giữ và các đơn đã giao
+    public int walletBalance() {
+        long balance=500000L+walletTopUps.getOrDefault(accounts.phone(),0);
+        for(Order order:orders.history()) {
+            if(!order.walletCharged || !order.customerPhone.equals(accounts.phone()) || order.stage()==Stage.CANCELLED) continue;
+            balance-=order.isDelivered()?order.total()-order.refundAmount():order.hold();
+        }
+        return (int)Math.max(0,balance);
     }
 
-    public Line cartLine(Line original,int quantity) {
-        int price=estimatedPrice(original.productId);
-        return new Line(original.productId,0,quantity,original.preparationNote(),price>0?price:original.unitPrice);
+    public void topUpWallet() {
+        String customer=accounts.phone();
+        int credit=walletTopUps.getOrDefault(customer,0);
+        walletTopUps.put(customer,Math.min(credit+200000,10000000));
+        save();
     }
 
-    public void saveListing(Listing listing,String name,int price,int department,String unit) {
-        if(listing==null) {
-            int id=0;
-            for(Listing entry:listings) id=Math.max(id,entry.id);
-            listings.add(new Listing(id+1,name,price,department,unit,true));
-        } else {
+    public Line cartLine(Line original,int amount) {
+        Product offered=marketProduct(original.productId);
+        boolean deliverable=offered!=null && offered.price>0;
+        Line line=new Line(deliverable?offered:original.product(),0,amount,original.preparationNote(),
+            deliverable?offered.price:original.unitPrice);
+        line.selected=original.selected;
+        return line;
+    }
+
+    public void refreshCartPrices() {
+        for(int i=0;i<cart.size();i++) cart.set(i,cartLine(cart.get(i),cart.get(i).quantity));
+    }
+
+    public boolean saveListing(Listing listing,String name,int price,int department,String unit) {
+        String owner=sellerId();
+        if(listing!=null && !listing.shop.equals(owner)) return false;
+        String key=searchKey(name);
+        int productId=0, nextId=nextListingId();
+        for(Listing entry:listings) {
+            if(entry.department==department && entry.unit.equals(unit) && searchKey(entry.name).equals(key)) {
+                if(entry!=listing && entry.shop.equals(owner)) return false;
+                productId=entry.productId;
+            }
+        }
+        if(productId==0) {
+            boolean sameBasis=listing!=null && listing.unit.equals(unit) && listing.department==department;
+            boolean shared=sameBasis && listings.stream().anyMatch(other -> other!=listing && other.productId==listing.productId);
+            productId=sameBasis && !shared?listing.productId:nextId;
+        }
+        if(listing==null) listings.add(new Listing(nextId,productId,owner,DemoOffers.BOTH,name,price,department,unit,true));
+        else {
+            listing.productId=productId;
             listing.name=name;
             listing.price=price;
             listing.department=department;
             listing.unit=unit;
         }
+        refreshCartPrices();
         save();
+        return true;
     }
 
     public void setListingAvailability(Listing listing,boolean available) {
+        if(!listing.shop.equals(sellerId())) return;
         listing.available=available;
+        refreshCartPrices();
         save();
     }
 
@@ -176,25 +341,30 @@ public final class DemoStore {
         return added;
     }
 
+    // gộp các dòng cùng món và cùng ghi chú, trong giới hạn mua của món
     private boolean mergeCart(int id, int quantity, String note) {
-        int price=estimatedPrice(id);
-        if(price==0) return false;
-        int count=Math.min(quantity,cartRoom(id));
-        if(count<=0) return false;
+        Product item=marketProduct(id);
+        if(item==null || item.price==0 || quantity<1 || quantity>cartRoom(item)) return false;
         for (Line line : cart) {
             if (line.productId==id && line.note.trim().equals(note)) {
-                line.quantity+=count;
+                line.quantity+=quantity;
+                line.selected=true;
                 return true;
             }
         }
-        cart.add(new Line(id,0,count,note,price));
+        cart.add(new Line(item,0,quantity,note,item.price));
         return true;
     }
 
     public int cartRoom(int productId) {
-        int room=Line.MAX_QUANTITY;
+        Product item=marketProduct(productId);
+        return item==null?0:cartRoom(item);
+    }
+
+    private int cartRoom(Product item) {
+        int room=item.amountLimit();
         for(Line line:cart) {
-            if(line.productId==productId) room-=line.quantity;
+            if(line.productId==item.id) room-=line.quantity;
         }
         return Math.max(0,room);
     }
@@ -219,17 +389,27 @@ public final class DemoStore {
         return true;
     }
 
+    // chốt các dòng đã chọn và giữ lại các dòng chưa chọn trong giỏ
     Order placeOrder() {
-        Order order=orders.create(cart,address(),slot,stock,payment,admin.fees);
-        cart.clear();
+        refreshCartPrices();
+        if(!canPlaceOrder()) return null;
+        List<Line> selected=selectedCartLines();
+        Order order=orders.create(selected,address(),0,stock,0,admin.fees);
+        order.scheduledWindow=DeliveryWindows.label(deliveryDay)+" · "+deliveryWindow;
+        order.walletCharged=true;
+        order.customerPhone=accounts.phone();
+        cart.removeAll(selected);
         save();
         return order;
     }
 
+    // lưu trạng thái mẫu để có thể mở lại giỏ và đơn sau khi thoát ứng dụng
     void save() {
         try {
             JSONObject state=new JSONObject();
-            state.put("address",address).put("slot",slot).put("stock",stock).put("payment",payment);
+            state.put("address",address).put("stock",stock)
+                .put("deliveryDay",deliveryDay).put("deliveryWindow",deliveryWindow);
+            state.put("walletTopUps",new JSONObject(walletTopUps));
             accounts.writeState(state);
             state.put("sellerProfile",new JSONArray(Arrays.asList(sellerProfile)));
             state.put("driverProfile",new JSONArray(Arrays.asList(driverProfile)));
@@ -240,7 +420,8 @@ public final class DemoStore {
             state.put("orders",orders.writeState());
             JSONArray inventory=new JSONArray();
             for(Listing entry:listings) inventory.put(new JSONObject().put("id",entry.id).put("name",entry.name)
-                .put("price",entry.price).put("department",entry.department).put("unit",entry.unit).put("stock",entry.available));
+                .put("price",entry.price).put("department",entry.department).put("unit",entry.unit).put("stock",entry.available)
+                .put("productId",entry.productId).put("sellerId",entry.shop).put("areas",entry.areas));
             state.put("listings",inventory);
             preferences.edit().putString("java_demo_state",state.toString()).apply();
         } catch (JSONException error) { Log.w("GrocerGo","Could not save demo data",error); }
@@ -253,27 +434,34 @@ public final class DemoStore {
             JSONObject state=new JSONObject(saved);
             List<Address> savedAddresses=new ArrayList<>();
             JSONArray addressList=state.getJSONArray("addresses");
-            for(int i=0;i<addressList.length();i++) savedAddresses.add(readAddress(addressList.getJSONObject(i)));
+            for(int i=0;i<addressList.length();i++) {
+                Address entry=readAddress(addressList.getJSONObject(i));
+                if(entry.point==null) {
+                    GeoPoint sample=entry.street.startsWith("18 Đường số 12,")?THAO_DIEN:
+                        entry.street.startsWith("42 Quốc Hương,")?AN_KHANH:null;
+                    if(sample!=null) entry=new Address(entry.name,entry.street,entry.tenths,sample);
+                }
+                savedAddresses.add(entry);
+            }
             if (!savedAddresses.isEmpty()) { addresses.clear(); addresses.addAll(savedAddresses); }
             address=bounded(state.optInt("address"),addresses.size());
-            slot=bounded(state.optInt("slot"),SLOTS.length);
             stock=bounded(state.optInt("stock"),STOCK.length);
-            payment=bounded(state.optInt("payment"),PAYMENT.length);
+            deliveryDay=state.optLong("deliveryDay");
+            deliveryWindow=state.optString("deliveryWindow");
+            JSONObject savedWallet=state.optJSONObject("walletTopUps");
+            if(savedWallet!=null) {
+                Iterator<String> accounts=savedWallet.keys();
+                while(accounts.hasNext()) {
+                    String phone=accounts.next();
+                    walletTopUps.put(phone,savedWallet.optInt(phone));
+                }
+            }
             accounts.restoreState(state);
             sellerProfile=readStrings(state.optJSONArray("sellerProfile"),sellerProfile);
             driverProfile=readStrings(state.optJSONArray("driverProfile"),driverProfile);
-            // Convert old cart options into notes, while keeping old orders and their prices intact.
-            for(Line line:readLines(state.getJSONArray("cart"))) cart.add(cartLine(line,line.quantity));
             orders.restoreState(state.getJSONArray("orders"));
-            JSONArray inventory=state.getJSONArray("listings");
-            listings.clear();
-            for(int i=0;i<inventory.length();i++) {
-                JSONObject item=inventory.getJSONObject(i);
-                int id=item.getInt("id");
-                int department=bounded(item.optInt("department",legacyListingDepartment(id)),Listing.DEPARTMENTS.length);
-                String unit=item.optString("unit",legacyListingUnit(item.optInt("grams",1000)));
-                listings.add(new Listing(id,item.getString("name"),item.getInt("price"),department,unit,item.optBoolean("stock",true)));
-            }
+            restoreInventory(state.optJSONArray("listings"));
+            for(Line line:readLines(state.getJSONArray("cart"))) cart.add(cartLine(line,line.quantity));
         } catch (JSONException | IllegalArgumentException error) {
             Log.w("GrocerGo","Could not restore demo data",error);
             defaults();
@@ -286,10 +474,51 @@ public final class DemoStore {
         for(int i=0;i<result.length;i++) result[i]=json.optString(i,fallback[i]);
         return result;
     }
-    private static int legacyListingDepartment(int id) {
-        for(Product product:CATALOG) if(product.id==id) return product.department-1;
-        return Listing.DEPARTMENTS.length-1;
+    // đọc danh mục đã lưu và chuyển dữ liệu từ các bản cũ nếu cần
+    private void restoreInventory(JSONArray inventory) throws JSONException {
+        if(inventory==null || inventory.length()==0) return;
+        if(inventory.getJSONObject(0).has("sellerId")) {
+            listings.clear();
+            for(int i=0;i<inventory.length();i++) {
+                JSONObject item=inventory.getJSONObject(i);
+                listings.add(new Listing(item.getInt("id"),item.getInt("productId"),item.getString("sellerId"),
+                    item.optInt("areas",DemoOffers.BOTH),item.getString("name"),item.getInt("price"),
+                    bounded(item.optInt("department"),Listing.DEPARTMENTS.length),item.getString("unit"),
+                    item.optBoolean("stock",true)));
+            }
+            return;
+        }
+        // giữ các chỉnh sửa trong danh mục cũ khi gắn món với gian hàng mẫu
+        for(int i=0;i<inventory.length();i++) {
+            JSONObject item=inventory.getJSONObject(i);
+            int id=item.getInt("id");
+            Listing seed=null;
+            for(Listing listing:listings) if(listing.id==id && id<=6) { seed=listing; break; }
+            int price=item.getInt("price");
+            int department=bounded(item.optInt("department",seed==null?3:seed.department),Listing.DEPARTMENTS.length);
+            String unit=item.optString("unit",seed==null?"kg":id==6?"kg":weight(product(id).grams));
+            if(seed!=null) {
+                if(unit.equals(weight(product(id).grams)) || (id==6 && unit.equals("kg"))) {
+                    unit=seed.unit;
+                    if(id!=6) price=price*1000/product(id).grams;
+                }
+                seed.name=item.getString("name");
+                if(!seed.unit.equals(unit)) seed.productId=nextListingId();
+                seed.unit=unit;
+                seed.price=price;
+                seed.department=department;
+                seed.available=item.optBoolean("stock",true);
+            } else {
+                int next=nextListingId();
+                listings.add(new Listing(next,next,"S01",DemoOffers.BOTH,item.getString("name"),price,department,unit,
+                    item.optBoolean("stock",true)));
+            }
+        }
     }
 
-    private static String legacyListingUnit(int grams) { return grams==1000?"kg":weight(grams); }
+    private int nextListingId() {
+        int next=1;
+        for(Listing listing:listings) next=Math.max(next,Math.max(listing.id,listing.productId)+1);
+        return next;
+    }
 }

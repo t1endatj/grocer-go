@@ -2,6 +2,16 @@ package com.example.grocergo.ui.cart;
 
 import android.view.Gravity;
 import android.widget.LinearLayout;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.content.res.ColorStateList;
+import android.app.AlertDialog;
+import com.example.grocergo.DeliveryWindows;
+import com.example.grocergo.ui.shop.PurchaseAmount;
+import java.util.HashSet;
+import java.util.Set;
 import com.example.grocergo.DemoStore;
 import com.example.grocergo.MainActivity;
 import com.example.grocergo.MarketViews;
@@ -10,11 +20,11 @@ import java.util.List;
 import static com.example.grocergo.MainActivity.Page.CHECKOUT;
 import static com.example.grocergo.MarketData.*;
 
+// hiển thị giỏ hàng và bước xác nhận trước khi đặt đơn
 public final class CartScreen {
     private final MarketViews ui;
     private final DemoStore data;
     private final MainActivity app;
-    private final String[] slots=deliverySlots();
     private final String[] stockChoices=stockOptions();
 
     public CartScreen(MarketViews ui,DemoStore data,MainActivity app) {
@@ -23,7 +33,9 @@ public final class CartScreen {
         this.app=app;
     }
 
+    // tính tiền các món đã chọn và chặn đi tiếp nếu có món chưa hợp lệ
     public void showCart() {
+        data.refreshCartPrices();
         LinearLayout items=app.slot(R.id.items);
         if(data.cartLines().isEmpty()) {
             items.setGravity(Gravity.CENTER);
@@ -31,51 +43,95 @@ public final class CartScreen {
                 "Chọn món bạn cần rồi thêm vào giỏ.","Đi chợ",app::shop);
             return;
         }
-        for(Line line:data.cartLines()) bindCartLine(items,line);
+        int available=0, selected=0;
+        for(Line line:data.cartLines()) if(data.estimatedPrice(line.productId)>0) {
+            available++;
+            if(line.isSelected()) selected++;
+        }
+        CheckBox all=checkbox(ui.card(items),"Chọn tất cả món giao được",available>0 && available==selected);
+        all.setEnabled(available>0);
+        all.setOnCheckedChangeListener((button,checked) -> {
+            data.selectAllCartLines(checked);
+            app.refresh();
+        });
 
-        Quote quote=data.cartQuote();
         LinearLayout summary=ui.card(app.slot(R.id.totals));
-        ui.price(summary,"Tiền hàng tạm tính",quote.goods,true);
-        ui.button(summary,"Tiếp tục đặt đơn",() -> app.navigate(CHECKOUT));
+        TextView count=ui.note(summary,"");
+        TextView amount=ui.price(summary,"Tiền hàng tạm tính",0,true);
+        Button next=ui.button(summary,"Tiếp tục đặt đơn",() -> app.navigate(CHECKOUT));
+        Set<Line> invalid=new HashSet<>();
+        Runnable update=() -> {
+            List<Line> lines=data.selectedCartLines();
+            count.setText(lines.size()+" món đã chọn");
+            amount.setText(money(lines.stream().mapToInt(Line::price).sum()));
+            next.setEnabled(data.canCheckout() && invalid.stream().noneMatch(Line::isSelected));
+        };
+        for(Line line:data.cartLines()) bindCartLine(items,line,invalid,update);
+        update.run();
     }
 
-    private void bindCartLine(LinearLayout items,Line line) {
+    // lưu ghi chú và cập nhật khối lượng, giá của từng dòng trong giỏ
+    private void bindCartLine(LinearLayout items,Line line,Set<Line> invalid,Runnable update) {
         LinearLayout card=ui.card(items);
-        ui.food(card,line,false);
         boolean deliverable=data.estimatedPrice(line.productId)>0;
+        CheckBox select=checkbox(card,"Chọn "+line.product().name,line.isSelected());
+        select.setEnabled(deliverable || line.isSelected());
+        select.setOnCheckedChangeListener((button,checked) -> {
+            data.selectCartLine(line,checked);
+            app.refresh();
+        });
+
+        ui.food(card,line,false);
         if(!deliverable) ui.note(card,"Chưa giao được món này tại địa chỉ đã chọn.");
+        int initial=line.quantity();
+        PurchaseAmount.bind(ui,card,line.product(),initial,
+            () -> deliverable?line.quantity()+data.cartRoom(line.productId):initial,amount -> {
+            if(amount==0) invalid.add(line);
+            else {
+                invalid.remove(line);
+                if(data.setCartQuantity(line,amount)) {
+                    if(!line.product().byWeight()) { app.refresh(); return; }
+                    MarketViews.text(card,R.id.amount,money(line.price()));
+                    MarketViews.text(card,R.id.note,line.describe(0));
+                }
+            }
+            update.run();
+        });
         ui.watch(ui.lineNoteField(card,line.note()),value -> data.setCartNote(line,value));
-        ui.quantity(card,weight(line.grams()),line.quantity()>1,deliverable && data.cartRoom(line.productId)>0,
-            () -> updateCartQuantity(line,line.quantity()-1),() -> updateCartQuantity(line,line.quantity()+1));
         LinearLayout row=ui.row(card,0);
         ui.smallAction(row,"Xóa món",() -> {
             if(data.removeCartLine(line)) app.refresh();
         });
     }
 
-    private void updateCartQuantity(Line line,int quantity) {
-        if(data.setCartQuantity(line,quantity)) app.refresh();
+    private CheckBox checkbox(LinearLayout target,String label,boolean checked) {
+        CheckBox box=new CheckBox(target.getContext());
+        box.setText(label);
+        box.setMinHeight(ui.dp(44));
+        box.setButtonTintList(ColorStateList.valueOf(ui.color(R.color.forest)));
+        box.setChecked(checked);
+        ui.append(target,box,0);
+        return box;
     }
 
     public void showCheckout() {
+        data.refreshCartPrices();
         LinearLayout footer=app.actionFooter();
         bindDelivery(app.slot(R.id.delivery));
         bindStockPolicy(app.slot(R.id.policy));
 
         LinearLayout items=ui.card(app.slot(R.id.items));
         ui.title(items,"Món đã chọn");
-        for(Line line:data.cartLines()) ui.food(items,line);
+        for(Line line:data.selectedCartLines()) ui.food(items,line);
 
         Quote quote=data.cartQuote();
         bindPayment(app.slot(R.id.totals),quote);
         ui.price(footer,"Tổng ước tính",quote.total(),true);
         ui.price(footer,"Khoản tạm giữ mẫu",quote.hold(),false);
-        ui.note(footer,"Đơn mẫu không thu tiền.");
-        boolean canPlace=data.canPlaceOrder();
-        if(!canPlace && !data.cartLines().isEmpty()) {
-            ui.note(footer,"Có món chưa giao được. Đổi địa chỉ hoặc quay lại giỏ để bỏ món.");
-        }
-        ui.button(footer,"Đặt đơn mẫu",app::placeOrder).setEnabled(canPlace);
+        if(!data.canCheckout()) ui.note(footer,"Quay lại giỏ và kiểm tra các món đã chọn.");
+        else if(!data.hasValidDelivery(System.currentTimeMillis())) ui.note(footer,"Chọn ngày và khung giờ giao còn mở.");
+        else if(data.walletBalance()<quote.hold()) ui.note(footer,"Số dư ví chưa đủ khoản tạm giữ.");
+        ui.button(footer,"Đặt đơn mẫu",app::placeOrder).setEnabled(data.canPlaceOrder());
     }
 
     private void bindDelivery(LinearLayout target) {
@@ -92,11 +148,55 @@ public final class CartScreen {
                 data.selectAddress(index);
                 app.refresh();
             }));
-        ui.link(delivery,"Khung giờ giao","Ngày mai · "+slots[data.selectedSlot()],R.drawable.ic_clock,() ->
-            ui.pick("Ngày mai",slots,data.selectedSlot(),index -> {
-                data.selectSlot(index);
+        ui.button(delivery,"Quản lý địa chỉ",app::addresses,true);
+        long now=System.currentTimeMillis();
+        long current=data.deliveryDay(now);
+        ui.link(delivery,"Ngày giao",DeliveryWindows.label(current),R.drawable.ic_clock,() -> {
+            String[] dates=new String[3];
+            int selected=0;
+            for(int i=0;i<dates.length;i++) {
+                long day=DeliveryWindows.day(now,i);
+                dates[i]=DeliveryWindows.label(day);
+                if(day==current) selected=i;
+            }
+            ui.pick("Ngày giao",dates,selected,index -> {
+                data.chooseDelivery(DeliveryWindows.day(now,index),"");
                 app.refresh();
-            }));
+            });
+        });
+        String window=data.deliveryWindow();
+        ui.link(delivery,"Khung giờ giao",data.hasValidDelivery(now)?window:"Chọn khung giờ",
+            R.drawable.ic_clock,() -> pickWindow(current));
+    }
+
+    // hiển thị cả các ca đã qua giờ chốt để khách biết vì sao không chọn được
+    private void pickWindow(long day) {
+        List<DeliveryWindows.Slot> slots=data.deliverySlots();
+        if(slots.isEmpty()) {
+            new AlertDialog.Builder(app).setTitle("Chưa có khung giờ")
+                .setMessage("Khung giờ giao chưa được cấu hình cho các món đã chọn.")
+                .setPositiveButton("Đóng",null).show();
+            return;
+        }
+        LinearLayout list=new LinearLayout(app);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(ui.dp(16),0,ui.dp(16),0);
+        ScrollView scroll=new ScrollView(app);
+        scroll.addView(list);
+        AlertDialog dialog=new AlertDialog.Builder(app).setTitle("Khung giờ · "+DeliveryWindows.label(day))
+            .setView(scroll).setNegativeButton("Đóng",null).create();
+        for(DeliveryWindows.Slot slot:slots) {
+            boolean available=slot.available(day,System.currentTimeMillis());
+            Button button=ui.button(list,slot.label+(available?"":" · Đã đóng"),() -> {
+                if(!slot.available(day,System.currentTimeMillis())) return;
+                data.chooseDelivery(day,slot.label);
+                dialog.dismiss();
+                app.refresh();
+            },true);
+            button.setEnabled(available);
+            if(!available) button.setAlpha(.5f);
+        }
+        dialog.show();
     }
 
     private void bindStockPolicy(LinearLayout target) {
@@ -114,9 +214,11 @@ public final class CartScreen {
     private void bindPayment(LinearLayout target,Quote quote) {
         LinearLayout totals=ui.card(target);
         ui.title(totals,"Thanh toán");
-        ui.link(totals,data.selectedPaymentLabel(),"Đổi phương thức thanh toán mẫu",R.drawable.ic_card,app::wallet);
+        ui.link(totals,"Ví đi chợ","Số dư "+money(data.walletBalance())+" · Nạp tiền mẫu",R.drawable.ic_card,app::wallet);
         ui.price(totals,"Tiền món",quote.goods,false);
-        ui.price(totals,"Phí giao · "+quote.route(),quote.delivery,false);
+        ui.price(totals,"Phí giao",quote.delivery,false);
+        ui.note(totals,quote.route());
+        ui.note(totals,quote.feesDescription());
         ui.divider(totals);
         ui.note(totals,"Tạm giữ gồm tổng ước tính và "+money(quote.hold()-quote.total())+
             " dự phòng. Phần dư được giải phóng sau khi đối chiếu số cân.");

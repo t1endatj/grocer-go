@@ -29,6 +29,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 import static com.example.grocergo.MarketData.*;
 
+// dựng các thành phần giao diện dùng chung từ bố cục và kiểu hiển thị của ứng dụng
 public final class MarketViews {
     private static final int NOTE_LENGTH=120;
     private final MainActivity activity;
@@ -61,7 +62,7 @@ public final class MarketViews {
     }
     public void title(LinearLayout target,String text) { addText(target,R.layout.view_title,text,target.getChildCount()==0?0:8); }
     public TextView body(LinearLayout target,String text) { return addText(target,R.layout.view_body,text,target.getChildCount()==0?0:5); }
-    public void note(LinearLayout target,String text) { addText(target,R.layout.view_note,text,target.getChildCount()==0?0:5); }
+    public TextView note(LinearLayout target,String text) { return addText(target,R.layout.view_note,text,target.getChildCount()==0?0:5); }
 
     private TextView addText(LinearLayout target,int layout,String value,int gap) {
         TextView view=(TextView)inflate(layout,target);
@@ -109,7 +110,7 @@ public final class MarketViews {
         link.setOnClickListener(view -> callback.run());
         return link;
     }
-    public void price(LinearLayout target,String label,int value,boolean total) {
+    public TextView price(LinearLayout target,String label,int value,boolean total) {
         View row=inflate(R.layout.view_line,target);
         text(row,R.id.label,label);
         TextView amount=get(row,R.id.amount);
@@ -120,6 +121,7 @@ public final class MarketViews {
             MarketViews.<TextView>get(row,R.id.label).setTypeface(null,Typeface.BOLD);
         }
         append(target,row,target.getChildCount()==0?0:6);
+        return amount;
     }
     public void divider(LinearLayout target) { append(target,inflate(R.layout.view_divider,target),8); }
 
@@ -217,7 +219,7 @@ public final class MarketViews {
         ImageButton button=(ImageButton)inflate(R.layout.view_round,target);
         button.setImageResource(icon);
         button.setContentDescription(description);
-        button.setOnClickListener(view -> action.run());
+        if(action!=null) button.setOnClickListener(view -> action.run());
         return button;
     }
     void header(FrameLayout target,int icon,String description,Runnable action) {
@@ -313,18 +315,29 @@ public final class MarketViews {
         validate.run();
     }
 
-    public void quantity(LinearLayout target,String label,boolean canDecrease,boolean canIncrease,Runnable decrease,Runnable increase) {
+    // giữ trạng thái nút tăng giảm số lượng ngay trong dòng đang chỉnh
+    public void quantity(LinearLayout target,Product product,int initial,int max,IntConsumer changed) {
         LinearLayout row=row(target,4);
         row.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
-        ImageButton less=icon(row,R.drawable.ic_less,"Giảm số lượng",decrease);
-        less.setEnabled(canDecrease); less.setAlpha(canDecrease?1f:.45f);
+        ImageButton less=icon(row,R.drawable.ic_less,"Giảm số lượng",null);
         row.addView(less,new LinearLayout.LayoutParams(dp(44),dp(44)));
         TextView value=(TextView)inflate(R.layout.view_text_button,row);
-        value.setText(label);
         row.addView(value);
-        ImageButton plus=icon(row,R.drawable.ic_add,"Tăng số lượng",increase);
-        plus.setEnabled(canIncrease); plus.setAlpha(canIncrease?1f:.45f);
+        ImageButton plus=icon(row,R.drawable.ic_add,"Tăng số lượng",null);
         row.addView(plus,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        int[] amount={initial};
+        IntConsumer step=delta -> {
+            amount[0]+=delta;
+            value.setText(product.amountLabel(amount[0]));
+            less.setEnabled(amount[0]>1);
+            less.setAlpha(less.isEnabled()?1f:.45f);
+            plus.setEnabled(amount[0]<max);
+            plus.setAlpha(plus.isEnabled()?1f:.45f);
+            if(delta!=0) changed.accept(amount[0]);
+        };
+        less.setOnClickListener(view -> step.accept(-1));
+        plus.setOnClickListener(view -> step.accept(1));
+        step.accept(0);
     }
 
     public void colorPlate(View view,int fill,int border,float corners) {

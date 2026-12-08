@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- bố cục bảng thêm nhanh với vùng chọn phần, khối lượng và ghi chú -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:background="@drawable/bg_card" android:clipToPadding="false"
@@ -24,22 +25,8 @@
                 android:layout_width="48dp" android:layout_height="48dp"
                 android:src="@drawable/ic_close" android:contentDescription="Đóng bảng chọn món" />
         </LinearLayout>
-        <TextView style="@style/MarketSection" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="16dp"
-            android:text="Khối lượng" android:textSize="16sp" android:accessibilityHeading="true" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="4dp" android:orientation="horizontal"
-            android:gravity="center_vertical" android:clipChildren="false">
-            <ImageButton android:id="@+id/quick_less" style="@style/MarketFloatingRound"
-                android:layout_width="48dp" android:layout_height="48dp"
-                android:src="@drawable/ic_less" android:contentDescription="Giảm khối lượng" />
-            <TextView android:id="@+id/quick_weight" style="@style/MarketSection"
-                android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:gravity="center" android:accessibilityLiveRegion="polite" />
-            <ImageButton android:id="@+id/quick_more" style="@style/MarketFloatingRound"
-                android:layout_width="48dp" android:layout_height="48dp"
-                android:src="@drawable/ic_add" android:contentDescription="Tăng khối lượng" />
-        </LinearLayout>
+        <LinearLayout android:id="@+id/quick_options" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="8dp" />
         <LinearLayout android:id="@+id/quick_note" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:orientation="vertical" />
         <Button android:id="@+id/quick_add" style="@style/MarketFloatingButton"

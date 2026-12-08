@@ -4,24 +4,37 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.function.BiFunction;
 import org.json.JSONArray;
 import org.json.JSONException;
 import static com.example.grocergo.MarketData.*;
 
+// xử lý vòng đời đơn mẫu và lưu các thay đổi của đơn
 public final class DemoOrders {
     private final List<Order> orders=new ArrayList<>();
     private final List<Order> history=Collections.unmodifiableList(orders);
     private final DemoAccounts accounts;
     private final Supplier<String> defaultDriverName;
+    private final BiFunction<Order,Integer,String> alternateShop;
     private final Runnable persist;
 
-    DemoOrders(DemoAccounts accounts,Supplier<String> defaultDriverName,Runnable persist) {
+    DemoOrders(DemoAccounts accounts,Supplier<String> defaultDriverName,BiFunction<Order,Integer,String> alternateShop,Runnable persist) {
         this.accounts=accounts;
         this.defaultDriverName=defaultDriverName;
+        this.alternateShop=alternateShop;
         this.persist=persist;
     }
 
     public List<Order> history() { return history; }
+
+    // lọc đơn theo tài khoản khách hiện tại và giữ đơn mẫu dùng chung
+    public List<Order> customerHistory() {
+        List<Order> result=new ArrayList<>();
+        for(Order order:orders) {
+            if(!order.walletCharged || order.customerPhone.equals(accounts.phone())) result.add(order);
+        }
+        return result;
+    }
 
     int latestNumber() { return orders.get(0).number; }
 
@@ -46,8 +59,25 @@ public final class DemoOrders {
         persist.run();
     }
 
+    public void startDispatch(Order order) {
+        if(order.stage()!=Stage.PLACED) return;
+        order.dispatchStarted=true;
+        persist.run();
+    }
+
+    // chỉ cho chủ đơn hủy khi đơn chưa bắt đầu phân sạp
+    public boolean cancelOrder(Order order) {
+        if(!canCancelOrder(order) || !order.cancel()) return false;
+        persist.run();
+        return true;
+    }
+
+    public boolean canCancelOrder(Order order) {
+        return order.stage()==Stage.PLACED && order.customerPhone.equals(accounts.phone());
+    }
+
     public void reportOutOfStock(Order order,int stop,int line) {
-        order.reportStock(stop,line);
+        order.reportStock(stop,line,alternateShop.apply(order,line));
         persist.run();
     }
 
@@ -81,15 +111,26 @@ public final class DemoOrders {
         return true;
     }
 
+    // chặn nhận trùng chuyến và chặn tài xế đang có chuyến chưa hoàn tất
     public boolean claimTrip(Order order) {
-        if(order.isClaimed() || !order.allReady() || order.isDelivered()) return false;
+        String driver=driverName();
+        if(order.isClaimed() || !order.allReady() || order.isDelivered() || hasActiveTrip()
+                || (!order.driverName().isEmpty() && !order.driverName().equals(driver))) return false;
         order.claimed=true;
-        if(order.driverName().isEmpty()) {
-            String name=accounts.role()==DemoAccounts.Role.DRIVER?accounts.partnerName():"";
-            order.dispatchDriver=name.isEmpty()?defaultDriverName.get():name;
-        }
+        order.dispatchDriver=driver;
         persist.run();
         return true;
+    }
+
+    public boolean hasActiveTrip() {
+        String driver=driverName();
+        return orders.stream().anyMatch(order -> order.isClaimed() && !order.isDelivered()
+            && driver.equals(order.driverName()));
+    }
+
+    private String driverName() {
+        String name=accounts.role()==DemoAccounts.Role.DRIVER?accounts.partnerName():"";
+        return name.isEmpty()?defaultDriverName.get():name;
     }
 
     public void pickupStop(Order order,int stop) {
@@ -108,6 +149,7 @@ public final class DemoOrders {
         persist.run();
     }
 
+    // chỉ lưu đánh giá một lần khi đơn đã giao và điểm từng bên hợp lệ
     public boolean submitReview(Order order,int[] scores,String[] comments) {
         if(!order.delivered || order.isReviewed() || scores.length!=order.stops.size()+1
                 || comments.length!=scores.length) return false;
@@ -138,10 +180,10 @@ public final class DemoOrders {
 
     public double driverRating() {
         int stars=0, count=0;
-        String name=accounts.role()==DemoAccounts.Role.DRIVER?accounts.partnerName():defaultDriverName.get();
+        String name=driverName();
         for(Order order:orders) {
             if(!order.delivered || order.driverRating<=0) continue;
-            if(!order.dispatchDriver.isEmpty() && !order.dispatchDriver.equals(name)) continue;
+            if(!name.equals(order.dispatchDriver)) continue;
             stars+=order.driverRating;
             count++;
         }

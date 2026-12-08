@@ -28,6 +28,7 @@ import static com.example.grocergo.MainActivity.Page.*;
 import static com.example.grocergo.MarketData.*;
 import static com.example.grocergo.MarketViews.*;
 
+// hiển thị lịch sử, theo dõi, biên nhận, khiếu nại và đánh giá đơn của khách
 public final class OrderScreens {
     private static final String[] TRACKING_STEPS={
         "Đã đặt","Đang phân đơn","Đang chuẩn bị","Chờ tài xế","Đang giao","Hoàn tất"
@@ -57,7 +58,7 @@ public final class OrderScreens {
             orderFilter=index; app.refresh();
         });
         LinearLayout items=get(app.screen(),R.id.items);
-        for(Order order:orders.history()) {
+        for(Order order:orders.customerHistory()) {
             boolean cancelled=order.stage()==Stage.CANCELLED;
             if(orderFilter==1 && (order.isDelivered() || cancelled)) continue;
             if(orderFilter==2 && !order.isDelivered()) continue;
@@ -80,11 +81,12 @@ public final class OrderScreens {
         if(stage!=Stage.CANCELLED) showShipment(order,stage);
         showTrackingActions(order,stage);
         showTrackedItems(order,stage);
+        showDeliveryPhoto(get(app.screen(),R.id.items),order);
 
         LinearLayout totals=ui.card(get(app.screen(),R.id.totals));
         if(stage==Stage.CANCELLED) {
             ui.price(totals,"Tổng thực thu mẫu",0,true);
-            ui.price(totals,"Giải phóng tạm giữ",order.hold(),false);
+            ui.price(totals,"Trả về ví mẫu",order.hold(),false);
         } else {
             ui.price(totals,order.allReady()?"Tổng sau cân":"Tổng ước tính",order.total(),true);
             if(!order.allReady() && order.exceedsHold()) {
@@ -98,7 +100,8 @@ public final class OrderScreens {
         boolean awaiting=order.allReady()&&!order.isClaimed();
         LinearLayout progress=get(app.screen(),R.id.progress);
         int current=trackingStep(order,stage);
-        String detail=awaiting?"Các sạp đã cân và chuẩn bị xong tất cả món.":stage.detail();
+        String detail=order.cancelledByCustomer()?"Bạn đã hủy trước khi đơn được phân sạp.":
+            awaiting?"Các sạp đã cân và chuẩn bị xong tất cả món.":stage.detail();
         ui.hero(progress,"Đơn mẫu "+order.code(),stage==Stage.CANCELLED?"Hủy":TRACKING_STEPS[current],
             detail,R.drawable.market_basket);
         if(stage==Stage.CANCELLED) return;
@@ -130,9 +133,11 @@ public final class OrderScreens {
         }
     }
 
+    // ánh xạ trạng thái đơn sang chặng đang hiển thị trên thanh tiến trình
     private int trackingStep(Order order,Stage stage) {
         switch(stage) {
-            case PLACED: return 1;
+            case PLACED: return 0;
+            case DISPATCHING: return 1;
             case PREPARING: return order.allReady()?3:2;
             case COLLECTING: case DELIVERING: return 4;
             case DELIVERED: return 5;
@@ -150,6 +155,7 @@ public final class OrderScreens {
         if(!order.driverName().isEmpty()) ui.note(delivery,"Tài xế: "+order.driverName());
     }
 
+    // chọn thao tác khách có thể dùng tùy theo trạng thái đơn
     private void showTrackingActions(Order order,Stage stage) {
         LinearLayout tools=get(app.screen(),R.id.tools);
         if(order.isDelivered()) {
@@ -157,6 +163,13 @@ public final class OrderScreens {
             ui.link(tools,"Khiếu nại","Gửi thông tin và ảnh mẫu khi có vấn đề",R.drawable.ic_chat,() -> app.navigate(COMPLAINT));
             ui.link(tools,order.isReviewed()?"Xem đánh giá":"Đánh giá","Chấm điểm từng sạp và tài xế",
                 R.drawable.ic_star,() -> app.navigate(REVIEW));
+        } else if(stage==Stage.PLACED && orders.canCancelOrder(order)) {
+            ui.button(tools,"Hủy đơn",() -> new android.app.AlertDialog.Builder(app)
+                .setTitle("Hủy đơn "+order.code()+"?")
+                .setMessage("Đơn sẽ dừng và "+money(order.hold())+" tạm giữ được trả về ví mẫu.")
+                .setNegativeButton("Giữ đơn",null).setPositiveButton("Hủy đơn",(dialog,which) -> {
+                    if(orders.cancelOrder(order)) app.refresh();
+                }).show(),true);
         } else if(stage==Stage.CANCELLED) {
             ui.link(tools,"Đối chiếu khoản tạm giữ","Xem số tiền được giải phóng khi đơn hủy",
                 R.drawable.ic_order,() -> app.navigate(RECEIPT));
@@ -197,13 +210,14 @@ public final class OrderScreens {
             if(!order.isCancelledLine(i)) continue;
             if(dropped==null) {
                 dropped=ui.card(items);
-                ui.title(dropped,"Món đã bỏ do hết hàng");
+                ui.title(dropped,order.cancelledByCustomer()?"Món trong đơn đã hủy":"Món đã bỏ do hết hàng");
             }
             Line line=order.line(i);
             ui.body(dropped,line.product().name+" · "+line.describe(0));
         }
     }
 
+    // đối chiếu khối lượng lúc đặt với số cân và giá sạp đã chốt
     private void weightComparison(LinearLayout target,Order order,int index,int grams,String status) {
         Line line=order.line(index);
         Product item=line.product();
@@ -255,6 +269,7 @@ public final class OrderScreens {
         LinearLayout items=get(app.screen(),R.id.items);
         if(!cancelled) showReceiptItems(ui.card(items),order);
         showDroppedItems(items,order);
+        showDeliveryPhoto(items,order);
 
         LinearLayout totals=ui.card(get(app.screen(),R.id.totals));
         if(!cancelled) {
@@ -268,7 +283,14 @@ public final class OrderScreens {
             ui.price(totals,"Còn lại sau hoàn",total-order.refundAmount(),true);
         }
         ui.price(totals,"Khoản tạm giữ mẫu",order.hold(),false);
-        ui.price(totals,"Giải phóng tạm giữ",Math.max(0,order.hold()-total),false);
+        ui.price(totals,"Trả về ví mẫu",Math.max(0,order.hold()-total),false);
+    }
+
+    private void showDeliveryPhoto(LinearLayout target,Order order) {
+        if(!order.isDelivered() || !order.hasDeliveryPhoto()) return;
+        LinearLayout card=ui.card(target);
+        ui.title(card,"Ảnh bàn giao");
+        OrderPhotos.show(ui,card,order.deliveryPhoto(),"Ảnh bàn giao của tài xế");
     }
 
     private void showReceiptItems(LinearLayout items,Order order) {
@@ -287,6 +309,7 @@ public final class OrderScreens {
         }
     }
 
+    // cho chọn lại các món đã giao và báo giá theo danh mục hiện tại
     private void reorder(Order order) {
         View panel=ui.inflate(R.layout.view_reorder,null);
         text(panel,R.id.reorder_order,"Đơn "+order.code()+" · Giá danh mục hiện tại");
@@ -319,7 +342,7 @@ public final class OrderScreens {
         ui.food(detail,choice);
 
         String limit=!deliverable?"Chưa giao được món này tại địa chỉ đã chọn.":
-            canAdd?(quantity<original.quantity()?"Giỏ còn chỗ cho "+weight(choice.grams())+".":""):
+            canAdd?(quantity<original.quantity()?"Giỏ còn chỗ cho "+choice.describe(0)+".":""):
             "Giỏ đã đủ số lượng cho món này.";
         if(!limit.isEmpty()) ui.note(detail,limit);
         CheckBox check=get(row,R.id.reorder_selected);

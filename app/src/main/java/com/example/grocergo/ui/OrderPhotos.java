@@ -19,6 +19,7 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import static com.example.grocergo.MarketViews.get;
 
+// đọc và hiển thị ảnh đơn hàng ở luồng nền để giao diện vẫn phản hồi
 public final class OrderPhotos {
     private static final int PREVIEW_SIZE=768;
     private static final ExecutorService PREVIEWS=Executors.newFixedThreadPool(2);
@@ -60,6 +61,7 @@ public final class OrderPhotos {
         }
     }
 
+    // giảm kích thước giải mã ảnh xem trước để hạn chế dùng bộ nhớ
     private static Bitmap thumbnail(Context context,Uri uri) throws IOException {
         if(Build.VERSION.SDK_INT>=28) {
             return ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.getContentResolver(),uri),

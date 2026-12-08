@@ -12,6 +12,7 @@ import com.example.grocergo.MarketViews;
 import java.io.IOException;
 import java.util.function.BiPredicate;
 
+// mở máy ảnh hoặc thư viện để đính kèm ảnh cân và ảnh bàn giao
 public final class OrderPhotoPicker {
     private static final int PICK_ORDER_PHOTO=31;
     private static final int TAKE_ORDER_PHOTO=32;
@@ -88,6 +89,7 @@ public final class OrderPhotoPicker {
         return output;
     }
 
+    // bỏ kết quả ảnh nếu thao tác bị hủy hoặc bước nhận ảnh đã thay đổi
     public Photo readResult(int request,int result,Intent response,BiPredicate<Integer,Integer> canAttach) {
         if(request!=PICK_ORDER_PHOTO && request!=TAKE_ORDER_PHOTO) return null;
         Uri captured=request==TAKE_ORDER_PHOTO?takeCameraOutput():null;

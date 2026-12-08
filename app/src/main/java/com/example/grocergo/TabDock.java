@@ -13,6 +13,7 @@ import android.widget.TextView;
 
 import static com.example.grocergo.MarketViews.get;
 
+// dựng thanh điều hướng dưới và chạy hiệu ứng chuyển tab đang chọn
 public final class TabDock extends FrameLayout {
     private LinearLayout tabs;
     private View indicator;

@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+// chứa dữ liệu và quy tắc dùng chung cho món, đơn hàng và phí giao
 public final class MarketData {
     static final String[] DEPARTMENTS = {"Tất cả", "Rau quả", "Thịt cá", "Đồ khô"};
     static final String[] SLOTS = {"08:30 – 09:30", "10:30 – 11:45", "16:00 – 17:30"};
@@ -19,21 +20,45 @@ public final class MarketData {
     static final String[] STOCK = {"Tìm sạp khác", "Bỏ món hết hàng"};
 
     public static String[] departments() { return DEPARTMENTS.clone(); }
-    public static String[] deliverySlots() { return SLOTS.clone(); }
     public static String[] stockOptions() { return STOCK.clone(); }
-    public static String[] paymentOptions() { return PAYMENT.clone(); }
 
     public static final class Product {
         public final int id, department, image, price, grams;
-        public final String name, origin, storage, description;
+        public final String name, origin, storage, description, unit;
         final String shop;
         final String[] preparation;
         final int[] fee;
         Product(int id, String name, int department, int image, int price, int grams, String shop,
                 String origin, String storage, String description, String[] preparation, int[] fee) {
+            this(id,name,department,image,price,grams,department==3?"gói":"g",shop,origin,storage,description,preparation,fee);
+        }
+        Product(int id,String name,int department,int image,int price,int grams,String unit,String shop,
+                String origin,String storage,String description,String[] preparation,int[] fee) {
             this.id=id; this.name=name; this.department=department; this.image=image; this.price=price; this.grams=grams;
+            this.unit=unit;
             this.shop=shop; this.origin=origin; this.storage=storage; this.description=description;
             this.preparation=preparation; this.fee=fee;
+        }
+
+        public boolean byWeight() { return unit.equals("g") || unit.equals("kg"); }
+        public String priceUnit() { return byWeight()?weight(grams):unit; }
+        public String amountLabel(int amount) { return byWeight()?weight(amount):amount+" "+unit; }
+        public int amountLimit() { return byWeight()?20000:99; }
+
+        public int estimatedTotal(int amount) { return priceFor(amount,price); }
+
+        int priceFor(int amount,int unitPrice) {
+            return byWeight()?(int)((unitPrice*(long)amount+grams/2)/grams):unitPrice*amount;
+        }
+
+        public String meatGroup() {
+            if(department!=2) return "";
+            String key=" "+searchKey(name)+" ";
+            if(key.contains(" ga ")) return "Thịt gà";
+            if(key.contains(" vit ")) return "Thịt vịt";
+            if(key.contains(" heo ") || key.contains(" lon ")) return "Thịt heo";
+            if(key.contains(" bo ")) return "Thịt bò";
+            return "";
         }
     }
 
@@ -53,65 +78,103 @@ public final class MarketData {
         throw new IllegalArgumentException("Unknown product " + id);
     }
 
+    // lưu gram với món bán theo cân và số đơn vị với món đếm theo gói, con hoặc chai
     public static final class Line {
-        static final int MAX_QUANTITY=99;
         public final int productId;
-        final int prep, unitPrice;
-        int quantity;
+        private final Product product;
+        final int prep;
+        int unitPrice, quantity;
+        boolean selected=true;
         String note;
-        Line(int productId, int prep, int quantity) {
-            this(productId,prep,quantity,"");
+
+        Line(int productId,int prep,int count) {
+            this(productId,prep,count,"",MarketData.product(productId).price);
         }
-        Line(int productId, int prep, int quantity, String note) {
-            this(productId,prep,quantity,note,MarketData.product(productId).price);
+
+        Line(int productId,int prep,int count,String note,int unitPrice) {
+            this(MarketData.product(productId),prep,legacyAmount(MarketData.product(productId),count),note,unitPrice);
         }
-        Line(int productId,int prep,int quantity,String note,int unitPrice) {
-            Product item = MarketData.product(productId);
-            if (prep < 0 || prep >= item.preparation.length || quantity < 1 || quantity > MAX_QUANTITY)
-                throw new IllegalArgumentException("Invalid cart line");
-            this.productId=productId; this.prep=prep; this.quantity=quantity; this.note=note;
-            this.unitPrice=unitPrice;
+
+        Line(Product product,int prep,int amount,String note,int unitPrice) {
+            if(prep<0 || prep>=product.preparation.length || amount<1)
+                throw new IllegalArgumentException("Invalid order line");
+            this.product=product; this.productId=product.id; this.prep=prep; this.quantity=amount;
+            this.note=note; this.unitPrice=unitPrice;
         }
+
+        private static int legacyAmount(Product product,int count) {
+            return product.byWeight()?product.grams*count:count;
+        }
+
+        Line copy() {
+            Line copy=new Line(product,prep,quantity,note,unitPrice);
+            copy.selected=selected;
+            return copy;
+        }
+
         public String preparationNote() {
             if(!note.trim().isEmpty()) return note.trim();
-            return prep==0?"":product().preparation[prep];
+            return prep==0?"":product.preparation[prep];
         }
-        public Product product() { return MarketData.product(productId); }
+
+        public Product product() { return product; }
         public int quantity() { return quantity; }
         public String note() { return note; }
-        public int grams() { return product().grams * quantity; }
-        int itemPrice() { return unitPrice * quantity; }
-        int prepFee() { return product().fee[prep] * quantity; }
-        public int price() { return itemPrice() + prepFee(); }
-        public int priceAt(int actual) {
-            return (int) ((unitPrice * (long) actual + product().grams / 2) / product().grams) + prepFee();
-        }
-        public int minWeight() { return product().department == 3 ? grams() : grams() * 90 / 100; }
-        public int maxWeight() { return product().department == 3 ? grams() : grams() * 110 / 100; }
-        int sampleWeight() { return product().department == 3 ? grams() : grams() + grams() / 20; }
-        public boolean fixedWeight() { return minWeight()==maxWeight(); }
-        public boolean validWeight(int grams) { return grams >= minWeight() && grams <= maxWeight(); }
+        public boolean isSelected() { return selected; }
+        public int grams() { return product.byWeight()?quantity:product.grams*quantity; }
+        int itemPrice() { return product.priceFor(quantity,unitPrice); }
+        int prepFee() { return product.fee[prep]*(product.byWeight()?quantity/product.grams:quantity); }
+        public int price() { return itemPrice()+prepFee(); }
+        public int priceAt(int actual) { return product.priceFor(product.byWeight()?actual:quantity,unitPrice)+prepFee(); }
+        public int minWeight() { return product.byWeight()?(grams()*90+99)/100:grams(); }
+        public int maxWeight() { return product.byWeight()?grams()*110/100:grams(); }
+        int sampleWeight() { return product.byWeight()?grams()+grams()/20:grams(); }
+        public boolean fixedWeight() { return !product.byWeight(); }
+        public boolean validWeight(int grams) { return grams>=minWeight() && grams<=maxWeight(); }
         public String describe(int actual) {
-            return actual > 0 ? "Cân " + weight(actual) : weight(grams());
+            return actual>0 && product.byWeight()?"Cân "+weight(actual):product.amountLabel(quantity);
         }
     }
 
     public static final class Address {
         public final String name, street;
         final int tenths;
-        Address(String name, String street, int tenths) { this.name=name; this.street=street; this.tenths=tenths; }
+        public final GeoPoint point;
+        Address(String name,String street,int tenths) { this(name,street,tenths,null); }
+        Address(String name,String street,int tenths,GeoPoint point) {
+            this.name=name; this.street=street; this.tenths=tenths; this.point=point;
+        }
     }
+
+    public static final class GeoPoint {
+        public final double lat,lon;
+
+        public GeoPoint(double lat,double lon) { this.lat=lat; this.lon=lon; }
+
+        public String label() { return String.format(Locale.ROOT,"%.5f, %.5f",lat,lon); }
+
+        double distanceTo(GeoPoint other) {
+            double dLat=Math.toRadians(other.lat-lat), dLon=Math.toRadians(other.lon-lon);
+            double a=Math.pow(Math.sin(dLat/2),2)+Math.cos(Math.toRadians(lat))*Math.cos(Math.toRadians(other.lat))
+                *Math.pow(Math.sin(dLon/2),2);
+            return 6371*2*Math.asin(Math.sqrt(Math.min(1,a)));
+        }
+    }
+
+    public static final GeoPoint THAO_DIEN=new GeoPoint(10.803,106.734);
+    public static final GeoPoint AN_KHANH=new GeoPoint(10.789,106.738);
+    public static final GeoPoint BINH_AN=new GeoPoint(10.795,106.728);
 
     public static final class Listing {
         static final String[] DEPARTMENTS={"Rau quả","Thịt cá","Đồ khô","Khác"};
-        static final String[] UNITS={"kg","g","mớ","con","gói"};
+        static final String[] UNITS={"kg","g","mớ","con","gói","chai"};
         public final int id;
-        String name, unit;
-        int price, department;
+        String name, unit, shop;
+        int price, department, productId, areas;
         boolean available;
-        Listing(int id,String name,int price,int department,String unit,boolean available) {
-            this.id=id; this.name=name; this.price=price; this.department=department;
-            this.unit=unit; this.available=available;
+        Listing(int id,int productId,String shop,int areas,String name,int price,int department,String unit,boolean available) {
+            this.id=id; this.productId=productId; this.shop=shop; this.areas=areas;
+            this.name=name; this.price=price; this.department=department; this.unit=unit; this.available=available;
         }
         public static String[] departments() { return DEPARTMENTS.clone(); }
         public static String[] units() { return UNITS.clone(); }
@@ -130,7 +193,8 @@ public final class MarketData {
     }
 
     public enum Stage {
-        PLACED("Đã nhận","Đã nhận đơn","Đơn của bạn đang được chuyển đến các sạp."),
+        PLACED("Đã đặt","Đã đặt","Bạn có thể hủy khi đơn chưa bắt đầu phân sạp."),
+        DISPATCHING("Đang phân đơn","Đang phân đơn","Đơn đang được chuyển đến các sạp."),
         PREPARING("Soạn hàng","Các sạp đang soạn hàng","Từng sạp chuẩn bị món theo số lượng và ghi chú bạn gửi."),
         COLLECTING("Gom món","Tài xế đang gom món","Tài xế ghé các điểm lấy để gom hàng vào một chuyến."),
         DELIVERING("Đang giao","Đang giao đến bạn","Các món đã được lấy và đang trên đường giao."),
@@ -183,7 +247,8 @@ public final class MarketData {
         final String[] assignedShops;
         final boolean[] cancelledLines;
         boolean claimed, delivered, complaintPhoto;
-        String complaint="", deliveryPhoto="";
+        String complaint="", deliveryPhoto="", scheduledWindow="", customerPhone="";
+        boolean customerCancelled, dispatchStarted, walletCharged;
         String dispatchDriver="";
         ComplaintStatus complaintStatus=ComplaintStatus.PENDING;
         int refundLine=-1, refundAmount;
@@ -194,7 +259,7 @@ public final class MarketData {
         Order(int number,List<Line> lines,Address address,int slot,int stock,int payment,FeePolicy fees) {
             this.number=number; this.address=address; this.slot=slot; this.stock=stock; this.payment=payment;
             this.fees=fees;
-            for (Line line : lines) this.lines.add(new Line(line.productId,line.prep,line.quantity,line.note.trim(),line.unitPrice));
+            for (Line line : lines) this.lines.add(line.copy());
             int count=lines.size();
             weights=new int[count];
             actualPrices=new int[count];
@@ -232,7 +297,8 @@ public final class MarketData {
         public String driverReview() { return driverReview; }
 
         public String code() { return "#DC"+number; }
-        public String window() { return "Ngày mai · " + SLOTS[slot]; }
+        public String window() { return scheduledWindow.isEmpty()?"Ngày mai · "+SLOTS[slot]:scheduledWindow; }
+        public boolean cancelledByCustomer() { return customerCancelled; }
         public int pickedCount() { int n=0; for (Stop stop : stops) if (stop.state == StopState.PICKED) n++; return n; }
         public boolean allReady() { return !stops.isEmpty() && stops.stream().allMatch(Stop::isReady); }
         public boolean isReviewed() {
@@ -249,21 +315,33 @@ public final class MarketData {
             if (delivered) return Stage.DELIVERED;
             if (claimed) return nextPickup() == -1 ? Stage.DELIVERING : Stage.COLLECTING;
             for (Stop stop : stops) if (stop.state != StopState.PENDING) return Stage.PREPARING;
-            return Stage.PLACED;
+            return dispatchStarted?Stage.DISPATCHING:Stage.PLACED;
         }
+        // chỉ cho chốt đơn con khi đủ cân, giá và ảnh bắt buộc, trong hạn mức tạm giữ
         public boolean canReady(int stop) {
             if (stops.get(stop).state != StopState.ACCEPTED) return false;
             for (int line : stops.get(stop).lines) {
-                if (!lines.get(line).validWeight(weights[line]) || actualPrices[line]<=0) return false;
+                Line item=lines.get(line);
+                if(!item.validWeight(weights[line]) || actualPrices[line]<=0
+                        || (!item.fixedWeight() && scalePhotos[line].isEmpty())) return false;
             }
             return !exceedsHold();
         }
         void accept(int stop) { if (stops.get(stop).state == StopState.PENDING) stops.get(stop).state=StopState.ACCEPTED; }
+        boolean cancel() {
+            if(stage()!=Stage.PLACED) return false;
+            customerCancelled=true;
+            Arrays.fill(cancelledLines,true);
+            rebuildStops();
+            return true;
+        }
         void weigh(int stop, int line, int grams) {
             if(canEditMeasurement(stop,line)) weights[line]=grams;
         }
         void setActualPrice(int stop,int line,int amount) {
-            if(canEditMeasurement(stop,line)) actualPrices[line]=Math.max(0,amount);
+            if(!canEditMeasurement(stop,line)) return;
+            actualPrices[line]=Math.max(0,amount);
+            if(lines.get(line).fixedWeight()) weights[line]=lines.get(line).grams();
         }
         private boolean canEditMeasurement(int stop,int line) {
             Stop target=stops.get(stop);
@@ -306,7 +384,9 @@ public final class MarketData {
         public Quote currentQuote() {
             List<Line> active=new ArrayList<>();
             for(int i=0;i<lines.size();i++) if(!cancelledLines[i]) active.add(lines.get(i));
-            return quote(active,address,stops.size(),fees);
+            List<String> shops=new ArrayList<>();
+            for(Stop stop:stops) shops.add(stop.shop);
+            return quote(active,address,shops,fees);
         }
 
         public boolean changedShop(int line) { return !assignedShops[line].equals(lines.get(line).product().shop); }
@@ -317,15 +397,20 @@ public final class MarketData {
         }
 
         void reportStock(int stop,int line) {
+            reportStock(stop,line,backupShop(lines.get(line).product()));
+        }
+
+        // xóa dữ liệu cân của dòng hết hàng rồi chuyển sạp một lần hoặc bỏ món
+        void reportStock(int stop,int line,String alternative) {
             if(!canReportStock(stop,line)) return;
             weights[line]=0;
             actualPrices[line]=0;
             proofs[line]=false;
             scalePhotos[line]="";
-            if(stock==1 || changedShop(line)) {
+            if(stock==1 || changedShop(line) || alternative.isEmpty()) {
                 cancelledLines[line]=true;
             } else {
-                assignedShops[line]=backupShop(lines.get(line).product());
+                assignedShops[line]=alternative;
             }
             rebuildStops();
         }
@@ -338,8 +423,8 @@ public final class MarketData {
                 if(!cancelledLines[i]) active.computeIfAbsent(assignedShops[i],shop -> new ArrayList<>()).add(i);
             }
             stops.clear();
-            for(Map.Entry<String,List<Integer>> entry:active.entrySet()) {
-                Stop stop=new Stop(entry.getKey(),entry.getValue());
+            for(String shop:orderedShops(address,new ArrayList<>(active.keySet()))) {
+                Stop stop=new Stop(shop,active.get(shop));
                 Stop old=previous.get(stop.shop);
                 if(old!=null) {
                     stop.state=old.state.ready() && !old.lines.equals(stop.lines) ? StopState.ACCEPTED : old.state;
@@ -366,43 +451,87 @@ public final class MarketData {
     public static final class Quote {
         public final int goods, delivery;
         final int prep, distance, stops;
-        Quote(int goods, int prep, int distance, int stops, int delivery) {
+        private final FeePolicy policy;
+        Quote(int goods,int prep,int distance,int stops,int delivery,FeePolicy policy) {
             this.goods=goods; this.prep=prep; this.distance=distance; this.stops=stops; this.delivery=delivery;
+            this.policy=policy;
         }
         public int total() { return goods+prep+delivery; }
         public int hold() { return (int) ((total()*115L+99)/100); }
         public String route() { return distance/10 + "," + distance%10 + " km · " + stops + " điểm lấy"; }
-    }
-
-    private static Map<String,List<Integer>> grouped(List<Line> lines) {
-        Map<String,List<Integer>> groups = new LinkedHashMap<>();
-        for (int i=0;i<lines.size();i++) groups.computeIfAbsent(lines.get(i).product().shop,key -> new ArrayList<>()).add(i);
-        return groups;
+        public String feesDescription() {
+            return money(policy.base)+" cơ bản cho "+policy.includedTenths/10.0+" km · "
+                +money(policy.perKm)+"/km vượt · "+money(policy.perStop)+"/điểm lấy thêm";
+        }
     }
 
     static Quote quote(List<Line> lines,Address address,FeePolicy fees) {
-        return quote(lines,address,grouped(lines).size(),fees);
+        Set<String> shops=new LinkedHashSet<>();
+        for(Line line:lines) shops.add(line.product().shop);
+        return quote(lines,address,orderedShops(address,new ArrayList<>(shops)),fees);
     }
 
-    private static Quote quote(List<Line> lines,Address address,int stops,FeePolicy fees) {
+    private static Quote quote(List<Line> lines,Address address,List<String> shops,FeePolicy fees) {
         int goods=0, prep=0;
         for (Line line : lines) { goods+=line.itemPrice(); prep+=line.prepFee(); }
-        return new Quote(goods,prep,tripDistance(address,stops),stops,tripFee(address,stops,fees));
+        int stops=shops.size(), distance=tripDistance(address,shops);
+        return new Quote(goods,prep,distance,stops,feeAtDistance(distance,stops,fees),fees);
     }
 
-    private static int tripDistance(Address address,int stops) {
-        return stops==0 ? 0 : address.tenths+(stops-1)*5;
+    // tính quãng đường qua từng điểm lấy và đến nhà khách, có hệ số đường bộ
+    private static int tripDistance(Address address,List<String> shops) {
+        if(shops.isEmpty()) return 0;
+        if(address.point==null) return address.tenths+(shops.size()-1)*5;
+        GeoPoint from=null;
+        double km=0;
+        for(String shop:shops) {
+            GeoPoint to=sampleShopPoint(shop);
+            if(from!=null) km+=from.distanceTo(to);
+            from=to;
+        }
+        return (int)Math.round((km+from.distanceTo(address.point))*13);
     }
 
-    static int tripFee(Address address,int stops,FeePolicy fees) {
-        int extra=Math.max(0,tripDistance(address,stops)-fees.includedTenths);
+    static int feeAtDistance(int distance,int stops,FeePolicy fees) {
+        int extra=Math.max(0,distance-fees.includedTenths);
         return stops==0 ? 0 : fees.base+(int)((extra*(long)fees.perKm+5)/10)+(stops-1)*fees.perStop;
+    }
+
+    // bắt đầu từ điểm gần khách và lần lượt chọn sạp gần điểm vừa ghé
+    private static List<String> orderedShops(Address address,List<String> shops) {
+        if(address.point==null || shops.size()<2) return shops;
+        List<String> remaining=new ArrayList<>(shops), sorted=new ArrayList<>();
+        GeoPoint from=address.point;
+        while(!remaining.isEmpty()) {
+            String nearest=remaining.get(0);
+            for(String shop:remaining) {
+                if(from.distanceTo(sampleShopPoint(shop))<from.distanceTo(sampleShopPoint(nearest))) nearest=shop;
+            }
+            sorted.add(nearest);
+            remaining.remove(nearest);
+            from=sampleShopPoint(nearest);
+        }
+        return sorted;
+    }
+
+    private static GeoPoint sampleShopPoint(String shop) {
+        switch(shop) {
+            case "Sạp Rau Cô Lan": return new GeoPoint(10.808,106.730);
+            case "Sạp Cá Anh Tư": return new GeoPoint(10.798,106.729);
+            case "Sạp Gà Bà Năm": return new GeoPoint(10.805,106.732);
+            case "Sạp Rau Cô Mai": return new GeoPoint(10.808,106.736);
+            case "Sạp Gà Cô Hạnh": return new GeoPoint(10.794,106.733);
+            case "Sạp Cá Chú Sáu": return new GeoPoint(10.786,106.735);
+            case "Tiệm Gạo Hương Đồng": return new GeoPoint(10.784,106.743);
+            case "Tiệm Gạo Chợ Mới": return new GeoPoint(10.792,106.740);
+            default: return THAO_DIEN;
+        }
     }
 
     private static String backupShop(Product product) {
         if(product.department==1) return "Sạp Rau Cô Mai";
         if(product.department==3) return "Tiệm Gạo Chợ Mới";
-        return product.id==3 ? "Sạp Gà Cô Hạnh" : "Sạp Cá Chú Sáu";
+        return product.id==4 ? "Sạp Cá Chú Sáu" : "Sạp Gà Cô Hạnh";
     }
 
     static Order seedOrder(Address address) {

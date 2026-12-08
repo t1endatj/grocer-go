@@ -7,17 +7,15 @@ import android.widget.LinearLayout;
 import com.example.grocergo.DemoAccounts;
 import com.example.grocergo.DemoAccounts.Role;
 import com.example.grocergo.MainActivity;
+import com.example.grocergo.MarketData.GeoPoint;
 import com.example.grocergo.MarketViews;
 import com.example.grocergo.R;
 import static com.example.grocergo.MarketData.digits;
 import static com.example.grocergo.MarketViews.visible;
 
+// thu thập thông tin đăng ký theo vai trò và hiển thị trạng thái duyệt đối tác
 public final class RegistrationScreen {
-    private static final String[] LOCATIONS={
-        "Thảo Điền · 10.803, 106.734",
-        "An Khánh · 10.789, 106.738",
-        "Bình An · 10.795, 106.728"
-    };
+    private static final Role[] SELF_REGISTRATION={Role.CUSTOMER,Role.SELLER,Role.DRIVER};
     private final MainActivity app;
     private final MarketViews ui;
     private final DemoAccounts accounts;
@@ -32,8 +30,9 @@ public final class RegistrationScreen {
         ui.hero(app.slot(R.id.hero),"Tài khoản","Tạo tài khoản",
             "Chọn vai trò để bắt đầu.",R.drawable.ic_user);
         LinearLayout card=ui.card(app.slot(R.id.items));
-        Role[] roles=Role.values();
-        int[] selected={draft.getInt("role")}, location={draft.getInt("location",-1)};
+        Role[] roles=SELF_REGISTRATION;
+        int[] selected={Math.max(0,Math.min(roles.length-1,draft.getInt("role")))};
+        GeoPoint[] location={draft.containsKey("lat")?new GeoPoint(draft.getDouble("lat"),draft.getDouble("lon")):null};
         String[] labels=new String[roles.length];
         for(int i=0;i<roles.length;i++) labels[i]=roles[i].label;
         Button role=ui.button(card,labels[selected[0]]+" ▾",() -> {},true);
@@ -44,7 +43,7 @@ public final class RegistrationScreen {
         MarketViews.Field shop=field(seller,"Tên gian hàng",draft,"shop");
         MarketViews.Field market=field(seller,"Tên chợ",draft,"market");
         MarketViews.Field booth=field(seller,"Số sạp",draft,"booth");
-        Button point=ui.button(seller,locationLabel(location[0]),() -> {},true);
+        Button point=ui.button(seller,location[0]==null?"Ghim vị trí sạp":location[0].label(),() -> {},true);
 
         LinearLayout driver=ui.row(card,0);
         driver.setOrientation(LinearLayout.VERTICAL);
@@ -53,8 +52,11 @@ public final class RegistrationScreen {
 
         Button submit=ui.button(app.actionFooter(),"Tiếp tục xác thực",() -> {
             Bundle state=new Bundle();
-            state.putInt("role",selected[0]);
-            state.putInt("location",location[0]);
+            state.putInt("role",roles[selected[0]].ordinal());
+            if(location[0]!=null) {
+                state.putDouble("lat",location[0].lat);
+                state.putDouble("lon",location[0].lon);
+            }
             state.putString("shop",shop.value());
             state.putString("market",market.value());
             state.putString("booth",booth.value());
@@ -67,7 +69,7 @@ public final class RegistrationScreen {
             visible(seller,chosen==Role.SELLER);
             visible(driver,chosen==Role.DRIVER);
             boolean complete=chosen!=Role.SELLER || (!shop.value().isEmpty() && !market.value().isEmpty()
-                && !booth.value().isEmpty() && location[0]>=0);
+                && !booth.value().isEmpty() && location[0]!=null);
             if(chosen==Role.DRIVER) complete=!driverName.value().isEmpty() && !plate.value().isEmpty();
             submit.setEnabled(complete && digits(number.value()).matches("0[0-9]{9}"));
         };
@@ -76,9 +78,11 @@ public final class RegistrationScreen {
             role.setText(labels[index]+" ▾");
             update.run();
         }));
-        point.setOnClickListener(v -> ui.pick("Vị trí sạp mẫu",LOCATIONS,location[0],index -> {
-            location[0]=index;
-            point.setText(locationLabel(index));
+        point.setOnClickListener(v -> LocationPicker.show(ui,seller,location[0],entry -> {
+            location[0]=entry;
+            draft.putDouble("lat",entry.lat);
+            draft.putDouble("lon",entry.lon);
+            point.setText("Đã ghim · "+entry.label());
             update.run();
         }));
         for(MarketViews.Field input:new MarketViews.Field[]{number,shop,market,booth,driverName,plate}) {
@@ -97,10 +101,6 @@ public final class RegistrationScreen {
         ui.note(card,accounts.phone());
         if(!rejected) ui.button(card,"Kiểm tra trạng thái",app::checkApproval,true);
         ui.button(app.actionFooter(),"Đăng xuất",app::logout);
-    }
-
-    public static String locationLabel(int index) {
-        return index<0?"Chọn vị trí sạp mẫu":LOCATIONS[index];
     }
 
     private MarketViews.Field field(LinearLayout target,String name,Bundle draft,String key) {

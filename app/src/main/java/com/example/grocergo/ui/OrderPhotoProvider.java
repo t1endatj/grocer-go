@@ -13,6 +13,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.UUID;
 
+// cấp đường dẫn tạm để máy ảnh ghi vào vùng lưu trữ của ứng dụng
 public final class OrderPhotoProvider extends ContentProvider {
     private static final String DIRECTORY="order-photos";
 
@@ -35,6 +36,7 @@ public final class OrderPhotoProvider extends ContentProvider {
         if(photo!=null) photo.delete();
     }
 
+    // chỉ nhận đường dẫn ảnh thuộc thư mục lưu ảnh của ứng dụng
     private static File photoFile(Context context,Uri uri) {
         if(uri==null || !"content".equals(uri.getScheme()) || uri.getPathSegments().size()!=1 ||
                 !(context.getPackageName()+".orderphotos").equals(uri.getAuthority())) return null;
