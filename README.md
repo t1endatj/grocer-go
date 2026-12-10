@@ -10,9 +10,9 @@ Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên 
 
 | STT | Họ và tên | Phần phụ trách chính | Số UC | UC đảm nhiệm |
 | :-: | :--- | :--- | :---: | :--- |
-| 1 | **Nguyễn Tiến Đạt** | Firebase Auth, giao diện Mua hàng, Theo dõi/Đánh giá đơn, Quản lý sản phẩm Gian hàng & Tài xế | **7** | `UC01`, `UC02`, `UC05`, `UC06`, `UC08`, `UC10`, `UC11` |
+| 1 | **Nguyễn Tiến Đạt** | Firebase Auth, Giao diện Mua hàng & Giỏ hàng, Quản lý sản phẩm Gian hàng & Luồng Tài xế | **5** | `UC01`, `UC02`, `UC08`, `UC10`, `UC11` |
 | 2 | **Cao Hoàng Phúc** | Bản đồ OpenStreetMap, Haversine × 1,3, Đặt đơn, Xử lý đơn con, Thuật toán phân đơn & Quyết toán | **5** | `UC03`, `UC09`, `UC15`, `UC16`, `UC17` |
-| 3 | **Phan Thị Thùy Linh** | Upload ảnh, Ví nội bộ, Khiếu nại, Quản trị hệ thống (Admin) & Kiểm thử nghiệp vụ | **5** | `UC04`, `UC07`, `UC12`, `UC13`, `UC14` |
+| 3 | **Phan Thị Thùy Linh** | Dịch vụ ảnh dùng chung, Giao diện Đơn hàng (Theo dõi, Biên nhận, Đánh giá, Khiếu nại), Ví nội bộ, Quản trị hệ thống (Admin), Security Rules & Kiểm thử nghiệp vụ | **7** | `UC04`, `UC05`, `UC06`, `UC07`, `UC12`, `UC13`, `UC14` |
 | | **Tổng cộng** | | **17 UC** | **`UC01` – `UC17`** |
 
 ---
@@ -105,8 +105,8 @@ Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên 
 | `UC02` | Duyệt sản phẩm và giỏ hàng | Khách | Nguyễn Tiến Đạt | Xem sản phẩm giao được tại địa chỉ theo danh mục, thêm vào giỏ kèm số lượng và ghi chú từng món |
 | `UC03` | Đặt đơn | Khách | Cao Hoàng Phúc | Chọn địa chỉ trên OSM, ngày & khung giờ, luật hết hàng, xem phí ship, tạm giữ 115% số dư ví ảo |
 | `UC04` | Nạp tiền vào ví | Khách | Phan Thị Thùy Linh | Cộng thêm số dư vào ví nội bộ ảo |
-| `UC05` | Theo dõi đơn | Khách | Nguyễn Tiến Đạt | Theo dõi realtime trạng thái từng món, gian hàng phụ trách và ảnh đồng hồ cân |
-| `UC06` | Đánh giá đơn hàng | Khách | Nguyễn Tiến Đạt | Chấm 1–5 sao kèm nhận xét ngắn cho từng gian hàng và tài xế; cập nhật điểm sao |
+| `UC05` | Theo dõi đơn | Khách | Phan Thị Thùy Linh | Theo dõi realtime trạng thái từng món, gian hàng phụ trách, đối chiếu cân, ảnh đồng hồ cân & biên nhận |
+| `UC06` | Đánh giá đơn hàng | Khách | Phan Thị Thùy Linh | Chấm 1–5 sao kèm nhận xét ngắn cho từng gian hàng và tài xế; cập nhật điểm sao |
 | `UC07` | Gửi khiếu nại | Khách | Phan Thị Thùy Linh | Gửi ảnh và lý do khiếu nại trong vòng 2 giờ sau khi nhận hàng |
 | `UC08` | Quản lý sản phẩm | Người bán | Nguyễn Tiến Đạt | Thêm, sửa sản phẩm, đơn giá, đơn vị bán và bật/tắt trạng thái còn hàng |
 | `UC09` | Xử lý đơn con | Người bán | Cao Hoàng Phúc | Xem ghi chú khách, xác nhận còn/hết hàng, nhập cân & giá thực tế kèm ảnh cân (ràng buộc ±10% và trần tạm giữ) |
