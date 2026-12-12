@@ -32,6 +32,24 @@ final class DemoOffers {
         addMeat(list,12,"Sườn non heo",160000,"S03");
         addMeat(list,13,"Thăn bò",258000,"S06");
         addMeat(list,14,"Bắp bò",238000,"S06");
+        list.addAll(additionalCuts());
+        return list;
+    }
+
+    static List<Listing> additionalCuts() {
+        List<Listing> list=new ArrayList<>();
+        addMeat(list,15,"Đầu cổ gà",48000,"S03");
+        addMeat(list,16,"Chân gà",65000,"S03");
+        list.add(new Listing(17,17,"S03",BOTH,"Gà nguyên con",180000,1,"con",true));
+        addMeat(list,18,"Cánh vịt",88000,"S06");
+        addMeat(list,19,"Cổ cánh vịt",58000,"S06");
+        addMeat(list,20,"Vịt nửa con",102000,"S06");
+        list.add(new Listing(21,21,"S06",BOTH,"Vịt nguyên con",165000,1,"con",true));
+        addMeat(list,22,"Nạc vai heo",146000,"S03");
+        addMeat(list,23,"Thịt đùi heo",132000,"S03");
+        addMeat(list,24,"Chân giò heo",114000,"S03");
+        addMeat(list,25,"Nạm bò",225000,"S06");
+        addMeat(list,26,"Gầu bò",248000,"S06");
         return list;
     }
 
@@ -43,6 +61,20 @@ final class DemoOffers {
         if(address.point==null) return address.tenths<=25?THAO_DIEN:AN_KHANH;
         return address.point.distanceTo(MarketData.THAO_DIEN)<=address.point.distanceTo(MarketData.AN_KHANH)
             ?THAO_DIEN:AN_KHANH;
+    }
+
+    static GeoPoint shopPoint(AdminStore.Partner partner) {
+        String[] details=partner.detail.split(" · ");
+        String[] point=details[details.length-1].split(", ");
+        if(point.length==2) {
+            try {
+                double lat=Double.parseDouble(point[0]), lon=Double.parseDouble(point[1]);
+                if(Math.abs(lat)<=90 && Math.abs(lon)<=180) return new GeoPoint(lat,lon);
+            } catch(NumberFormatException ignored) {
+                // hồ sơ mẫu có thể chưa lưu tọa độ
+            }
+        }
+        return sampleShopPoint(partner.name);
     }
 
     static int gramsPerUnit(Listing item) {

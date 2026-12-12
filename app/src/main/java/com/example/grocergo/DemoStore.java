@@ -10,8 +10,11 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Comparator;
 import java.util.Map;
 import java.util.Iterator;
+import java.util.Set;
 import static com.example.grocergo.DemoOrderJson.*;
 import static com.example.grocergo.MarketData.*;
 
@@ -36,7 +39,7 @@ public final class DemoStore {
         this.preferences=preferences;
         admin=new AdminStore(preferences);
         accounts=new DemoAccounts(admin,this::save);
-        orders=new DemoOrders(accounts,() -> driverProfile[0],this::alternateShop,this::save);
+        orders=new DemoOrders(accounts,this::save);
         defaults();
         restore();
     }
@@ -87,7 +90,7 @@ public final class DemoStore {
         save();
     }
 
-    public Quote cartQuote() { return quote(selectedCartLines(),address(),admin.fees); }
+    public Order checkoutPreview() { return planOrder(selectedCartLines()); }
 
     public int selectedAddress() { return address; }
     public int selectedStockOption() { return stock; }
@@ -172,28 +175,118 @@ public final class DemoStore {
     }
 
     private String shopName(Listing listing) {
-        for(AdminStore.Partner partner:admin.partners) if(partner.id.equals(listing.shop)) return partner.name;
-        return "";
+        AdminStore.Partner partner=admin.partner(listing.shop);
+        return partner==null?"":partner.name;
     }
 
     private boolean eligible(Listing listing,Address delivery) {
-        if(!listing.available || (listing.areas & DemoOffers.area(delivery))==0) return false;
-        for(AdminStore.Partner partner:admin.partners)
-            if(partner.id.equals(listing.shop)) return partner.status==AdminStore.PartnerStatus.APPROVED;
-        return false;
+        AdminStore.Partner partner=admin.partner(listing.shop);
+        if(!listing.available || listing.price<=0 || partner==null || partner.driver
+                || partner.status!=AdminStore.PartnerStatus.APPROVED) return false;
+        if(listing.department==2) return true;
+        if((listing.areas & DemoOffers.area(delivery))==0) return false;
+        AdminStore.Area area=deliveryArea(delivery);
+        return area!=null && area.active && distance(listing,delivery)<=area.freshRadius;
     }
 
-    // tìm sạp thay thế mà vẫn giữ số điểm lấy trong giới hạn
-    private String alternateShop(Order order,int line) {
-        boolean replacesStop=order.stops().stream().anyMatch(stop -> stop.lines.size()==1 && stop.lines.contains(line));
-        for(Listing listing:listings) {
-            if(listing.productId!=order.line(line).productId || !eligible(listing,order.address())) continue;
-            String shop=shopName(listing);
-            if(shop.equals(order.assignedShop(line))) continue;
-            if(replacesStop || order.stops().size()<3 || order.stops().stream().anyMatch(stop -> stop.shop.equals(shop)))
-                return shop;
+    private AdminStore.Area deliveryArea(Address delivery) {
+        GeoPoint point=deliveryPoint(delivery);
+        GeoPoint closest=THAO_DIEN;
+        String name="thao dien";
+        if(point.distanceTo(AN_KHANH)<point.distanceTo(closest)) {
+            closest=AN_KHANH;
+            name="an khanh";
         }
-        return "";
+        if(point.distanceTo(BINH_AN)<point.distanceTo(closest)) name="binh an";
+        for(AdminStore.Area area:admin.areas) if(searchKey(area.name).equals(name)) return area;
+        return null;
+    }
+
+    private GeoPoint deliveryPoint(Address delivery) {
+        if(delivery.point!=null) return delivery.point;
+        return DemoOffers.area(delivery)==DemoOffers.THAO_DIEN?THAO_DIEN:AN_KHANH;
+    }
+
+    private double distance(Listing listing,Address delivery) {
+        return deliveryPoint(delivery).distanceTo(DemoOffers.shopPoint(admin.partner(listing.shop)));
+    }
+
+    // phân sạp dự kiến trước khi tính phí giao và khóa giá cho đơn
+    private Order planOrder(List<Line> selected) {
+        Address delivery=address();
+        List<Listing> assignments=new ArrayList<>();
+        Map<String,Integer> shops=new LinkedHashMap<>();
+        for(Line line:selected) {
+            Listing offer=chooseOffer(line,delivery,shops.keySet(),null,"");
+            assignments.add(offer);
+            if(offer!=null) shops.merge(shopName(offer),1,Integer::sum);
+        }
+        if(shops.size()>3) {
+            List<String> ranked=new ArrayList<>(shops.keySet());
+            ranked.sort((a,b) -> Integer.compare(shops.get(b),shops.get(a)));
+            Set<String> retained=new LinkedHashSet<>(ranked.subList(0,3));
+            for(int i=0;i<assignments.size();i++) {
+                Listing offer=assignments.get(i);
+                if(offer!=null && !retained.contains(shopName(offer)))
+                    assignments.set(i,chooseOffer(selected.get(i),delivery,retained,retained,""));
+            }
+        }
+        List<Line> lines=new ArrayList<>();
+        Map<String,GeoPoint> points=new LinkedHashMap<>();
+        for(int i=0;i<selected.size();i++) {
+            Line line=selected.get(i);
+            Listing offer=assignments.get(i);
+            String shop=offer==null?"":shopName(offer);
+            Product item=offer==null?line.product().atShop("",line.unitPrice):DemoOffers.snapshot(offer,shop,offer.price);
+            lines.add(new Line(item,0,line.quantity,line.note,item.price));
+            if(offer!=null) points.put(shop,DemoOffers.shopPoint(admin.partner(offer.shop)));
+        }
+        Order order=new Order(orders.latestNumber()+1,lines,delivery,0,stock,0,admin.fees);
+        order.lockedPrices=true;
+        order.shopPoints.putAll(points);
+        order.rebuildStops();
+        return order;
+    }
+
+    private Listing chooseOffer(Line line,Address delivery,Set<String> preferred,Set<String> allowed,String excluded) {
+        boolean dry=line.product().department==3;
+        List<Listing> candidates=new ArrayList<>();
+        for(Listing listing:listings) {
+            if(listing.productId!=line.productId || !eligible(listing,delivery)) continue;
+            String shop=shopName(listing);
+            if(shop.equals(excluded) || (allowed!=null && !allowed.contains(shop))) continue;
+            if(dry || listing.price*100L<=line.unitPrice*120L) candidates.add(listing);
+        }
+        if(candidates.isEmpty()) return null;
+        if(!dry) {
+            double highest=0;
+            for(Listing listing:candidates) highest=Math.max(highest,orders.sellerRating(shopName(listing)));
+            double minimum=Math.min(4,highest);
+            candidates.removeIf(listing -> orders.sellerRating(shopName(listing))<minimum);
+        }
+        if(!preferred.isEmpty() && candidates.stream().anyMatch(listing -> preferred.contains(shopName(listing)))
+                && (!dry || !excluded.isEmpty()))
+            candidates.removeIf(listing -> !preferred.contains(shopName(listing)));
+        candidates.sort(Comparator.comparingDouble(listing -> distance(listing,delivery)));
+        Listing nearest=candidates.get(0);
+        if(dry) return nearest;
+        double nearestDistance=distance(nearest,delivery);
+        for(Listing listing:candidates) {
+            if(distance(listing,delivery)-nearestDistance>=0.5) break;
+            if(orders.sellerRating(shopName(listing))>orders.sellerRating(shopName(nearest))) nearest=listing;
+        }
+        return nearest;
+    }
+
+    public void reportOutOfStock(Order order,int stop,int line) {
+        if(!order.canReportStock(stop,line)) return;
+        Set<String> remaining=new LinkedHashSet<>();
+        for(Stop entry:order.stops()) if(entry.lines.size()>1 || !entry.lines.contains(line)) remaining.add(entry.shop);
+        Listing replacement=chooseOffer(order.line(line),order.address(),remaining,remaining.size()>=3?remaining:null,
+            order.assignedShop(line));
+        order.reportStock(stop,line,replacement==null?"":shopName(replacement),replacement==null?0:replacement.price,
+            replacement==null?null:DemoOffers.shopPoint(admin.partner(replacement.shop)));
+        save();
     }
 
     public int estimatedPrice(int productId) {
@@ -209,10 +302,6 @@ public final class DemoStore {
             selected=true;
         }
         return selected;
-    }
-
-    public boolean canPlaceOrder() {
-        return canCheckout() && hasValidDelivery(System.currentTimeMillis()) && walletBalance()>=cartQuote().hold();
     }
 
     // tính số dư khả dụng từ tiền nạp, tiền tạm giữ và các đơn đã giao
@@ -392,12 +481,14 @@ public final class DemoStore {
     // chốt các dòng đã chọn và giữ lại các dòng chưa chọn trong giỏ
     Order placeOrder() {
         refreshCartPrices();
-        if(!canPlaceOrder()) return null;
         List<Line> selected=selectedCartLines();
-        Order order=orders.create(selected,address(),0,stock,0,admin.fees);
+        if(!canCheckout() || !hasValidDelivery(System.currentTimeMillis())) return null;
+        Order order=planOrder(selected);
+        if(walletBalance()<order.hold()) return null;
         order.scheduledWindow=DeliveryWindows.label(deliveryDay)+" · "+deliveryWindow;
         order.walletCharged=true;
         order.customerPhone=accounts.phone();
+        orders.add(order);
         cart.removeAll(selected);
         save();
         return order;
@@ -485,6 +576,13 @@ public final class DemoStore {
                     item.optInt("areas",DemoOffers.BOTH),item.getString("name"),item.getInt("price"),
                     bounded(item.optInt("department"),Listing.DEPARTMENTS.length),item.getString("unit"),
                     item.optBoolean("stock",true)));
+            }
+            // thêm phần thịt mẫu còn thiếu khi mở dữ liệu của bản trước
+            for(Listing item:DemoOffers.additionalCuts()) {
+                boolean exists=listings.stream().anyMatch(entry -> entry.id==item.id
+                    || (entry.shop.equals(item.shop) && entry.department==item.department
+                        && entry.unit.equals(item.unit) && searchKey(entry.name).equals(searchKey(item.name))));
+                if(!exists) listings.add(item);
             }
             return;
         }

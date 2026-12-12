@@ -41,11 +41,17 @@ public final class MarketData {
         }
 
         public boolean byWeight() { return unit.equals("g") || unit.equals("kg"); }
+        public boolean isAwaitingShop() { return shop.isEmpty(); }
         public String priceUnit() { return byWeight()?weight(grams):unit; }
         public String amountLabel(int amount) { return byWeight()?weight(amount):amount+" "+unit; }
         public int amountLimit() { return byWeight()?20000:99; }
 
         public int estimatedTotal(int amount) { return priceFor(amount,price); }
+
+        Product atShop(String assignedShop,int assignedPrice) {
+            return new Product(id,name,department,image,assignedPrice,grams,unit,assignedShop,origin,storage,
+                description,preparation,fee);
+        }
 
         int priceFor(int amount,int unitPrice) {
             return byWeight()?(int)((unitPrice*(long)amount+grams/2)/grams):unitPrice*amount;
@@ -53,7 +59,8 @@ public final class MarketData {
 
         public String meatGroup() {
             if(department!=2) return "";
-            String key=" "+searchKey(name)+" ";
+            String key=" "+searchKey(name).replaceAll("[^a-z0-9]+"," ")+" ";
+            if(key.contains(" ca bo ")) return "";
             if(key.contains(" ga ")) return "Thịt gà";
             if(key.contains(" vit ")) return "Thịt vịt";
             if(key.contains(" heo ") || key.contains(" lon ")) return "Thịt heo";
@@ -125,7 +132,10 @@ public final class MarketData {
         int itemPrice() { return product.priceFor(quantity,unitPrice); }
         int prepFee() { return product.fee[prep]*(product.byWeight()?quantity/product.grams:quantity); }
         public int price() { return itemPrice()+prepFee(); }
-        public int priceAt(int actual) { return product.priceFor(product.byWeight()?actual:quantity,unitPrice)+prepFee(); }
+        public int priceAt(int actual) { return priceAt(actual,unitPrice); }
+        int priceAt(int actual,int price) {
+            return product.priceFor(product.byWeight()?actual:quantity,price)+prepFee();
+        }
         public int minWeight() { return product.byWeight()?(grams()*90+99)/100:grams(); }
         public int maxWeight() { return product.byWeight()?grams()*110/100:grams(); }
         int sampleWeight() { return product.byWeight()?grams()+grams()/20:grams(); }
@@ -214,9 +224,13 @@ public final class MarketData {
 
     static final class FeePolicy {
         static final FeePolicy DEFAULT=new FeePolicy(15000,20,4000,3000);
-        final int base, includedTenths, perKm, perStop;
+        final int base, includedTenths, perKm, perStop, commissionPercent;
         FeePolicy(int base,int includedTenths,int perKm,int perStop) {
+            this(base,includedTenths,perKm,perStop,5);
+        }
+        FeePolicy(int base,int includedTenths,int perKm,int perStop,int commissionPercent) {
             this.base=base; this.includedTenths=includedTenths; this.perKm=perKm; this.perStop=perStop;
+            this.commissionPercent=commissionPercent;
         }
     }
 
@@ -241,7 +255,7 @@ public final class MarketData {
         final FeePolicy fees;
         final List<Line> lines = new ArrayList<>();
         final List<Stop> stops = new ArrayList<>();
-        final int[] weights, actualPrices;
+        final int[] weights, actualPrices, replacementPrices;
         final boolean[] proofs;
         final String[] scalePhotos;
         final String[] assignedShops;
@@ -249,7 +263,9 @@ public final class MarketData {
         boolean claimed, delivered, complaintPhoto;
         String complaint="", deliveryPhoto="", scheduledWindow="", customerPhone="";
         boolean customerCancelled, dispatchStarted, walletCharged;
-        String dispatchDriver="";
+        String dispatchDriver="", dispatchDriverId="";
+        boolean lockedPrices;
+        final Map<String,GeoPoint> shopPoints=new LinkedHashMap<>();
         ComplaintStatus complaintStatus=ComplaintStatus.PENDING;
         int refundLine=-1, refundAmount;
         final Set<String> paidShops=new LinkedHashSet<>();
@@ -263,6 +279,7 @@ public final class MarketData {
             int count=lines.size();
             weights=new int[count];
             actualPrices=new int[count];
+            replacementPrices=new int[count];
             proofs=new boolean[count];
             scalePhotos=new String[count];
             Arrays.fill(scalePhotos,"");
@@ -279,6 +296,14 @@ public final class MarketData {
         public boolean isCancelledLine(int index) { return cancelledLines[index]; }
         public int weighedGrams(int index) { return weights[index]; }
         public int enteredPrice(int index) { return actualPrices[index]; }
+        public int expectedPrice(int index,int grams) {
+            Line line=lines.get(index);
+            int price=replacementPrices[index]>0?replacementPrices[index]:line.unitPrice;
+            return line.priceAt(grams,price);
+        }
+        public boolean matchesPrice(int index,int amount) {
+            return amount>0 && (!lockedPrices || amount==expectedPrice(index,weights[index]));
+        }
         public String assignedShop(int index) { return assignedShops[index]; }
         public boolean hasScalePhoto(int index) { return proofs[index]; }
         public String scalePhoto(int index) { return scalePhotos[index]; }
@@ -293,6 +318,11 @@ public final class MarketData {
         public String complaintStatusLabel() { return complaintStatus.label; }
         public boolean hasComplaintPhoto() { return complaintPhoto; }
         public int refundAmount() { return refundAmount; }
+        public int commission(int goods) { return (int)(goods*(long)fees.commissionPercent/100); }
+        public int shopRefund(String shop) {
+            return refundLine>=0 && refundLine<assignedShops.length && shop.equals(assignedShops[refundLine])
+                ?refundAmount:0;
+        }
         public int driverRating() { return driverRating; }
         public String driverReview() { return driverReview; }
 
@@ -322,7 +352,7 @@ public final class MarketData {
             if (stops.get(stop).state != StopState.ACCEPTED) return false;
             for (int line : stops.get(stop).lines) {
                 Line item=lines.get(line);
-                if(!item.validWeight(weights[line]) || actualPrices[line]<=0
+                if(!item.validWeight(weights[line]) || !matchesPrice(line,actualPrices[line])
                         || (!item.fixedWeight() && scalePhotos[line].isEmpty())) return false;
             }
             return !exceedsHold();
@@ -334,6 +364,11 @@ public final class MarketData {
             Arrays.fill(cancelledLines,true);
             rebuildStops();
             return true;
+        }
+        void dispatch() {
+            dispatchStarted=true;
+            for(int i=0;i<assignedShops.length;i++) if(assignedShops[i].isEmpty()) cancelledLines[i]=true;
+            rebuildStops();
         }
         void weigh(int stop, int line, int grams) {
             if(canEditMeasurement(stop,line)) weights[line]=grams;
@@ -353,7 +388,7 @@ public final class MarketData {
             for(int i:target.lines) {
                 Line line=lines.get(i);
                 weights[i]=line.sampleWeight();
-                if(actualPrices[i]==0) actualPrices[i]=line.priceAt(weights[i]);
+                if(actualPrices[i]==0 || lockedPrices) actualPrices[i]=expectedPrice(i,weights[i]);
             }
         }
 
@@ -369,7 +404,7 @@ public final class MarketData {
         }
         void finishDelivery() { if(stage()==Stage.DELIVERING && !deliveryPhoto.isEmpty()) delivered=true; }
         public int actual(int line) {
-            return actualPrices[line]>0?actualPrices[line]:lines.get(line).priceAt(weights[line]);
+            return actualPrices[line]>0?actualPrices[line]:expectedPrice(line,weights[line]);
         }
         public int total() {
             Quote quote=currentQuote();
@@ -379,14 +414,26 @@ public final class MarketData {
             return price;
         }
 
-        public int hold() { return quote(lines,address,fees).hold(); }
+        private Quote originalQuote() { return quote(lines,address,fees,shopPoints); }
+        public int hold() { return originalQuote().hold(); }
 
         public Quote currentQuote() {
             List<Line> active=new ArrayList<>();
-            for(int i=0;i<lines.size();i++) if(!cancelledLines[i]) active.add(lines.get(i));
+            int priceAdjustment=0;
+            for(int i=0;i<lines.size();i++) {
+                if(cancelledLines[i]) continue;
+                Line line=lines.get(i);
+                active.add(line);
+                if(replacementPrices[i]>0) priceAdjustment+=expectedPrice(i,line.grams())-line.price();
+            }
             List<String> shops=new ArrayList<>();
             for(Stop stop:stops) shops.add(stop.shop);
-            return quote(active,address,shops,fees);
+            Quote calculated=quote(active,address,shops,fees,shopPoints);
+            if(!lockedPrices) return calculated;
+            Quote original=originalQuote();
+            int adjusted=feeAtDistance(Math.min(calculated.distance,original.distance),calculated.stops,fees);
+            int capped=Math.min(adjusted,original.delivery);
+            return new Quote(calculated.goods+priceAdjustment,calculated.prep,calculated.distance,calculated.stops,capped,fees);
         }
 
         public boolean changedShop(int line) { return !assignedShops[line].equals(lines.get(line).product().shop); }
@@ -397,11 +444,11 @@ public final class MarketData {
         }
 
         void reportStock(int stop,int line) {
-            reportStock(stop,line,backupShop(lines.get(line).product()));
+            reportStock(stop,line,backupShop(lines.get(line).product()),0,null);
         }
 
         // xóa dữ liệu cân của dòng hết hàng rồi chuyển sạp một lần hoặc bỏ món
-        void reportStock(int stop,int line,String alternative) {
+        void reportStock(int stop,int line,String alternative,int price,GeoPoint point) {
             if(!canReportStock(stop,line)) return;
             weights[line]=0;
             actualPrices[line]=0;
@@ -411,6 +458,8 @@ public final class MarketData {
                 cancelledLines[line]=true;
             } else {
                 assignedShops[line]=alternative;
+                replacementPrices[line]=price;
+                if(point!=null) shopPoints.put(alternative,point);
             }
             rebuildStops();
         }
@@ -420,10 +469,11 @@ public final class MarketData {
             for(Stop stop:stops) previous.put(stop.shop,stop);
             Map<String,List<Integer>> active=new LinkedHashMap<>();
             for(int i=0;i<lines.size();i++) {
-                if(!cancelledLines[i]) active.computeIfAbsent(assignedShops[i],shop -> new ArrayList<>()).add(i);
+                if(!cancelledLines[i] && !assignedShops[i].isEmpty())
+                    active.computeIfAbsent(assignedShops[i],shop -> new ArrayList<>()).add(i);
             }
             stops.clear();
-            for(String shop:orderedShops(address,new ArrayList<>(active.keySet()))) {
+            for(String shop:orderedShops(address,new ArrayList<>(active.keySet()),shopPoints)) {
                 Stop stop=new Stop(shop,active.get(shop));
                 Stop old=previous.get(stop.shop);
                 if(old!=null) {
@@ -441,7 +491,7 @@ public final class MarketData {
                 for(int index:stop.lines) {
                     Line line=lines.get(index);
                     boolean hasActual=actualPrices[index]>0 || stop.state.ready() || line.validWeight(weights[index]);
-                    total+=hasActual?actual(index):line.price();
+                    total+=hasActual?actual(index):expectedPrice(index,line.grams());
                 }
             }
             return total>hold();
@@ -466,26 +516,30 @@ public final class MarketData {
     }
 
     static Quote quote(List<Line> lines,Address address,FeePolicy fees) {
-        Set<String> shops=new LinkedHashSet<>();
-        for(Line line:lines) shops.add(line.product().shop);
-        return quote(lines,address,orderedShops(address,new ArrayList<>(shops)),fees);
+        return quote(lines,address,fees,Collections.emptyMap());
     }
 
-    private static Quote quote(List<Line> lines,Address address,List<String> shops,FeePolicy fees) {
+    static Quote quote(List<Line> lines,Address address,FeePolicy fees,Map<String,GeoPoint> points) {
+        Set<String> shops=new LinkedHashSet<>();
+        for(Line line:lines) if(!line.product().shop.isEmpty()) shops.add(line.product().shop);
+        return quote(lines,address,orderedShops(address,new ArrayList<>(shops),points),fees,points);
+    }
+
+    private static Quote quote(List<Line> lines,Address address,List<String> shops,FeePolicy fees,Map<String,GeoPoint> points) {
         int goods=0, prep=0;
         for (Line line : lines) { goods+=line.itemPrice(); prep+=line.prepFee(); }
-        int stops=shops.size(), distance=tripDistance(address,shops);
+        int stops=shops.size(), distance=tripDistance(address,shops,points);
         return new Quote(goods,prep,distance,stops,feeAtDistance(distance,stops,fees),fees);
     }
 
     // tính quãng đường qua từng điểm lấy và đến nhà khách, có hệ số đường bộ
-    private static int tripDistance(Address address,List<String> shops) {
+    private static int tripDistance(Address address,List<String> shops,Map<String,GeoPoint> points) {
         if(shops.isEmpty()) return 0;
         if(address.point==null) return address.tenths+(shops.size()-1)*5;
         GeoPoint from=null;
         double km=0;
         for(String shop:shops) {
-            GeoPoint to=sampleShopPoint(shop);
+            GeoPoint to=shopPoint(shop,points);
             if(from!=null) km+=from.distanceTo(to);
             from=to;
         }
@@ -498,23 +552,28 @@ public final class MarketData {
     }
 
     // bắt đầu từ điểm gần khách và lần lượt chọn sạp gần điểm vừa ghé
-    private static List<String> orderedShops(Address address,List<String> shops) {
+    private static List<String> orderedShops(Address address,List<String> shops,Map<String,GeoPoint> points) {
         if(address.point==null || shops.size()<2) return shops;
         List<String> remaining=new ArrayList<>(shops), sorted=new ArrayList<>();
         GeoPoint from=address.point;
         while(!remaining.isEmpty()) {
             String nearest=remaining.get(0);
             for(String shop:remaining) {
-                if(from.distanceTo(sampleShopPoint(shop))<from.distanceTo(sampleShopPoint(nearest))) nearest=shop;
+                if(from.distanceTo(shopPoint(shop,points))<from.distanceTo(shopPoint(nearest,points))) nearest=shop;
             }
             sorted.add(nearest);
             remaining.remove(nearest);
-            from=sampleShopPoint(nearest);
+            from=shopPoint(nearest,points);
         }
         return sorted;
     }
 
-    private static GeoPoint sampleShopPoint(String shop) {
+    private static GeoPoint shopPoint(String shop,Map<String,GeoPoint> points) {
+        GeoPoint saved=points.get(shop);
+        return saved==null?sampleShopPoint(shop):saved;
+    }
+
+    static GeoPoint sampleShopPoint(String shop) {
         switch(shop) {
             case "Sạp Rau Cô Lan": return new GeoPoint(10.808,106.730);
             case "Sạp Cá Anh Tư": return new GeoPoint(10.798,106.729);

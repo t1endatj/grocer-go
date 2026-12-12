@@ -3,8 +3,6 @@ package com.example.grocergo;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.function.Supplier;
-import java.util.function.BiFunction;
 import org.json.JSONArray;
 import org.json.JSONException;
 import static com.example.grocergo.MarketData.*;
@@ -14,14 +12,10 @@ public final class DemoOrders {
     private final List<Order> orders=new ArrayList<>();
     private final List<Order> history=Collections.unmodifiableList(orders);
     private final DemoAccounts accounts;
-    private final Supplier<String> defaultDriverName;
-    private final BiFunction<Order,Integer,String> alternateShop;
     private final Runnable persist;
 
-    DemoOrders(DemoAccounts accounts,Supplier<String> defaultDriverName,BiFunction<Order,Integer,String> alternateShop,Runnable persist) {
+    DemoOrders(DemoAccounts accounts,Runnable persist) {
         this.accounts=accounts;
-        this.defaultDriverName=defaultDriverName;
-        this.alternateShop=alternateShop;
         this.persist=persist;
     }
 
@@ -48,10 +42,8 @@ public final class DemoOrders {
         orders.add(seedOrder(address));
     }
 
-    Order create(List<Line> lines,Address address,int slot,int stock,int payment,FeePolicy fees) {
-        Order order=new Order(latestNumber()+1,lines,address,slot,stock,payment,fees);
+    void add(Order order) {
         orders.add(0,order);
-        return order;
     }
 
     public void acceptStop(Order order,int stop) {
@@ -61,7 +53,7 @@ public final class DemoOrders {
 
     public void startDispatch(Order order) {
         if(order.stage()!=Stage.PLACED) return;
-        order.dispatchStarted=true;
+        order.dispatch();
         persist.run();
     }
 
@@ -74,11 +66,6 @@ public final class DemoOrders {
 
     public boolean canCancelOrder(Order order) {
         return order.stage()==Stage.PLACED && order.customerPhone.equals(accounts.phone());
-    }
-
-    public void reportOutOfStock(Order order,int stop,int line) {
-        order.reportStock(stop,line,alternateShop.apply(order,line));
-        persist.run();
     }
 
     public void fillSampleMeasurements(Order order,int stop) {
@@ -112,33 +99,41 @@ public final class DemoOrders {
     }
 
     // chặn nhận trùng chuyến và chặn tài xế đang có chuyến chưa hoàn tất
-    public boolean claimTrip(Order order) {
-        String driver=driverName();
-        if(order.isClaimed() || !order.allReady() || order.isDelivered() || hasActiveTrip()
-                || (!order.driverName().isEmpty() && !order.driverName().equals(driver))) return false;
+    public synchronized boolean claimTrip(Order order) {
+        AdminStore.Partner driver=accounts.partner();
+        if(driver==null || !driver.driver || driver.status!=AdminStore.PartnerStatus.APPROVED
+                || !orders.contains(order) || order.isClaimed() || !order.allReady() || order.isDelivered()
+                || hasActiveTrip() || !isAvailableToDriver(order)) return false;
         order.claimed=true;
-        order.dispatchDriver=driver;
+        order.dispatchDriver=driver.name;
+        order.dispatchDriverId=driver.id;
         persist.run();
         return true;
     }
 
     public boolean hasActiveTrip() {
-        String driver=driverName();
         return orders.stream().anyMatch(order -> order.isClaimed() && !order.isDelivered()
-            && driver.equals(order.driverName()));
+            && isCurrentDriver(order));
     }
 
-    private String driverName() {
-        String name=accounts.role()==DemoAccounts.Role.DRIVER?accounts.partnerName():"";
-        return name.isEmpty()?defaultDriverName.get():name;
+    public boolean isAvailableToDriver(Order order) {
+        return (!order.claimed && order.dispatchDriverId.isEmpty() && order.dispatchDriver.isEmpty()) || isCurrentDriver(order);
+    }
+
+    public boolean isCurrentDriver(Order order) {
+        AdminStore.Partner driver=accounts.partner();
+        if(driver==null || !driver.driver) return false;
+        return order.dispatchDriverId.isEmpty()?driver.name.equals(order.dispatchDriver):driver.id.equals(order.dispatchDriverId);
     }
 
     public void pickupStop(Order order,int stop) {
+        if(!isCurrentDriver(order)) return;
         order.pickup(stop);
         persist.run();
     }
 
     public void finishTrip(Order order) {
+        if(!isCurrentDriver(order)) return;
         order.finishDelivery();
         persist.run();
     }
@@ -180,10 +175,9 @@ public final class DemoOrders {
 
     public double driverRating() {
         int stars=0, count=0;
-        String name=driverName();
         for(Order order:orders) {
             if(!order.delivered || order.driverRating<=0) continue;
-            if(!name.equals(order.dispatchDriver)) continue;
+            if(!isCurrentDriver(order)) continue;
             stars+=order.driverRating;
             count++;
         }

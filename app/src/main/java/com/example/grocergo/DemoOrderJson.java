@@ -2,6 +2,8 @@ package com.example.grocergo;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Iterator;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -76,10 +78,16 @@ final class DemoOrderJson {
             ratings.put(stop.rating);
             reviews.put(stop.review);
         }
+        JSONObject points=new JSONObject();
+        for(Map.Entry<String,GeoPoint> point:order.shopPoints.entrySet())
+            points.put(point.getKey(),new JSONArray().put(point.getValue().lat).put(point.getValue().lon));
+        JSONArray replacementPrices=new JSONArray();
+        for(int price:order.replacementPrices) replacementPrices.put(price);
         return new JSONObject().put("number",order.number).put("lines",writeLines(order.lines)).put("address",writeAddress(order.address))
             .put("feePolicy",AdminStore.writeFees(order.fees))
             .put("slot",order.slot).put("stock",order.stock).put("payment",order.payment).put("weights",weights)
-            .put("actualPrices",prices)
+            .put("actualPrices",prices).put("replacementPrices",replacementPrices).put("shopPoints",points)
+            .put("lockedPrices",order.lockedPrices)
             .put("assignedShops",shops).put("cancelledLines",cancelled)
             .put("proofs",proof).put("scalePhotos",scalePhotos).put("stops",stops).put("ratings",ratings)
             .put("claimed",order.claimed).put("delivered",order.delivered)
@@ -87,7 +95,8 @@ final class DemoOrderJson {
             .put("scheduledWindow",order.scheduledWindow).put("walletCharged",order.walletCharged)
             .put("customerPhone",order.customerPhone)
             .put("deliveryPhoto",order.deliveryPhoto).put("complaint",order.complaint)
-            .put("dispatchDriver",order.dispatchDriver).put("complaintStatus",order.complaintStatus.ordinal())
+            .put("dispatchDriver",order.dispatchDriver).put("dispatchDriverId",order.dispatchDriverId)
+            .put("complaintStatus",order.complaintStatus.ordinal())
             .put("refundLine",order.refundLine).put("refundAmount",order.refundAmount).put("paidShops",new JSONArray(order.paidShops))
             .put("complaintPhoto",order.complaintPhoto)
             .put("driverRating",order.driverRating).put("driverReview",order.driverReview).put("shopReviews",reviews);
@@ -98,17 +107,29 @@ final class DemoOrderJson {
             bounded(entry.optInt("payment"),PAYMENT.length),AdminStore.readFees(entry.optJSONObject("feePolicy")));
         JSONArray weights=entry.getJSONArray("weights"), proof=entry.getJSONArray("proofs"), stops=entry.getJSONArray("stops"), ratings=entry.getJSONArray("ratings");
         JSONArray prices=entry.optJSONArray("actualPrices");
+        JSONArray replacements=entry.optJSONArray("replacementPrices");
         JSONArray shops=entry.optJSONArray("assignedShops"), cancelled=entry.optJSONArray("cancelledLines");
         JSONArray reviews=entry.optJSONArray("shopReviews");
         JSONArray scalePhotos=entry.optJSONArray("scalePhotos");
         for(int i=0;i<order.weights.length;i++) {
             order.weights[i]=weights.optInt(i);
             if(prices!=null) order.actualPrices[i]=Math.max(0,prices.optInt(i));
+            if(replacements!=null) order.replacementPrices[i]=Math.max(0,replacements.optInt(i));
             order.proofs[i]=proof.optBoolean(i);
             if(scalePhotos!=null) order.scalePhotos[i]=scalePhotos.optString(i,"");
             if(shops!=null) order.assignedShops[i]=shops.optString(i,order.assignedShops[i]);
             if(cancelled!=null) order.cancelledLines[i]=cancelled.optBoolean(i);
         }
+        JSONObject savedPoints=entry.optJSONObject("shopPoints");
+        if(savedPoints!=null) {
+            Iterator<String> shopsAtPoints=savedPoints.keys();
+            while(shopsAtPoints.hasNext()) {
+                String shop=shopsAtPoints.next();
+                JSONArray point=savedPoints.getJSONArray(shop);
+                order.shopPoints.put(shop,new GeoPoint(point.getDouble(0),point.getDouble(1)));
+            }
+        }
+        order.lockedPrices=entry.optBoolean("lockedPrices");
         order.rebuildStops();
         for(int i=0;i<order.stops.size();i++) {
             order.stops.get(i).state=StopState.values()[bounded(stops.optInt(i),StopState.values().length)];
@@ -125,6 +146,7 @@ final class DemoOrderJson {
         order.deliveryPhoto=entry.optString("deliveryPhoto");
         order.complaint=entry.optString("complaint");
         order.dispatchDriver=entry.optString("dispatchDriver");
+        order.dispatchDriverId=entry.optString("dispatchDriverId");
         order.complaintStatus=ComplaintStatus.values()[bounded(entry.optInt("complaintStatus"),ComplaintStatus.values().length)];
         order.refundLine=entry.optInt("refundLine",-1);
         order.refundAmount=entry.optInt("refundAmount");

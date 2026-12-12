@@ -71,11 +71,14 @@ final class AdminScreens {
             +(route.length()>0?route.toString():"Không còn điểm lấy.");
         AlertDialog.Builder overview=new AlertDialog.Builder(app).setTitle("Đơn "+order.code())
             .setMessage(details).setNegativeButton("Đóng",null);
-        String[] drivers=state.approvedDrivers();
-        if(drivers.length>0 && !order.claimed && order.stage()!=Stage.CANCELLED) {
-            overview.setPositiveButton("Gán tài xế",(dialog,button) -> ui.pick("Tài xế đã duyệt",drivers,
-                Arrays.asList(drivers).indexOf(order.dispatchDriver),index -> {
-                    order.dispatchDriver=drivers[index];
+        List<Partner> drivers=state.approvedDrivers();
+        if(!drivers.isEmpty() && !order.claimed && order.stage()!=Stage.CANCELLED) {
+            String[] labels=drivers.stream().map(partner -> partner.name+" · "+partner.detail).toArray(String[]::new);
+            overview.setPositiveButton("Gán tài xế",(dialog,button) -> ui.pick("Tài xế đã duyệt",labels,
+                drivers.indexOf(state.partner(order.dispatchDriverId)),index -> {
+                    Partner selected=drivers.get(index);
+                    order.dispatchDriver=selected.name;
+                    order.dispatchDriverId=selected.id;
                     app.changed();
                 }));
         }
@@ -165,30 +168,33 @@ final class AdminScreens {
         Field included=decimal(card,"Km có trong phí cơ bản",fees.includedTenths);
         Field perKm=integer(card,"Phí mỗi km vượt (đ)",fees.perKm,6);
         Field perStop=integer(card,"Phí mỗi điểm lấy thêm (đ)",fees.perStop,6);
+        Field commission=integer(card,"Hoa hồng gian hàng (%)",fees.commissionPercent,3);
         Field gap=decimal(card,"Khoảng cách tối đa giữa điểm lấy (km)",state.maxGapTenths);
         Field rotation=integer(card,"Tỷ lệ xoay vòng cho sạp mới (%)",state.rotationPercent,3);
         ui.note(card,"Khoảng cách và tỷ lệ xoay vòng là cấu hình mẫu cho bộ phân đơn.");
         Button save=ui.button(card,"Lưu quy tắc mẫu",() -> {
-            state.fees=feesFrom(base,included,perKm,perStop);
+            state.fees=feesFrom(base,included,perKm,perStop,commission);
             state.maxGapTenths=tenths(gap.value());
             state.rotationPercent=number(rotation.value());
             state.save();
             app.refresh();
         });
         Runnable validate=() -> {
-            FeePolicy candidate=feesFrom(base,included,perKm,perStop);
+            FeePolicy candidate=feesFrom(base,included,perKm,perStop,commission);
             boolean valid=candidate!=null && tenths(gap.value())>=1 && tenths(gap.value())<=200
                 && !rotation.value().isEmpty() && number(rotation.value())<=100;
             save.setEnabled(valid);
             perStop.helper(valid?"Ví dụ 2,9 km, hai điểm lấy: "+money(feeAtDistance(29,2,candidate)):"",false,ui.color(R.color.muted));
         };
-        watch(validate,base,included,perKm,perStop,gap,rotation);
+        watch(validate,base,included,perKm,perStop,commission,gap,rotation);
     }
 
-    private FeePolicy feesFrom(Field base,Field included,Field perKm,Field perStop) {
+    private FeePolicy feesFrom(Field base,Field included,Field perKm,Field perStop,Field commission) {
         int km=tenths(included.value());
-        if(km<0 || km>300 || base.value().isEmpty() || perKm.value().isEmpty() || perStop.value().isEmpty()) return null;
-        return new FeePolicy(number(base.value()),km,number(perKm.value()),number(perStop.value()));
+        int percent=number(commission.value());
+        if(km<0 || km>300 || base.value().isEmpty() || perKm.value().isEmpty() || perStop.value().isEmpty()
+                || commission.value().isEmpty() || percent>100) return null;
+        return new FeePolicy(number(base.value()),km,number(perKm.value()),number(perStop.value()),percent);
     }
 
     void alerts() {
@@ -274,7 +280,7 @@ final class AdminScreens {
 
     // đối soát tiền hàng sau cân, hoa hồng và các khoản hoàn của từng sạp
     void payouts() {
-        ui.hero(app.slot(R.id.hero),"Đối soát mẫu","Chi trả gian hàng","Tiền hàng sau cân, hoa hồng 5% và khoản hoàn đã duyệt.",R.drawable.ic_card);
+        ui.hero(app.slot(R.id.hero),"Đối soát mẫu","Chi trả gian hàng","Tiền hàng sau cân, hoa hồng theo đơn và khoản hoàn đã duyệt.",R.drawable.ic_card);
         Map<String,Settlement> byShop=new LinkedHashMap<>();
         for(Order order:orders.history()) if(order.delivered) {
             for(Stop stop:order.stops) {
@@ -284,8 +290,11 @@ final class AdminScreens {
                     continue;
                 }
                 account.pending.add(order);
-                for(int line:stop.lines) account.gross+=order.actual(line);
-                if(stop.lines.contains(order.refundLine)) account.refund+=order.refundAmount;
+                int goods=0;
+                for(int line:stop.lines) goods+=order.actual(line);
+                account.gross+=goods;
+                account.fee+=order.commission(goods);
+                account.refund+=order.shopRefund(stop.shop);
             }
         }
         LinearLayout items=app.slot(R.id.items);
@@ -296,12 +305,11 @@ final class AdminScreens {
             LinearLayout card=ui.card(items);
             ui.title(card,shop);
             ui.note(card,summary.pending.size()+" đơn chờ chi · "+summary.paid+" đơn đã ghi chi");
-            int fee=summary.gross/20;
             if(!summary.pending.isEmpty()) {
                 ui.price(card,"Tiền hàng",summary.gross,false);
-                ui.price(card,"Hoa hồng",fee,false);
+                ui.price(card,"Hoa hồng",summary.fee,false);
                 ui.price(card,"Khấu trừ hoàn",summary.refund,false);
-                ui.price(card,"Dự kiến chi trả",Math.max(0,summary.gross-fee-summary.refund),true);
+                ui.price(card,"Dự kiến chi trả",summary.gross-summary.fee-summary.refund,true);
                 ui.button(card,"Ghi nhận chi trả mẫu",() -> new AlertDialog.Builder(app).setTitle(shop)
                     .setMessage("Đánh dấu "+summary.pending.size()+" đơn đã chi trả trong bản mẫu.")
                     .setNegativeButton("Hủy",null).setPositiveButton("Ghi nhận",(dialog,button) -> {
@@ -314,7 +322,7 @@ final class AdminScreens {
 
     private static final class Settlement {
         final List<Order> pending=new ArrayList<>();
-        int gross,refund,paid;
+        int gross,fee,refund,paid;
     }
 
     private Field integer(LinearLayout target,String label,int value,int limit) {

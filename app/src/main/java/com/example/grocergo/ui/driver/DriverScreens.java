@@ -49,14 +49,14 @@ public final class DriverScreens {
         if(busy) ui.note(ui.card(items),"Hoàn tất chuyến đang giao trước khi nhận chuyến mới.");
         boolean hasWaiting=false;
         for(Order order:orders.history()) {
-            if(!order.allReady() || order.isClaimed() || order.isDelivered() || !availableToDriver(order)) continue;
+            if(!order.allReady() || order.isClaimed() || order.isDelivered() || !orders.isAvailableToDriver(order)) continue;
             hasWaiting=true;
             tripCard(items,order,true,busy);
         }
         if(!hasWaiting) ui.note(ui.card(items),"Chưa có chuyến chờ nhận.");
         boolean hasActive=false;
         for(Order order:orders.history()) {
-            if(!order.isClaimed() || order.isDelivered() || !availableToDriver(order)) continue;
+            if(!order.isClaimed() || order.isDelivered() || !orders.isCurrentDriver(order)) continue;
             if(!hasActive) ui.heading(items,"Đang thực hiện","",null);
             hasActive=true;
             tripCard(items,order,false,false);
@@ -65,10 +65,6 @@ public final class DriverScreens {
         ui.link(tools,"Hồ sơ tài xế","Giấy tờ, phương tiện và ký quỹ mẫu",R.drawable.ic_user,() -> app.navigate(DRIVER_PROFILE));
         ui.link(tools,"Lịch sử và thu nhập","Xem các chuyến đã bàn giao",R.drawable.ic_clock,() -> app.navigate(DRIVER_HISTORY));
         ui.button(tools,"Đăng xuất",app::logout,true);
-    }
-
-    private boolean availableToDriver(Order order) {
-        return order.driverName().isEmpty() || order.driverName().equals(data.accounts().partnerName());
     }
 
     private void tripCard(LinearLayout items,Order order,boolean waiting,boolean locked) {
@@ -155,7 +151,7 @@ public final class DriverScreens {
         int count=0,sum=0;
         LinearLayout items=get(app.screen(),R.id.items);
         for(Order order:orders.history()) {
-            if(!order.isDelivered() || order.driverName().isEmpty() || !availableToDriver(order)) continue;
+            if(!order.isDelivered() || !orders.isCurrentDriver(order)) continue;
             count++;
             sum+=order.currentQuote().delivery;
             ui.link(items,"Chuyến "+order.code(),order.address().name+" · Đã giao",R.drawable.ic_truck,

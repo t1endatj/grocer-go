@@ -201,6 +201,15 @@ public final class OrderScreens {
                 if(order.changedShop(index)) ui.note(card,"Đã chuyển sạp cho "+line.product().name);
             }
         }
+        LinearLayout pending=null;
+        for(int i=0;i<order.lineCount();i++) {
+            if(order.isCancelledLine(i) || !order.assignedShop(i).isEmpty()) continue;
+            if(pending==null) {
+                pending=ui.card(items);
+                ui.title(pending,"Món chờ ghép sạp");
+            }
+            ui.food(pending,order.line(i));
+        }
         showDroppedItems(items,order);
     }
 
@@ -210,10 +219,12 @@ public final class OrderScreens {
             if(!order.isCancelledLine(i)) continue;
             if(dropped==null) {
                 dropped=ui.card(items);
-                ui.title(dropped,order.cancelledByCustomer()?"Món trong đơn đã hủy":"Món đã bỏ do hết hàng");
+                ui.title(dropped,order.cancelledByCustomer()?"Món trong đơn đã hủy":"Món đã bỏ");
             }
             Line line=order.line(i);
             ui.body(dropped,line.product().name+" · "+line.describe(0));
+            if(!order.cancelledByCustomer())
+                ui.note(dropped,order.assignedShop(i).isEmpty()?"Không ghép được vào 3 điểm lấy.":"Gian hàng hết món.");
         }
     }
 

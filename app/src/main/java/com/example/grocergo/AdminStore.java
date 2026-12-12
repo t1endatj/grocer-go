@@ -102,6 +102,11 @@ final class AdminStore {
         return null;
     }
 
+    Partner partner(String id) {
+        for(Partner partner:partners) if(partner.id.equals(id)) return partner;
+        return null;
+    }
+
     // ghi hồ sơ đăng ký mới vào danh sách chờ quản trị viên duyệt
     void registerPartner(String phone,String name,String detail,boolean driver) {
         if(partnerForPhone(phone)!=null) return;
@@ -109,10 +114,10 @@ final class AdminStore {
         save();
     }
 
-    String[] approvedDrivers() {
-        List<String> result=new ArrayList<>();
-        for(Partner partner:partners) if(partner.driver && partner.status==PartnerStatus.APPROVED) result.add(partner.name);
-        return result.toArray(new String[0]);
+    List<Partner> approvedDrivers() {
+        List<Partner> result=new ArrayList<>();
+        for(Partner partner:partners) if(partner.driver && partner.status==PartnerStatus.APPROVED) result.add(partner);
+        return result;
     }
 
     void save() {
@@ -191,12 +196,12 @@ final class AdminStore {
 
     static JSONObject writeFees(FeePolicy fees) throws JSONException {
         return new JSONObject().put("base",fees.base).put("included",fees.includedTenths)
-            .put("km",fees.perKm).put("stop",fees.perStop);
+            .put("km",fees.perKm).put("stop",fees.perStop).put("commission",fees.commissionPercent);
     }
 
     static FeePolicy readFees(JSONObject fees) {
         if(fees==null) return FeePolicy.DEFAULT;
         return new FeePolicy(fees.optInt("base",15000),fees.optInt("included",20),fees.optInt("km",4000),
-            fees.optInt("stop",3000));
+            fees.optInt("stop",3000),Math.max(0,Math.min(100,fees.optInt("commission",5))));
     }
 }
