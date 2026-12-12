@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- bố cục hiển thị ảnh bản đồ và tọa độ điểm ghim -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:padding="16dp">
+    <ImageView android:id="@+id/location_map"
+        android:layout_width="match_parent" android:layout_height="220dp"
+        android:scaleType="fitXY" android:background="@drawable/bg_card"
+        android:contentDescription="Bản đồ khu giao mẫu tại Thảo Điền và An Khánh" />
+    <TextView android:id="@+id/location_hint" style="@style/MarketNote"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Đang tải bản đồ · Có thể chọn điểm mẫu bên dưới" />
+</LinearLayout>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_intro_cart">
+    <target android:name="rear_wheel" android:animation="@animator/intro_cart_wheel" />
+    <target android:name="front_wheel" android:animation="@animator/intro_cart_wheel" />
+</animated-vector>

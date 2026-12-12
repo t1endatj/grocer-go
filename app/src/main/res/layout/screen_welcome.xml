@@ -2,33 +2,61 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/page_scroll" android:layout_width="match_parent"
     android:layout_height="match_parent" android:fillViewport="true" android:clipToPadding="false">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:gravity="center_horizontal"
-        android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="14dp"
+    <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:clipChildren="false" android:clipToPadding="false">
-        <TextView android:id="@+id/skip_intro" style="@style/MarketTextButton"
-            android:layout_width="wrap_content" android:layout_height="44dp"
-            android:layout_gravity="end" android:text="Bỏ qua" />
-        <TextView android:id="@+id/intro_title" style="@style/MarketHeadline"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="12dp" android:layout_marginBottom="19dp"
-            android:fontFamily="sans-serif" android:textStyle="bold" android:textSize="43sp"
-            android:letterSpacing="-0.03" android:lineSpacingExtra="2dp"
-            android:includeFontPadding="false" android:gravity="center" />
-        <Button android:id="@+id/intro_continue" style="@style/MarketFloatingButton"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:minHeight="44dp" android:paddingStart="22dp" android:paddingEnd="22dp"
-            android:textSize="14sp" />
-        <ImageView android:id="@+id/intro_photo" android:layout_width="match_parent"
-            android:layout_height="248dp" android:layout_weight="1"
-            android:layout_marginTop="13dp" android:layout_marginBottom="8dp"
-            android:scaleType="fitCenter" android:importantForAccessibility="no" />
-        <TextView android:id="@+id/intro_note" style="@style/MarketNote"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:paddingStart="24dp" android:paddingEnd="24dp" android:textSize="13sp"
-            android:gravity="center" />
-        <TextView android:id="@+id/intro_index" style="@style/MarketNote"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="9dp" android:textSize="10sp" />
-    </LinearLayout>
+        <ImageView android:layout_width="match_parent" android:layout_height="306dp"
+            android:scaleType="centerCrop" android:src="@drawable/ic_welcome_leaves"
+            android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+            android:orientation="vertical" android:gravity="center_horizontal"
+            android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="44dp"
+            android:paddingBottom="26dp" android:clipChildren="false" android:clipToPadding="false">
+            <LinearLayout android:id="@+id/intro_copy" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView style="@style/MarketHeadline" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:gravity="center"
+                    android:fontFamily="sans-serif" android:textStyle="bold" android:textSize="40sp"
+                    android:textColor="@android:color/white" android:letterSpacing="-0.03"
+                    android:lineSpacingExtra="2dp" android:accessibilityHeading="true"
+                    android:text="Tươi từ chợ,\ngiao tận bếp" />
+                <View android:layout_width="38dp" android:layout_height="1dp"
+                    android:layout_marginStart="10dp" android:layout_marginTop="22dp"
+                    android:background="#9FC5A0" android:importantForAccessibility="no" />
+                <TextView style="@style/MarketNote" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:layout_marginStart="10dp"
+                    android:layout_marginTop="8dp" android:textColor="#E3EEE4" android:letterSpacing="0.04"
+                    android:textSize="16sp" android:text="Đi chợ hộ" />
+            </LinearLayout>
+            <FrameLayout android:id="@+id/intro_art" android:layout_width="match_parent"
+                android:layout_height="248dp" android:layout_weight="1"
+                android:layout_marginTop="2dp" android:layout_marginBottom="18dp"
+                android:clipChildren="false" android:clipToPadding="false"
+                android:importantForAccessibility="noHideDescendants">
+                <View android:layout_width="match_parent" android:layout_height="275dp"
+                    android:layout_gravity="center" android:background="@drawable/bg_welcome_glow" />
+                <View android:layout_width="120dp" android:layout_height="136dp"
+                    android:layout_gravity="end|center_vertical" android:layout_marginEnd="8dp"
+                    android:translationY="-26dp" android:background="@drawable/bg_welcome_glass" />
+                <FrameLayout android:id="@+id/intro_cart_motion"
+                    android:layout_width="match_parent" android:layout_height="224dp"
+                    android:layout_gravity="center" android:layout_marginStart="-14dp"
+                    android:layout_marginEnd="6dp" android:clipChildren="false">
+                    <ImageView android:id="@+id/intro_wind" android:layout_width="70dp"
+                        android:layout_height="52dp" android:layout_gravity="left|center_vertical"
+                        android:layout_marginStart="10dp"
+                        android:src="@drawable/ic_intro_wind" android:alpha="0" />
+                    <ImageView android:id="@+id/intro_cart" android:layout_width="match_parent"
+                        android:layout_height="match_parent" android:scaleType="fitCenter"
+                        android:src="@drawable/avd_intro_cart" />
+                </FrameLayout>
+            </FrameLayout>
+            <Button android:id="@+id/intro_continue" style="@style/MarketFloatingButton"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:minWidth="214dp" android:minHeight="54dp"
+                android:paddingStart="26dp" android:paddingEnd="19dp" android:elevation="6dp"
+                android:background="@drawable/bg_welcome_cta" android:textColor="@color/forest"
+                android:drawableEnd="@drawable/ic_next" android:drawablePadding="10dp"
+                android:text="Bắt đầu đi chợ" android:stateListAnimator="@animator/shop_press" />
+        </LinearLayout>
+    </FrameLayout>
 </ScrollView>

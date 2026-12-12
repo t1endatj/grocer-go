@@ -10,9 +10,12 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
 import com.example.grocergo.R;
+
 import static com.example.grocergo.ui.common.MarketViews.get;
 
+// dựng thanh điều hướng dưới và chạy hiệu ứng chuyển tab đang chọn
 public final class TabDock extends FrameLayout {
     private LinearLayout tabs;
     private View indicator;
@@ -45,7 +48,7 @@ public final class TabDock extends FrameLayout {
     }
 
     public void slideFrom(TabDock previous) {
-        if (previous != null && previous.tabs.getChildCount() == tabs.getChildCount()
+        if (previous != null && getTag().equals(previous.getTag())
                 && previous.indicator.getWidth() > 0) {
             startX = previous.indicator.getX();
         }

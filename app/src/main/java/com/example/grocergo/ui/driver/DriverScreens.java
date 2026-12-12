@@ -1,139 +1,164 @@
 package com.example.grocergo.ui.driver;
 
-import android.text.InputType;
+import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
-import com.example.grocergo.MainActivity;
-import com.example.grocergo.R;
 import com.example.grocergo.data.DemoStore;
+import com.example.grocergo.data.DemoOrders;
+import com.example.grocergo.MainActivity;
 import com.example.grocergo.ui.common.MarketViews;
-import com.example.grocergo.ui.common.MarketViews.Field;
-import java.util.function.IntSupplier;
-import static com.example.grocergo.MainActivity.Page.*;
-import static com.example.grocergo.model.MarketData.*;
+import com.example.grocergo.R;
+import com.example.grocergo.ui.common.OrderPhotos;
+import java.util.ArrayList;
+import java.util.List;
 import static com.example.grocergo.util.Formatters.money;
 
+import static com.example.grocergo.MainActivity.Page.*;
+import static com.example.grocergo.model.MarketData.*;
+import static com.example.grocergo.ui.common.MarketViews.get;
+
+// dựng các màn nhận chuyến, lấy hàng, bàn giao và lịch sử của tài xế
 public final class DriverScreens {
-    private final MainActivity app;
     private final MarketViews ui;
     private final DemoStore data;
+    private final DemoOrders orders;
+    private final MainActivity app;
 
-    public DriverScreens(MainActivity app) { this.app = app; ui = app.ui; data = app.data; }
-
-    public void driver() {
-        Order order = app.order();
-        String heading = order.allReady() && !order.claimed ? "Có chuyến mới" : order.stage().title;
-        ui.hero(app.slot(R.id.hero), "Chuyến " + order.code(), heading,
-            order.readyCount() + "/" + order.stops.size() + " sạp đã chuẩn bị xong", R.drawable.ic_truck);
-        LinearLayout list = ui.card(app.slot(R.id.items));
-        if (!order.dispatchDriver.isEmpty()) ui.note(list, "Tài xế phụ trách: " + order.dispatchDriver);
-        if (order.parkingAllowance() > 0) ui.price(list, "Hỗ trợ gửi xe", order.parkingAllowance(), false);
-        if (order.claimed) ui.button(list, "Mở tuyến giao", () -> app.navigate(DRIVER_ROUTE));
-        else if (order.stage() != Stage.CANCELLED)
-            ui.button(list, "Nhận chuyến", () -> {
-                order.claim();
-                if (order.claimed && order.dispatchDriver.isEmpty()) order.dispatchDriver = data.driverProfile[0];
-                data.save(); app.navigate(DRIVER_ROUTE);
-            }).setEnabled(order.allReady());
-        LinearLayout tools = app.slot(R.id.tools);
-        ui.link(tools, "Hồ sơ tài xế", "Giấy tờ, phương tiện và ký quỹ mẫu", R.drawable.ic_user, () -> app.navigate(DRIVER_PROFILE));
-        ui.link(tools, "Lịch sử và thu nhập", "Xem các chuyến đã bàn giao", R.drawable.ic_clock, () -> app.navigate(DRIVER_HISTORY));
+    public DriverScreens(MarketViews ui,DemoStore data,MainActivity app) {
+        this.ui=ui;
+        this.data=data;
+        orders=data.orders();
+        this.app=app;
     }
 
-    public void route() {
-        Order order = app.order();
-        Stage stage = order.stage();
-        Quote quote = order.currentQuote();
-        ui.hero(app.slot(R.id.hero), "Chuyến " + order.code(), stage.title, quote.route() + " · " + order.window(), R.drawable.ic_truck);
-        LinearLayout tools = app.slot(R.id.tools), items = app.slot(R.id.items);
-        if (stage == Stage.DELIVERING || stage == Stage.DELIVERED)
-            ui.link(tools, "Bàn giao", order.address.street, R.drawable.ic_pin, () -> app.navigate(DRIVER_HANDOFF));
-        if (order.claimed && !order.delivered)
-            ui.link(tools, "Báo sự cố", "Gửi thông tin cho khách hàng", R.drawable.ic_chat, () -> app.navigate(DRIVER_INCIDENT));
-        ui.heading(items, "Điểm lấy hàng · " + order.pickedCount() + "/" + order.stops.size(), "", null);
-        for (int i = 0; i < order.stops.size(); i++) {
-            int index = i;
-            Stop stop = order.stops.get(i);
-            LinearLayout card = ui.card(items);
-            ui.title(card, "Điểm " + (i + 1) + " · " + stop.shop);
-            ui.badge(card, stop.state.label);
-            for (int line : stop.lines) ui.food(card, order.lines.get(line), stop.state.ready() ? order.weights[line] : 0);
-            if (stage == Stage.COLLECTING && i == order.nextPickup()) {
-                ui.button(card, "Xác nhận đã lấy đủ hàng", () -> {
-                    order.pickup(index); data.save();
-                    if (order.stage() == Stage.DELIVERING) app.render(0); else app.refresh();
-                });
-            }
+    public void showProfile() {
+        String[] values=data.driverProfile();
+        ui.hero(get(app.screen(),R.id.hero),"Hồ sơ dùng thử",values[0],"Đã xác minh giấy tờ và ký quỹ mẫu.",R.drawable.ic_truck);
+        ui.profileForm(get(app.screen(),R.id.items),new String[]{"Tên tài xế","Biển số","Phương tiện"},values,
+            orders.driverRating(),updated -> {
+                data.saveDriverProfile(updated);
+                app.back();
+            });
+    }
+
+    public void showTrips() {
+        ui.hero(get(app.screen(),R.id.hero),"Tài xế","Nhận chuyến",
+            "Các chuyến mở nhận khi tất cả điểm lấy đã chuẩn bị xong.",R.drawable.ic_truck);
+        LinearLayout items=get(app.screen(),R.id.items);
+        ui.heading(items,"Chờ tài xế","",null);
+        boolean busy=orders.hasActiveTrip();
+        if(busy) ui.note(ui.card(items),"Hoàn tất chuyến đang giao trước khi nhận chuyến mới.");
+        boolean hasWaiting=false;
+        for(Order order:orders.history()) {
+            if(!order.allReady() || order.isClaimed() || order.isDelivered() || !orders.isAvailableToDriver(order)) continue;
+            hasWaiting=true;
+            tripCard(items,order,true,busy);
+        }
+        if(!hasWaiting) ui.note(ui.card(items),"Chưa có chuyến chờ nhận.");
+        boolean hasActive=false;
+        for(Order order:orders.history()) {
+            if(!order.isClaimed() || order.isDelivered() || !orders.isCurrentDriver(order)) continue;
+            if(!hasActive) ui.heading(items,"Đang thực hiện","",null);
+            hasActive=true;
+            tripCard(items,order,false,false);
+        }
+        LinearLayout tools=get(app.screen(),R.id.tools);
+        ui.link(tools,"Hồ sơ tài xế","Giấy tờ, phương tiện và ký quỹ mẫu",R.drawable.ic_user,() -> app.navigate(DRIVER_PROFILE));
+        ui.link(tools,"Lịch sử và thu nhập","Xem các chuyến đã bàn giao",R.drawable.ic_clock,() -> app.navigate(DRIVER_HISTORY));
+        ui.button(tools,"Đăng xuất",app::logout,true);
+    }
+
+    private void tripCard(LinearLayout items,Order order,boolean waiting,boolean locked) {
+        LinearLayout card=ui.card(items);
+        ui.title(card,"Chuyến "+order.code());
+        ui.note(card,order.address().street);
+        Quote quote=order.currentQuote();
+        ui.note(card,quote.route()+" · "+order.window());
+        ui.price(card,"Tiền chuyến mẫu",quote.delivery,false);
+        ui.button(card,waiting?(locked?"Đang có chuyến":"Nhận chuyến"):"Mở tuyến giao",() -> {
+            if(waiting && !orders.claimTrip(order)) { app.refresh(); return; }
+            app.openOrder(order.number(),DRIVER_ROUTE);
+        }).setEnabled(!locked);
+    }
+
+    public void showRoute(Order order) {
+        Stage stage=order.stage();
+        Quote quote=order.currentQuote();
+        ui.hero(get(app.screen(),R.id.hero),"Chuyến "+order.code(),stage.title(),quote.route()+" · "+order.window(),R.drawable.ic_truck);
+        LinearLayout tools=get(app.screen(),R.id.tools),items=get(app.screen(),R.id.items);
+        if(stage==Stage.DELIVERING || stage==Stage.DELIVERED)
+            ui.link(tools,"Bàn giao",order.address().street,R.drawable.ic_pin,() -> app.navigate(DRIVER_HANDOFF));
+        ui.heading(items,"Điểm lấy hàng · "+order.pickedCount()+"/"+order.stops().size(),"",null);
+        List<Stop> stops=order.stops();
+        for(int i=0;i<stops.size();i++) {
+            Stop stop=stops.get(i);
+            LinearLayout card=ui.card(items);
+            ui.title(card,"Điểm "+(i+1)+" · "+stop.shop);
+            ui.badge(card,stop.statusLabel());
+            if(stage==Stage.COLLECTING && i==order.nextPickup()) pickupChecklist(card,order,i);
+            else for(int line:stop.lineIndexes()) ui.orderFood(card,order,line,stop.isReady());
         }
     }
 
-    public void handoff() {
-        Order order = app.order();
-        ui.hero(app.slot(R.id.hero), "Chuyến " + order.code(), order.delivered ? "Đã giao hàng" : "Giao đến khách", order.window(), R.drawable.ic_truck);
-        LinearLayout card = ui.card(app.slot(R.id.items));
-        ui.title(card, order.address.street);
-        if (order.delivered) { ui.badge(card, "Đã xác nhận bàn giao"); return; }
-        Field code = ui.field(card, "Mã giao mẫu", "", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD, 4, false);
-        Button confirm = ui.button(card, "Xác nhận đã giao", () -> { order.handoff(code.value()); app.changed(); });
+    // chỉ cho xác nhận điểm lấy khi tài xế đã đối chiếu đủ từng món
+    private void pickupChecklist(LinearLayout card,Order order,int index) {
+        List<CheckBox> checks=new ArrayList<>();
+        for(int lineIndex:order.stops().get(index).lineIndexes()) {
+            Line line=order.line(lineIndex);
+            ui.divider(card);
+            ui.orderFood(card,order,lineIndex,true);
+            CheckBox check=new CheckBox(card.getContext());
+            String amount=line.describe(order.weighedGrams(lineIndex));
+            check.setText("Đã đối chiếu · "+amount);
+            check.setContentDescription("Đã đối chiếu "+line.product().name+" · "+amount);
+            check.setMinHeight(ui.dp(48));
+            card.addView(check);
+            checks.add(check);
+        }
+        Button confirm=ui.button(card,"Xác nhận đã lấy đủ hàng",() -> {
+            orders.pickupStop(order,index);
+            if(order.stage()==Stage.DELIVERING) app.render(0); else app.refresh();
+        });
         confirm.setEnabled(false);
-        code.helper("Xem mã ở tab Khách hàng của cùng đơn.", false, ui.color(R.color.muted));
-        ui.watch(code.entry, value -> {
-            boolean valid = order.otp().equals(value);
-            confirm.setEnabled(valid);
-            boolean invalid = value.length() == 4 && !valid;
-            code.helper(invalid ? "Mã giao chưa đúng." : "Xem mã ở tab Khách hàng của cùng đơn.", invalid, ui.color(R.color.muted));
+        for(CheckBox check:checks) check.setOnCheckedChangeListener((button,checked) -> {
+            boolean complete=true;
+            for(CheckBox entry:checks) complete &= entry.isChecked();
+            confirm.setEnabled(complete);
         });
     }
 
-    public void driverIncident() {
-        Order order = app.order();
-        ui.hero(app.slot(R.id.hero), "Chuyến " + order.code(), "Thông báo cho khách", "Mô tả sự cố tại điểm lấy hoặc trên tuyến giao.", R.drawable.ic_chat);
-        LinearLayout card = ui.card(app.slot(R.id.items));
-        if (!order.incident.isEmpty()) {
-            ui.title(card, "Đã gửi"); ui.body(card, order.incident);
-            if (order.incidentPhoto) ui.badge(card, "Có ảnh sự cố mẫu");
-            ui.note(card, order.reply.isEmpty() ? "Đang chờ khách phản hồi." : order.reply);
+    // bật xác nhận giao hàng sau khi đọc được ảnh bàn giao
+    public void showHandoff(Order order) {
+        ui.hero(get(app.screen(),R.id.hero),"Chuyến "+order.code(),order.isDelivered()?"Đã giao hàng":"Giao đến khách",order.window(),R.drawable.ic_truck);
+        LinearLayout card=ui.card(get(app.screen(),R.id.items));
+        ui.title(card,order.address().street);
+        if(order.isDelivered()) {
+            OrderPhotos.show(ui,card,order.deliveryPhoto(),"Ảnh bàn giao");
+            ui.badge(card,"Đã xác nhận bàn giao");
             return;
         }
-        String[] options = {"Thiếu món", "Hàng lỗi", "Sạp chậm"};
-        boolean[] photo = {false};
-        IntSupplier reason = ui.choiceButton(card, "Loại sự cố", options);
-        Field detail = ui.field(card, "Mô tả sự cố", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE, 160, true);
-        ui.photoButton(card, "ảnh mẫu", false, attached -> photo[0] = attached);
-        Button send = ui.button(card, "Gửi báo cáo mẫu", () -> {
-            order.incident = options[reason.getAsInt()] + " · " + detail.value(); order.incidentPhoto = photo[0]; app.changed();
+        boolean hasPhoto=order.hasDeliveryPhoto();
+        Button confirm=ui.button(app.actionFooter(),"Đã giao",() -> {
+            orders.finishTrip(order);
+            app.refresh();
         });
-        send.setEnabled(false);
-        ui.watch(detail.entry, value -> send.setEnabled(!detail.value().isEmpty()));
+        confirm.setEnabled(false);
+        OrderPhotos.show(ui,card,order.deliveryPhoto(),"Ảnh bàn giao",confirm::setEnabled);
+        ui.note(card,hasPhoto?"Đã chọn ảnh bàn giao.":"Đính kèm ảnh bàn giao để hoàn tất chuyến.");
+        ui.button(card,hasPhoto?"Đổi ảnh bàn giao":"Chọn ảnh bàn giao",app::chooseDeliveryPhoto,true);
     }
 
-    public void profile() {
-        String[] values = data.driverProfile;
-        String[] names = {"Tên tài xế", "Biển số", "Phương tiện"};
-        ui.hero(app.slot(R.id.hero), "Hồ sơ dùng thử", values[0], "Đã xác minh giấy tờ và ký quỹ mẫu.", R.drawable.ic_truck);
-        LinearLayout card = ui.card(app.slot(R.id.items));
-        Field[] fields = new Field[values.length];
-        for (int i = 0; i < fields.length; i++) fields[i] = ui.field(card, names[i], values[i], InputType.TYPE_CLASS_TEXT, 50, false);
-        Button save = ui.button(card, "Lưu hồ sơ", () -> {
-            for (int i = 0; i < fields.length; i++) values[i] = fields[i].value();
-            data.save(); app.back();
-        });
-        Runnable validate = () -> {
-            boolean valid = true;
-            for (Field field : fields) valid &= !field.value().isEmpty();
-            save.setEnabled(valid);
-        };
-        for (Field field : fields) ui.watch(field.entry, v -> validate.run());
-        validate.run();
-    }
-
-    public void history() {
-        int count = 0, sum = 0;
-        for (Order order : data.orders) if (order.delivered) { count++; sum += order.currentQuote().delivery + order.parkingAllowance(); }
-        ui.hero(app.slot(R.id.hero), "Thu nhập chuyến mẫu", money(sum), count + " chuyến đã giao · Gồm hỗ trợ gửi xe", R.drawable.ic_card);
-        LinearLayout items = app.slot(R.id.items);
-        for (Order order : data.orders) if (order.delivered)
-            ui.link(items, "Chuyến " + order.code(), order.address.name + " · Đã giao", R.drawable.ic_truck,
-                () -> app.openOrder(order.number, DRIVER_ROUTE));
+    public void showHistory() {
+        int count=0,sum=0;
+        LinearLayout items=get(app.screen(),R.id.items);
+        for(Order order:orders.history()) {
+            if(!order.isDelivered() || !orders.isCurrentDriver(order)) continue;
+            count++;
+            sum+=order.currentQuote().delivery;
+            ui.link(items,"Chuyến "+order.code(),order.address().name+" · Đã giao",R.drawable.ic_truck,
+                () -> app.openOrder(order.number(),DRIVER_ROUTE));
+        }
+        ui.hero(get(app.screen(),R.id.hero),"Thu nhập chuyến mẫu",money(sum),count+" chuyến đã giao",R.drawable.ic_truck);
     }
 }

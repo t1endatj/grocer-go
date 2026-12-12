@@ -13,13 +13,20 @@ public final class ShippingCalculator {
     private ShippingCalculator() {}
 
     public static double haversineRoadKm(double lat1, double lng1, double lat2, double lng2) {
+        return haversineKm(lat1,lng1,lat2,lng2)*ROAD_FACTOR;
+    }
+
+    public static double haversineKm(double lat1, double lng1, double lat2, double lng2) {
         double dLat = Math.toRadians(lat2 - lat1);
         double dLng = Math.toRadians(lng2 - lng1);
         double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
             + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
             * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return EARTH_RADIUS_KM * c * ROAD_FACTOR;
+        return EARTH_RADIUS_KM*2*Math.asin(Math.sqrt(Math.min(1,a)));
+    }
+
+    public static int roadDistanceTenths(double distanceKm) {
+        return (int)Math.round(distanceKm*(ROAD_FACTOR*10));
     }
 
     public static int tripDistance(Address address, int stops) {
@@ -27,7 +34,11 @@ public final class ShippingCalculator {
     }
 
     public static int tripFee(Address address, int stops, FeePolicy fees) {
-        int extra = Math.max(0, tripDistance(address, stops) - fees.includedTenths);
+        return feeAtDistance(tripDistance(address,stops),stops,fees);
+    }
+
+    public static int feeAtDistance(int distance,int stops,FeePolicy fees) {
+        int extra = Math.max(0, distance - fees.includedTenths);
         return stops == 0 ? 0 : fees.base + (int) ((extra * (long) fees.perKm + 5) / 10) + (stops - 1) * fees.perStop;
     }
 }
