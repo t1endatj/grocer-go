@@ -248,13 +248,13 @@ public final class OrderScreens {
         text(comparison,R.id.weight_status,legacyPhoto?status+" · Có ảnh cân mẫu":status);
         visible(get(comparison,R.id.weight_status),!status.isEmpty());
         ui.append(target,comparison,10);
-        if(weighed) OrderPhotos.show(ui,target,order.scalePhoto(index),"Ảnh cân "+item.name);
+        if(weighed) OrderPhotos.showList(ui,target,order.scalePhotos(index),"Ảnh cân "+item.name);
     }
 
     private void showScalePhoto(LinearLayout target,Order order,int index) {
-        String photo=order.scalePhoto(index);
-        if(photo.isEmpty() && order.hasScalePhoto(index)) ui.badge(target,"Có ảnh cân mẫu");
-        else OrderPhotos.show(ui,target,photo,"Ảnh cân "+order.line(index).product().name);
+        List<String> photos=order.scalePhotos(index);
+        if(photos.isEmpty() && order.hasScalePhoto(index)) ui.badge(target,"Có ảnh cân mẫu");
+        else OrderPhotos.showList(ui,target,photos,"Ảnh cân "+order.line(index).product().name);
     }
 
     public void showReceipt(Order order) {
@@ -290,7 +290,7 @@ public final class OrderScreens {
         if(!order.isDelivered() || !order.hasDeliveryPhoto()) return;
         LinearLayout card=ui.card(target);
         ui.title(card,"Ảnh bàn giao");
-        OrderPhotos.show(ui,card,order.deliveryPhoto(),"Ảnh bàn giao của tài xế");
+        OrderPhotos.showList(ui,card,order.handoverPhotos(),"Ảnh bàn giao của tài xế");
     }
 
     private void showReceiptItems(LinearLayout items,Order order) {
@@ -383,7 +383,11 @@ public final class OrderScreens {
         LinearLayout card=ui.card(get(app.screen(),R.id.items));
         if(!order.complaint().isEmpty()) {
             ui.body(card,order.complaint());
-            if(order.hasComplaintPhoto()) ui.badge(card,"Có ảnh mẫu");
+            if(!order.complaintPhotos().isEmpty()) {
+                OrderPhotos.showList(ui,card,order.complaintPhotos(),"Ảnh khiếu nại");
+            } else if(order.hasComplaintPhoto()) {
+                ui.badge(card,"Có ảnh mẫu");
+            }
             if(order.refundAmount()>0) ui.price(card,"Khoản hoàn đã duyệt",order.refundAmount(),true);
             return;
         }

@@ -63,11 +63,13 @@ final class DemoOrderJson {
     static JSONObject writeOrder(Order order) throws JSONException {
         JSONArray weights=new JSONArray(), prices=new JSONArray(), proof=new JSONArray(), stops=new JSONArray(), ratings=new JSONArray();
         JSONArray shops=new JSONArray(), cancelled=new JSONArray(), reviews=new JSONArray(), scalePhotos=new JSONArray();
+        JSONArray scalePhotoGroups=new JSONArray();
         for(int weight:order.weights) weights.put(weight);
         for(int price:order.actualPrices) prices.put(price);
-        for(boolean item:order.proofs) proof.put(item);
-        for(String photo:order.scalePhotos) scalePhotos.put(photo);
         for(int i=0;i<order.lines.size();i++) {
+            proof.put(order.hasScalePhoto(i));
+            scalePhotos.put(order.scalePhoto(i));
+            scalePhotoGroups.put(writeStringArray(order.scalePhotos(i)));
             shops.put(order.assignedShops[i]);
             cancelled.put(order.cancelledLines[i]);
         }
@@ -81,31 +83,47 @@ final class DemoOrderJson {
             .put("slot",order.slot).put("stock",order.stock).put("payment",order.payment).put("weights",weights)
             .put("actualPrices",prices)
             .put("assignedShops",shops).put("cancelledLines",cancelled)
-            .put("proofs",proof).put("scalePhotos",scalePhotos).put("stops",stops).put("ratings",ratings)
+            .put("proofs",proof).put("scalePhotos",scalePhotos).put("scalePhotoGroups",scalePhotoGroups)
+            .put("stops",stops).put("ratings",ratings)
             .put("claimed",order.claimed).put("delivered",order.delivered)
             .put("dispatchStarted",order.dispatchStarted).put("customerCancelled",order.customerCancelled)
             .put("scheduledWindow",order.scheduledWindow).put("walletCharged",order.walletCharged)
             .put("customerPhone",order.customerPhone)
-            .put("deliveryPhoto",order.deliveryPhoto).put("complaint",order.complaint)
+            .put("deliveryPhoto",order.deliveryPhoto())
+            .put("handoverPhotos",writeStringArray(order.handoverPhotos()))
+            .put("complaint",order.complaint)
             .put("dispatchDriver",order.dispatchDriver).put("complaintStatus",order.complaintStatus.ordinal())
             .put("refundLine",order.refundLine).put("refundAmount",order.refundAmount).put("paidShops",new JSONArray(order.paidShops))
-            .put("complaintPhoto",order.complaintPhoto)
+            .put("complaintPhoto",order.hasComplaintPhoto())
+            .put("complaintPhotos",writeStringArray(order.complaintPhotos()))
             .put("driverRating",order.driverRating).put("driverReview",order.driverReview).put("shopReviews",reviews);
     }
+
     static Order readOrder(JSONObject entry) throws JSONException {
         Order order=new Order(entry.getInt("number"),readLines(entry.getJSONArray("lines")),readAddress(entry.getJSONObject("address")),
             bounded(entry.optInt("slot"),SLOTS.length),bounded(entry.optInt("stock"),STOCK.length),
             bounded(entry.optInt("payment"),PAYMENT.length),AdminStore.readFees(entry.optJSONObject("feePolicy")));
-        JSONArray weights=entry.getJSONArray("weights"), proof=entry.getJSONArray("proofs"), stops=entry.getJSONArray("stops"), ratings=entry.getJSONArray("ratings");
+        JSONArray weights=entry.getJSONArray("weights"), proof=entry.optJSONArray("proofs"), stops=entry.getJSONArray("stops"), ratings=entry.getJSONArray("ratings");
         JSONArray prices=entry.optJSONArray("actualPrices");
         JSONArray shops=entry.optJSONArray("assignedShops"), cancelled=entry.optJSONArray("cancelledLines");
         JSONArray reviews=entry.optJSONArray("shopReviews");
         JSONArray scalePhotos=entry.optJSONArray("scalePhotos");
+        JSONArray scalePhotoGroups=entry.optJSONArray("scalePhotoGroups");
         for(int i=0;i<order.weights.length;i++) {
             order.weights[i]=weights.optInt(i);
             if(prices!=null) order.actualPrices[i]=Math.max(0,prices.optInt(i));
-            order.proofs[i]=proof.optBoolean(i);
-            if(scalePhotos!=null) order.scalePhotos[i]=scalePhotos.optString(i,"");
+            // Ưu tiên danh sách ảnh cân mới theo từng lineIndex, dự phòng đọc trường chuỗi cũ
+            List<String> linePhotos=scalePhotoGroups!=null?readStringArray(scalePhotoGroups.optJSONArray(i)):new ArrayList<>();
+            if(linePhotos.isEmpty() && scalePhotos!=null) {
+                String legacySingle=scalePhotos.optString(i,"");
+                if(!legacySingle.isEmpty()) linePhotos.add(legacySingle);
+            }
+            if(!linePhotos.isEmpty()) {
+                order.photos.replaceScalePhotos(i,linePhotos);
+            } else if(proof!=null && proof.optBoolean(i)) {
+                // Chỉ giữ cờ tương thích cũ, không tạo đường dẫn ảnh giả
+                order.photos.setLegacyScaleProof(i,true);
+            }
             if(shops!=null) order.assignedShops[i]=shops.optString(i,order.assignedShops[i]);
             if(cancelled!=null) order.cancelledLines[i]=cancelled.optBoolean(i);
         }
@@ -122,7 +140,12 @@ final class DemoOrderJson {
         order.scheduledWindow=entry.optString("scheduledWindow");
         order.walletCharged=entry.optBoolean("walletCharged");
         order.customerPhone=entry.optString("customerPhone");
-        order.deliveryPhoto=entry.optString("deliveryPhoto");
+        List<String> handoverPhotos=readStringArray(entry.optJSONArray("handoverPhotos"));
+        if(handoverPhotos.isEmpty()) {
+            String legacyDelivery=entry.optString("deliveryPhoto","");
+            if(!legacyDelivery.isEmpty()) handoverPhotos.add(legacyDelivery);
+        }
+        if(!handoverPhotos.isEmpty()) order.photos.replaceHandoverPhotos(handoverPhotos);
         order.complaint=entry.optString("complaint");
         order.dispatchDriver=entry.optString("dispatchDriver");
         order.complaintStatus=ComplaintStatus.values()[bounded(entry.optInt("complaintStatus"),ComplaintStatus.values().length)];
@@ -130,11 +153,33 @@ final class DemoOrderJson {
         order.refundAmount=entry.optInt("refundAmount");
         JSONArray paidShops=entry.optJSONArray("paidShops");
         if(paidShops!=null) for(int i=0;i<paidShops.length();i++) order.paidShops.add(paidShops.getString(i));
-        order.complaintPhoto=entry.optBoolean("complaintPhoto");
+        List<String> complaintPhotos=readStringArray(entry.optJSONArray("complaintPhotos"));
+        if(!complaintPhotos.isEmpty()) {
+            order.photos.replaceComplaintPhotos(complaintPhotos);
+        } else if(entry.optBoolean("complaintPhoto")) {
+            // Không chuyển boolean cũ thành đường dẫn giả; chỉ giữ cờ tương thích chỉ đọc
+            order.photos.setLegacyComplaintFlag(true);
+        }
         order.driverRating=entry.optInt("driverRating");
         order.driverReview=entry.optString("driverReview");
         applySavedStockReports(order,entry.optJSONArray("proposedShops"));
         return order;
+    }
+
+    private static JSONArray writeStringArray(List<String> values) {
+        JSONArray array=new JSONArray();
+        for(String value:values) if(value!=null && !value.isEmpty()) array.put(value);
+        return array;
+    }
+
+    private static List<String> readStringArray(JSONArray array) {
+        List<String> values=new ArrayList<>();
+        if(array==null) return values;
+        for(int i=0;i<array.length();i++) {
+            String value=array.optString(i,"").trim();
+            if(!value.isEmpty()) values.add(value);
+        }
+        return values;
     }
 
     // áp dụng lại báo hết hàng từ định dạng đơn cũ khi mở dữ liệu đã lưu

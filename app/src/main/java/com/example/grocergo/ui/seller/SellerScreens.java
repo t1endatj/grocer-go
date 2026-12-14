@@ -10,6 +10,7 @@ import com.example.grocergo.DemoOrders;
 import com.example.grocergo.MainActivity;
 import com.example.grocergo.MarketViews;
 import com.example.grocergo.R;
+import com.example.grocergo.service.ImageCategory;
 import com.example.grocergo.ui.OrderPhotos;
 import java.util.Arrays;
 import java.util.List;
@@ -76,11 +77,11 @@ public final class SellerScreens {
         for(int i:stop.lineIndexes()) {
             LinearLayout card=ui.card(items);
             ui.orderFood(card,order,i,ready);
-            if(ready && !order.scalePhoto(i).isEmpty()) OrderPhotos.show(ui,card,order.scalePhoto(i),"Ảnh đồng hồ cân");
+            if(ready && !order.scalePhotos(i).isEmpty()) OrderPhotos.showList(ui,card,order.scalePhotos(i),"Ảnh đồng hồ cân");
             else if(ready && order.hasScalePhoto(i)) ui.badge(card,"Có ảnh cân mẫu");
             if(!weighing && order.stage()!=Stage.PLACED && order.canReportStock(index,i)) {
                 ui.button(card,"Báo hết hàng",() -> {
-                    orders.reportOutOfStock(order,index,i);
+                    app.reportOutOfStock(order,index,i);
                     app.navigate(SELLER);
                 },true);
             }
@@ -151,11 +152,18 @@ public final class SellerScreens {
             updateReady.run();
         });
 
-        String photo=order.scalePhoto(index);
-        if(!line.fixedWeight() && photo.isEmpty()) ui.note(card,"Cần ảnh đồng hồ cân trước khi chốt món.");
-        OrderPhotos.show(ui,card,photo,"Ảnh đồng hồ cân");
-        ui.button(card,photo.isEmpty()?"Đính kèm ảnh đồng hồ cân":"Đổi ảnh đồng hồ cân",
-            () -> app.chooseScalePhoto(index),true);
+        List<String> photos=order.scalePhotos(index);
+        if(!line.fixedWeight() && photos.isEmpty()) ui.note(card,"Cần ảnh đồng hồ cân trước khi chốt món.");
+        OrderPhotos.showList(ui,card,photos,"Ảnh đồng hồ cân");
+        if(photos.isEmpty()) {
+            ui.button(card,"Đính kèm ảnh đồng hồ cân",() -> app.chooseScalePhotos(index,true),true);
+        } else {
+            if(photos.size()<ImageCategory.SCALE.maxCount()) {
+                ui.button(card,"Thêm ảnh đồng hồ cân ("+photos.size()+"/"+ImageCategory.SCALE.maxCount()+")",
+                    () -> app.chooseScalePhotos(index,false),true);
+            }
+            ui.button(card,"Đổi ảnh đồng hồ cân",() -> app.chooseScalePhotos(index,true),true);
+        }
     }
 
     private void showWeightHint(Field field,Line line,int grams) {

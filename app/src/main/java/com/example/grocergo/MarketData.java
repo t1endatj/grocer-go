@@ -1,5 +1,6 @@
 package com.example.grocergo;
 
+import com.example.grocergo.ui.OrderPhotos;
 import java.text.Normalizer;
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -242,12 +243,11 @@ public final class MarketData {
         final List<Line> lines = new ArrayList<>();
         final List<Stop> stops = new ArrayList<>();
         final int[] weights, actualPrices;
-        final boolean[] proofs;
-        final String[] scalePhotos;
+        final OrderPhotos photos;
         final String[] assignedShops;
         final boolean[] cancelledLines;
-        boolean claimed, delivered, complaintPhoto;
-        String complaint="", deliveryPhoto="", scheduledWindow="", customerPhone="";
+        boolean claimed, delivered;
+        String complaint="", scheduledWindow="", customerPhone="";
         boolean customerCancelled, dispatchStarted, walletCharged;
         String dispatchDriver="";
         ComplaintStatus complaintStatus=ComplaintStatus.PENDING;
@@ -263,9 +263,7 @@ public final class MarketData {
             int count=lines.size();
             weights=new int[count];
             actualPrices=new int[count];
-            proofs=new boolean[count];
-            scalePhotos=new String[count];
-            Arrays.fill(scalePhotos,"");
+            photos=new OrderPhotos(count);
             assignedShops=new String[count];
             cancelledLines=new boolean[count];
             for(int i=0;i<count;i++) assignedShops[i]=lines.get(i).product().shop;
@@ -280,18 +278,22 @@ public final class MarketData {
         public int weighedGrams(int index) { return weights[index]; }
         public int enteredPrice(int index) { return actualPrices[index]; }
         public String assignedShop(int index) { return assignedShops[index]; }
-        public boolean hasScalePhoto(int index) { return proofs[index]; }
-        public String scalePhoto(int index) { return scalePhotos[index]; }
+        public OrderPhotos photos() { return photos; }
+        public boolean hasScalePhoto(int index) { return photos.hasScalePhoto(index); }
+        public String scalePhoto(int index) { return photos.primaryScalePhoto(index); }
+        public List<String> scalePhotos(int index) { return photos.scalePhotos(index); }
         public boolean isClaimed() { return claimed; }
         public boolean isDelivered() { return delivered; }
-        public boolean hasDeliveryPhoto() { return !deliveryPhoto.isEmpty(); }
-        public String deliveryPhoto() { return deliveryPhoto; }
+        public boolean hasDeliveryPhoto() { return photos.hasHandoverPhoto(); }
+        public String deliveryPhoto() { return photos.primaryHandoverPhoto(); }
+        public List<String> handoverPhotos() { return photos.handoverPhotos(); }
         public String driverName() { return dispatchDriver; }
         public String stockOption() { return STOCK[stock]; }
         public String paymentLabel() { return PAYMENT[payment]; }
         public String complaint() { return complaint; }
         public String complaintStatusLabel() { return complaintStatus.label; }
-        public boolean hasComplaintPhoto() { return complaintPhoto; }
+        public boolean hasComplaintPhoto() { return photos.hasComplaintPhoto(); }
+        public List<String> complaintPhotos() { return photos.complaintPhotos(); }
         public int refundAmount() { return refundAmount; }
         public int driverRating() { return driverRating; }
         public String driverReview() { return driverReview; }
@@ -323,7 +325,7 @@ public final class MarketData {
             for (int line : stops.get(stop).lines) {
                 Line item=lines.get(line);
                 if(!item.validWeight(weights[line]) || actualPrices[line]<=0
-                        || (!item.fixedWeight() && scalePhotos[line].isEmpty())) return false;
+                        || (!item.fixedWeight() && photos.scalePhotos(line).isEmpty())) return false;
             }
             return !exceedsHold();
         }
@@ -367,7 +369,7 @@ public final class MarketData {
             if(claimed && !delivered && stop>=0 && nextPickup()==stop && stops.get(stop).state==StopState.READY)
                 stops.get(stop).state=StopState.PICKED;
         }
-        void finishDelivery() { if(stage()==Stage.DELIVERING && !deliveryPhoto.isEmpty()) delivered=true; }
+        void finishDelivery() { if(stage()==Stage.DELIVERING && photos.hasHandoverPhoto()) delivered=true; }
         public int actual(int line) {
             return actualPrices[line]>0?actualPrices[line]:lines.get(line).priceAt(weights[line]);
         }
@@ -396,23 +398,23 @@ public final class MarketData {
             return !claimed && !pickup.state.ready() && pickup.lines.contains(line);
         }
 
-        void reportStock(int stop,int line) {
-            reportStock(stop,line,backupShop(lines.get(line).product()));
+        List<String> reportStock(int stop,int line) {
+            return reportStock(stop,line,backupShop(lines.get(line).product()));
         }
 
-        // xóa dữ liệu cân của dòng hết hàng rồi chuyển sạp một lần hoặc bỏ món
-        void reportStock(int stop,int line,String alternative) {
-            if(!canReportStock(stop,line)) return;
+        // xóa dữ liệu cân và ảnh cân của riêng dòng hết hàng rồi chuyển sạp một lần hoặc bỏ món
+        List<String> reportStock(int stop,int line,String alternative) {
+            if(!canReportStock(stop,line)) return Collections.emptyList();
             weights[line]=0;
             actualPrices[line]=0;
-            proofs[line]=false;
-            scalePhotos[line]="";
+            List<String> clearedPhotos=photos.clearScalePhotos(line);
             if(stock==1 || changedShop(line) || alternative.isEmpty()) {
                 cancelledLines[line]=true;
             } else {
                 assignedShops[line]=alternative;
             }
             rebuildStops();
+            return clearedPhotos;
         }
 
         void rebuildStops() {

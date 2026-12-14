@@ -9,6 +9,7 @@ import com.example.grocergo.DemoOrders;
 import com.example.grocergo.MainActivity;
 import com.example.grocergo.MarketViews;
 import com.example.grocergo.R;
+import com.example.grocergo.service.ImageCategory;
 import com.example.grocergo.ui.OrderPhotos;
 import java.util.ArrayList;
 import java.util.List;
@@ -130,25 +131,34 @@ public final class DriverScreens {
         });
     }
 
-    // bật xác nhận giao hàng sau khi đọc được ảnh bàn giao
+    // bật xác nhận giao hàng sau khi đọc được ít nhất một ảnh bàn giao
     public void showHandoff(Order order) {
         ui.hero(get(app.screen(),R.id.hero),"Chuyến "+order.code(),order.isDelivered()?"Đã giao hàng":"Giao đến khách",order.window(),R.drawable.ic_truck);
         LinearLayout card=ui.card(get(app.screen(),R.id.items));
         ui.title(card,order.address().street);
+        List<String> photos=order.handoverPhotos();
         if(order.isDelivered()) {
-            OrderPhotos.show(ui,card,order.deliveryPhoto(),"Ảnh bàn giao");
+            OrderPhotos.showList(ui,card,photos,"Ảnh bàn giao");
             ui.badge(card,"Đã xác nhận bàn giao");
             return;
         }
-        boolean hasPhoto=order.hasDeliveryPhoto();
+        boolean hasPhoto=!photos.isEmpty();
         Button confirm=ui.button(app.actionFooter(),"Đã giao",() -> {
             orders.finishTrip(order);
             app.refresh();
         });
         confirm.setEnabled(false);
-        OrderPhotos.show(ui,card,order.deliveryPhoto(),"Ảnh bàn giao",confirm::setEnabled);
-        ui.note(card,hasPhoto?"Đã chọn ảnh bàn giao.":"Đính kèm ảnh bàn giao để hoàn tất chuyến.");
-        ui.button(card,hasPhoto?"Đổi ảnh bàn giao":"Chọn ảnh bàn giao",app::chooseDeliveryPhoto,true);
+        OrderPhotos.showList(ui,card,photos,"Ảnh bàn giao",confirm::setEnabled);
+        ui.note(card,hasPhoto?"Đã chọn "+photos.size()+" ảnh bàn giao.":"Đính kèm ảnh bàn giao để hoàn tất chuyến.");
+        if(!hasPhoto) {
+            ui.button(card,"Chọn ảnh bàn giao",() -> app.chooseHandoverPhotos(true),true);
+        } else {
+            if(photos.size()<ImageCategory.HANDOVER.maxCount()) {
+                ui.button(card,"Thêm ảnh bàn giao ("+photos.size()+"/"+ImageCategory.HANDOVER.maxCount()+")",
+                    () -> app.chooseHandoverPhotos(false),true);
+            }
+            ui.button(card,"Đổi ảnh bàn giao",() -> app.chooseHandoverPhotos(true),true);
+        }
     }
 
     public void showHistory() {
