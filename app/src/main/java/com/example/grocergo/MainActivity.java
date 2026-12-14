@@ -16,19 +16,29 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
-import com.example.grocergo.ui.OrderPhotoPicker;
-import com.example.grocergo.ui.account.AccountScreens;
-import com.example.grocergo.ui.account.RegistrationScreen;
-import com.example.grocergo.ui.cart.CartScreen;
+import com.example.grocergo.ui.common.OrderPhotoPicker;
+import com.example.grocergo.ui.customer.AccountScreens;
+import com.example.grocergo.ui.auth.RegistrationScreen;
+import com.example.grocergo.ui.customer.CartScreen;
 import com.example.grocergo.ui.driver.DriverScreens;
-import com.example.grocergo.ui.orders.OrderScreens;
+import com.example.grocergo.ui.customer.OrderScreens;
 import com.example.grocergo.ui.seller.SellerScreens;
-import com.example.grocergo.ui.shop.ShopScreen;
-import com.example.grocergo.ui.welcome.WelcomeScreen;
+import com.example.grocergo.ui.customer.ShopScreen;
+import com.example.grocergo.ui.customer.WelcomeScreen;
 
-import static com.example.grocergo.MarketData.*;
-import static com.example.grocergo.MarketViews.get;
+import com.example.grocergo.data.AdminStore;
+import com.example.grocergo.data.DemoStore;
+import com.example.grocergo.data.DemoAccounts;
+import com.example.grocergo.data.DemoOrders;
+import com.example.grocergo.ui.admin.AdminScreens;
+import com.example.grocergo.ui.auth.AuthScreens;
+import com.example.grocergo.ui.common.MarketViews;
+import com.example.grocergo.ui.common.TabDock;
 
+import static com.example.grocergo.model.MarketData.*;
+import static com.example.grocergo.ui.common.MarketViews.get;
+
+// điều phối màn hình và giữ trạng thái điều hướng của ứng dụng
 public final class MainActivity extends Activity {
     public enum Page {
         WELCOME(R.layout.screen_welcome,""),
@@ -85,6 +95,7 @@ public final class MainActivity extends Activity {
     private CartScreen cartScreen;
     private OrderScreens orderScreens;
     private AccountScreens accountScreens;
+    private AuthScreens authScreens;
     private RegistrationScreen registrationScreen;
     private SellerScreens sellerScreens;
     private DriverScreens driverScreens;
@@ -130,6 +141,7 @@ public final class MainActivity extends Activity {
         cartScreen=new CartScreen(ui,data,this);
         orderScreens=new OrderScreens(ui,data,this);
         accountScreens=new AccountScreens(ui,data,this);
+        authScreens=new AuthScreens(this,ui,accounts);
         registrationScreen=new RegistrationScreen(this,ui,accounts);
         sellerScreens=new SellerScreens(ui,data,this);
         driverScreens=new DriverScreens(ui,data,this);
@@ -138,7 +150,7 @@ public final class MainActivity extends Activity {
             accountScreens.setEditingAddress(state.getInt("address",accountScreens.editingAddress()));
             sellerScreens.setEditingListing(state.getInt("listing",-1));
         }
-        admin=new AdminScreens(this);
+        admin=new AdminScreens(this,ui,data);
         if(Build.VERSION.SDK_INT>=33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::back);
         }
@@ -202,6 +214,7 @@ public final class MainActivity extends Activity {
         if(scrollY>0 && scroll!=null) scroll.post(() -> scroll.scrollTo(0,scrollY));
     }
 
+    // chọn màn hình khởi đầu theo vai trò và trạng thái duyệt hồ sơ
     private Page homePage() {
         if(!accounts.isSignedIn()) return Page.LOGIN;
         if(accounts.awaitsApproval()) return Page.APPROVAL;
@@ -213,6 +226,7 @@ public final class MainActivity extends Activity {
         }
     }
 
+    // kiểm tra quyền truy cập trước khi mở màn hình của từng vai trò
     private boolean canOpen(Page target) {
         if(target==Page.WELCOME || target==Page.LOGIN || target==Page.REGISTER || target==Page.OTP) return true;
         if(!accounts.isSignedIn()) return false;
@@ -243,6 +257,7 @@ public final class MainActivity extends Activity {
         }
     }
 
+    // gọi đúng module để gắn dữ liệu vào bố cục của màn hình hiện tại
     private void renderPage() {
         switch(page) {
             case WELCOME: welcomeScreen.show(screen,introBack==Page.ACCOUNT,this::finishWelcome); break;
@@ -258,8 +273,8 @@ public final class MainActivity extends Activity {
             case WALLET: accountScreens.showWallet(); break;
             case COMPLAINT: orderScreens.showComplaint(order()); break;
             case REVIEW: orderScreens.showReview(order()); break;
-            case LOGIN: accountScreens.showLogin(otpPhone,AdminStore.SAMPLE_PHONE.equals(otpPhone)); break;
-            case OTP: accountScreens.showOtp(otpPhone,DemoAccounts.SAMPLE_OTP); break;
+            case LOGIN: authScreens.showLogin(otpPhone,AdminStore.SAMPLE_PHONE.equals(otpPhone)); break;
+            case OTP: authScreens.showOtp(otpPhone,DemoAccounts.SAMPLE_OTP); break;
             case REGISTER: registrationScreen.show(otpPhone,registrationDraft==null?new Bundle():registrationDraft); break;
             case APPROVAL: registrationScreen.showApproval(); break;
             case SELLER: sellerScreens.showOrders(); break;
@@ -292,7 +307,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll=screen.findViewById(R.id.page_scroll);
         render(scroll==null?0:scroll.getScrollY());
     }
-    void changed() { data.save(); refresh(); }
+    public void changed() { data.save(); refresh(); }
     public void navigate(Page target) {
         View focus=getCurrentFocus();
         if(focus!=null) {
@@ -365,8 +380,9 @@ public final class MainActivity extends Activity {
         Bundle draft=registrationDraft;
         DemoAccounts.Role role=DemoAccounts.Role.values()[draft.getInt("role")];
         if(role==DemoAccounts.Role.SELLER) {
+            if(!draft.containsKey("lat") || !draft.containsKey("lon")) return false;
             String detail=draft.getString("market")+" · Sạp "+draft.getString("booth")+" · "+
-                RegistrationScreen.locationLabel(draft.getInt("location",-1));
+                new GeoPoint(draft.getDouble("lat"),draft.getDouble("lon")).label();
             return accounts.register(otpPhone,code,role,draft.getString("shop"),detail);
         }
         if(role==DemoAccounts.Role.DRIVER) {
@@ -383,12 +399,12 @@ public final class MainActivity extends Activity {
     }
     public boolean addToCart(int id,int quantity,String note) {
         boolean added=data.add(id,quantity,note);
-        Toast.makeText(this,added?"Đã thêm "+product(id).name+" vào giỏ":"Đã đạt số lượng tối đa",Toast.LENGTH_SHORT).show();
+        Toast.makeText(this,added?"Đã thêm "+data.marketProduct(id).name+" vào giỏ":"Món hết hàng hoặc vượt giới hạn giỏ",Toast.LENGTH_SHORT).show();
         return added;
     }
     public void placeOrder() {
-        if(!data.canPlaceOrder()) return;
         Order order=data.placeOrder();
+        if(order==null) return;
         orderScreens.setOrderFilter(0);
         ordersBack=Page.SHOP;
         openOrder(order.number,Page.TRACKING);
@@ -405,6 +421,7 @@ public final class MainActivity extends Activity {
         refresh();
     }
 
+    // chỉ nhận ảnh khi đơn và bước xử lý vẫn khớp với yêu cầu đã mở
     private boolean canAttachPhoto(int targetOrder,int line) {
         if(targetOrder!=orderId) return false;
         Order order=order();
@@ -424,6 +441,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override @SuppressWarnings("deprecation") public void onBackPressed() { back(); }
+    // quay về màn hình nguồn theo từng luồng, như giỏ hàng hoặc ví
     public void back() {
         switch(page) {
             case WELCOME: endIntro(); break;
@@ -455,7 +473,7 @@ public final class MainActivity extends Activity {
         TabDock dock=dock("customer");
         dock.addTab("Đi chợ",R.drawable.ic_home,page==Page.SHOP,this::shop);
         int count=0;
-        for(Line line:data.cartLines()) count+=line.quantity;
+        for(Line line:data.cartLines()) count+=line.product().byWeight()?1:line.quantity();
         dock.addTab(count==0?"Giỏ hàng":"Giỏ ("+count+")",R.drawable.ic_cart,page==Page.CART,this::cart);
         dock.addTab("Tài khoản",R.drawable.ic_user,page==Page.ACCOUNT,() -> navigate(Page.ACCOUNT));
         return dock;

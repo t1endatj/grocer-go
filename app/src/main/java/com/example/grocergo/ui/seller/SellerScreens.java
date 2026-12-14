@@ -5,22 +5,24 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import com.example.grocergo.DemoStore;
-import com.example.grocergo.DemoOrders;
+import com.example.grocergo.data.DemoStore;
+import com.example.grocergo.data.DemoOrders;
 import com.example.grocergo.MainActivity;
-import com.example.grocergo.MarketViews;
+import com.example.grocergo.ui.common.MarketViews;
 import com.example.grocergo.R;
-import com.example.grocergo.ui.OrderPhotos;
+import com.example.grocergo.ui.common.OrderPhotos;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.IntSupplier;
-import static com.example.grocergo.MainActivity.Page.*;
-import static com.example.grocergo.MarketData.*;
-import static com.example.grocergo.MarketData.StopState.ACCEPTED;
-import static com.example.grocergo.MarketViews.*;
+import static com.example.grocergo.util.Formatters.money;
+import static com.example.grocergo.util.Formatters.number;
 
+import static com.example.grocergo.MainActivity.Page.*;
+import static com.example.grocergo.model.MarketData.*;
+import static com.example.grocergo.model.MarketData.StopState.ACCEPTED;
+import static com.example.grocergo.ui.common.MarketViews.*;
+
+// dựng các màn xử lý đơn, tồn kho và đối soát của gian hàng
 public final class SellerScreens {
     private final MarketViews ui;
     private final DemoStore data;
@@ -50,7 +52,8 @@ public final class SellerScreens {
                 int index=i;
                 Stop stop=stops.get(i);
                 if(!stop.shop.equals(shop)) continue;
-                ui.link(items,"Đơn "+order.code(),stop.statusLabel()+" · "+stop.lineIndexes().size()+" dòng món",
+                String status=order.stage()==Stage.PLACED?"Chờ phân đơn":stop.statusLabel();
+                ui.link(items,"Đơn "+order.code(),status+" · "+stop.lineIndexes().size()+" dòng món",
                     R.drawable.ic_order,() -> app.openSellerStop(order.number(),index));
             }
         }
@@ -78,17 +81,21 @@ public final class SellerScreens {
             ui.orderFood(card,order,i,ready);
             if(ready && !order.scalePhoto(i).isEmpty()) OrderPhotos.show(ui,card,order.scalePhoto(i),"Ảnh đồng hồ cân");
             else if(ready && order.hasScalePhoto(i)) ui.badge(card,"Có ảnh cân mẫu");
-            if(!weighing && order.canReportStock(index,i)) {
+            if(!weighing && order.stage()!=Stage.PLACED && order.canReportStock(index,i)) {
                 ui.button(card,"Báo hết hàng",() -> {
-                    orders.reportOutOfStock(order,index,i);
+                    data.reportOutOfStock(order,index,i);
                     app.navigate(SELLER);
                 },true);
             }
         }
         switch(stop.state()) {
             case PENDING:
-                ui.note(ui.card(tools),"Kiểm tra danh sách món rồi nhận đơn để bắt đầu cân.");
-                ui.button(tools,"Nhận đơn",() -> { orders.acceptStop(order,index); app.refresh(); });
+                if(order.stage()==Stage.PLACED) {
+                    ui.button(tools,"Bắt đầu phân đơn mẫu",() -> { orders.startDispatch(order); app.refresh(); });
+                } else {
+                    ui.note(ui.card(tools),"Kiểm tra danh sách món rồi nhận đơn để bắt đầu cân.");
+                    ui.button(tools,"Nhận đơn",() -> { orders.acceptStop(order,index); app.refresh(); });
+                }
                 break;
             case ACCEPTED:
                 ui.button(tools,"Cân hàng",() -> app.navigate(SELLER_WEIGH));
@@ -98,11 +105,12 @@ public final class SellerScreens {
         }
     }
 
+    // gom dữ liệu cân từng món và kiểm tra điều kiện chốt cả đơn con
     private void weighForm(Order order,int stop,LinearLayout items,LinearLayout tools) {
         ui.button(tools,"Điền cân và giá mẫu",() -> { orders.fillSampleMeasurements(order,stop); app.refresh(); },true);
         LinearLayout footer=app.actionFooter();
         TextView holdNotice=ui.body(footer,"Tổng dự kiến vượt khoản tạm giữ mẫu. Chưa thể chốt đơn.");
-        Button ready=ui.button(footer,"Báo sẵn sàng lấy",() -> {
+        Button ready=ui.button(footer,"Đã chuẩn bị xong",() -> {
             if(orders.prepareStop(order,stop)) app.navigate(SELLER);
         });
         Runnable updateReady=() -> {
@@ -115,46 +123,53 @@ public final class SellerScreens {
         updateReady.run();
     }
 
+    // hiển thị ô cân, giá thực tế và ảnh theo loại món
     private void weighLine(LinearLayout card,Order order,int stop,int index,Runnable updateReady) {
         Line line=order.line(index);
         ui.food(card,line);
         int grams=order.weighedGrams(index);
-        Field weight=ui.field(card,"Cân thực tế (g)",grams>0?String.valueOf(grams):"",
+        Field weight=line.fixedWeight()?null:ui.field(card,"Cân thực tế (g)",grams>0?String.valueOf(grams):"",
             InputType.TYPE_CLASS_NUMBER,6,false);
-        showWeightHint(weight,line,grams);
-        ui.watch(weight.entry,text -> {
-            int value=number(text);
-            orders.updateWeight(order,stop,index,value);
-            showWeightHint(weight,line,value);
-            updateReady.run();
-        });
-
         int enteredPrice=order.enteredPrice(index);
         Field price=ui.field(card,"Giá thực tế (đ)",enteredPrice>0?String.valueOf(enteredPrice):"",
             InputType.TYPE_CLASS_NUMBER,9,false);
-        price.helper("Tổng tiền của cả phần đã cân.",false,ui.color(R.color.muted));
-        ui.watch(price.entry,text -> {
-            int amount=number(text);
-            orders.updateActualPrice(order,stop,index,amount);
-            boolean invalid=!text.isEmpty() && amount<=0;
-            price.helper(invalid?"Nhập giá lớn hơn 0 đ.":"Tổng tiền của cả phần đã cân.",
+        String hint=line.fixedWeight()?"Tổng tiền của số lượng đã đặt.":"Tổng tiền của cả phần đã cân.";
+        Runnable updatePriceHint=() -> {
+            boolean invalid=price.entry.length()>0 && !order.matchesPrice(index,order.enteredPrice(index));
+            price.helper(invalid?"Giá theo đơn là "+money(order.expectedPrice(index,order.weighedGrams(index)))+".":hint,
                 invalid,ui.color(R.color.muted));
+        };
+        updatePriceHint.run();
+        ui.watch(price.entry,text -> {
+            orders.updateActualPrice(order,stop,index,number(text));
+            updatePriceHint.run();
             updateReady.run();
         });
+        if(weight!=null) {
+            showWeightHint(weight,order,index,grams);
+            ui.watch(weight.entry,text -> {
+                int value=number(text);
+                orders.updateWeight(order,stop,index,value);
+                showWeightHint(weight,order,index,value);
+                updatePriceHint.run();
+                updateReady.run();
+            });
+        }
 
         String photo=order.scalePhoto(index);
+        if(!line.fixedWeight() && photo.isEmpty()) ui.note(card,"Cần ảnh đồng hồ cân trước khi chốt món.");
         OrderPhotos.show(ui,card,photo,"Ảnh đồng hồ cân");
         ui.button(card,photo.isEmpty()?"Đính kèm ảnh đồng hồ cân":"Đổi ảnh đồng hồ cân",
             () -> app.chooseScalePhoto(index),true);
     }
 
-    private void showWeightHint(Field field,Line line,int grams) {
+    private void showWeightHint(Field field,Order order,int index,int grams) {
+        Line line=order.line(index);
         boolean valid=line.validWeight(grams);
         String range=line.minWeight()+"–"+line.maxWeight()+" g";
         String detail;
-        if(valid) detail="Giá tham khảo theo cân: "+money(line.priceAt(grams));
-        else if(line.fixedWeight()) detail="Hàng đóng gói: nhập "+line.minWeight()+" g.";
-        else if(grams>0) detail="Cân lệch quá 10% · Chờ xử lý. Khoảng tự chốt: "+range+".";
+        if(valid) detail="Giá theo cân: "+money(order.expectedPrice(index,grams));
+        else if(grams>0) detail="Cân lệch quá 10%. Cân lại trong khoảng "+range+".";
         else detail="Khoảng tự chốt: "+range+".";
         field.helper(detail,grams>0&&!valid,ui.color(R.color.muted));
     }
@@ -172,7 +187,9 @@ public final class SellerScreens {
     public void showCatalog() {
         ui.button(get(app.screen(),R.id.tools),"Thêm món",() -> { editingListing=-1; app.navigate(SELLER_EDIT); });
         LinearLayout items=get(app.screen(),R.id.items);
-        for(Listing listing:data.sellerListings()) {
+        List<Listing> listings=data.sellerListings();
+        if(listings.isEmpty()) ui.note(ui.card(items),"Sạp chưa có món nào trong danh mục.");
+        for(Listing listing:listings) {
             LinearLayout card=ui.card(items);
             ui.title(card,listing.name());
             ui.note(card,departments[listing.department()]+" · "+money(listing.price())+" / "+listing.unit());
@@ -198,8 +215,9 @@ public final class SellerScreens {
         IntSupplier unit=ui.choiceButton(card,"Đơn vị bán",units,currentUnit);
         Field price=ui.field(card,"Giá mỗi đơn vị (đ)",listing==null?"":String.valueOf(listing.price()),InputType.TYPE_CLASS_NUMBER,7,false);
         Button save=ui.button(card,"Lưu món",() -> {
-            data.saveListing(listing,name.value(),number(price.value()),department.getAsInt(),units[unit.getAsInt()]);
-            app.navigate(SELLER_CATALOG);
+            if(data.saveListing(listing,name.value(),number(price.value()),department.getAsInt(),units[unit.getAsInt()])) {
+                app.navigate(SELLER_CATALOG);
+            } else name.entry.setError("Sạp đã có món này với cùng đơn vị bán.");
         });
         Runnable validate=() -> save.setEnabled(!name.value().isEmpty()&&number(price.value())>0);
         ui.watch(name.entry,v -> validate.run());
@@ -215,23 +233,31 @@ public final class SellerScreens {
     }
 
     public void showEarnings() {
-        Map<String,Integer> totals=new LinkedHashMap<>();
-        int count=0,gross=0;
+        String seller=data.accounts().partnerName();
+        int count=0,gross=0,fee=0,refund=0;
         for(Order order:orders.history()) if(order.isDelivered()) {
-            count++;
+            boolean hasSeller=false;
+            int orderGoods=0;
             for(int i=0;i<order.lineCount();i++) {
-                if(order.isCancelledLine(i)) continue;
-                int price=order.actual(i);
-                gross+=price;
-                String shop=order.assignedShop(i);
-                totals.put(shop,totals.getOrDefault(shop,0)+price);
+                if(order.isCancelledLine(i) || !seller.equals(order.assignedShop(i))) continue;
+                hasSeller=true;
+                orderGoods+=order.actual(i);
+            }
+            if(hasSeller) {
+                count++;
+                gross+=orderGoods;
+                fee+=order.commission(orderGoods);
+                refund+=order.shopRefund(seller);
             }
         }
-        int fee=gross/20;
-        ui.hero(get(app.screen(),R.id.hero),"Đối soát mẫu",money(gross-fee),count+" đơn đã hoàn tất · Hoa hồng mẫu 5%",R.drawable.ic_card);
+        int net=gross-fee-refund;
+        ui.hero(get(app.screen(),R.id.hero),"Đối soát mẫu",money(net),count+" đơn đã hoàn tất",R.drawable.ic_card);
         LinearLayout card=ui.card(get(app.screen(),R.id.items));
         ui.title(card,"Theo gian hàng");
-        for(Map.Entry<String,Integer> entry:totals.entrySet()) ui.price(card,entry.getKey(),entry.getValue(),false);
-        ui.divider(card); ui.price(card,"Hoa hồng",fee,false); ui.price(card,"Dự kiến chi trả",gross-fee,true);
+        if(count>0) ui.price(card,seller,gross,false);
+        ui.divider(card);
+        ui.price(card,"Hoa hồng",fee,false);
+        if(refund>0) ui.price(card,"Khấu trừ hoàn tiền",refund,false);
+        ui.price(card,"Dự kiến chi trả",net,true);
     }
 }
