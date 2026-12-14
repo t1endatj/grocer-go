@@ -1,25 +1,31 @@
 package com.example.grocergo.data;
 
 import java.text.SimpleDateFormat;
+import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 // quản lý ngày giao và giờ chốt theo giờ địa phương
 public final class DeliveryWindows {
     private static final Locale VI=Locale.forLanguageTag("vi-VN");
+    private static final Pattern SAVED_WINDOW=Pattern.compile("(\\d{2}/\\d{2}) · \\d{2}:\\d{2} – (\\d{2}:\\d{2})$");
 
     public static final class Slot {
         public final String label;
-        final int cutoffMinutes;
+        final int cutoffMinutes,endMinutes;
 
         Slot(String start,String end,int cutoffMinutes) {
             label=start+" – "+end;
             this.cutoffMinutes=cutoffMinutes;
+            endMinutes=minutes(end);
         }
 
         public boolean available(long date,long now) { return now<=dateAt(date,cutoffMinutes); }
+        long deadline(long date) { return dateAt(date,endMinutes); }
     }
 
     private DeliveryWindows() {}
@@ -36,6 +42,25 @@ public final class DeliveryWindows {
     }
 
     public static String label(long date) { return new SimpleDateFormat("EEE, dd/MM",VI).format(date); }
+
+    // lấy lại hạn giao của đơn cũ có lưu ngày và giờ dưới dạng nhãn
+    static long legacyDeadline(String window,long now) {
+        Matcher saved=SAVED_WINDOW.matcher(window);
+        if(!saved.find()) return 0;
+        Calendar date=Calendar.getInstance();
+        date.setTimeInMillis(now);
+        SimpleDateFormat format=new SimpleDateFormat("dd/MM/yyyy HH:mm",Locale.ROOT);
+        format.setLenient(false);
+        try {
+            date.setTime(format.parse(saved.group(1)+"/"+date.get(Calendar.YEAR)+" "+saved.group(2)));
+            long halfYear=183L*24*60*60*1000;
+            if(date.getTimeInMillis()-now>halfYear) date.add(Calendar.YEAR,-1);
+            else if(now-date.getTimeInMillis()>halfYear) date.add(Calendar.YEAR,1);
+            return date.getTimeInMillis();
+        } catch(ParseException invalid) {
+            return 0;
+        }
+    }
 
     // lấy ca sáng từ cấu hình cho giỏ có đồ tươi và dùng ca cố định cho giỏ đồ khô
     static List<Slot> slots(boolean fresh,List<AdminStore.Area> areas) {

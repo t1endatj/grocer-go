@@ -91,14 +91,17 @@ final class DemoOrderJson {
             .put("assignedShops",shops).put("cancelledLines",cancelled)
             .put("proofs",proof).put("scalePhotos",scalePhotos).put("stops",stops).put("ratings",ratings)
             .put("claimed",order.claimed).put("delivered",order.delivered)
-            .put("dispatchStarted",order.dispatchStarted).put("customerCancelled",order.customerCancelled)
+            .put("dispatchStarted",order.dispatchStarted).put("dispatchAt",order.dispatchAt)
+            .put("customerCancelled",order.customerCancelled).put("adminCancelled",order.adminCancelled)
             .put("scheduledWindow",order.scheduledWindow).put("walletCharged",order.walletCharged)
+            .put("deliveryDeadline",order.deliveryDeadline).put("deliveredAt",order.deliveredAt)
             .put("customerPhone",order.customerPhone)
             .put("deliveryPhoto",order.deliveryPhoto).put("complaint",order.complaint)
             .put("dispatchDriver",order.dispatchDriver).put("dispatchDriverId",order.dispatchDriverId)
             .put("complaintStatus",order.complaintStatus.ordinal())
             .put("refundLine",order.refundLine).put("refundAmount",order.refundAmount).put("paidShops",new JSONArray(order.paidShops))
-            .put("complaintPhoto",order.complaintPhoto)
+            .put("complaintPhoto",order.complaintPhoto).put("complaintLine",order.complaintLine)
+            .put("complainantPhone",order.complainantPhone).put("refundSettled",order.refundSettled)
             .put("driverRating",order.driverRating).put("driverReview",order.driverReview).put("shopReviews",reviews);
     }
     static Order readOrder(JSONObject entry) throws JSONException {
@@ -139,8 +142,14 @@ final class DemoOrderJson {
         order.claimed=entry.optBoolean("claimed");
         order.delivered=entry.optBoolean("delivered");
         order.dispatchStarted=entry.optBoolean("dispatchStarted");
+        order.dispatchAt=entry.optLong("dispatchAt");
         order.customerCancelled=entry.optBoolean("customerCancelled");
+        order.adminCancelled=entry.optBoolean("adminCancelled");
         order.scheduledWindow=entry.optString("scheduledWindow");
+        order.deliveryDeadline=entry.optLong("deliveryDeadline");
+        if(!entry.has("deliveryDeadline") && !order.delivered)
+            order.deliveryDeadline=DeliveryWindows.legacyDeadline(order.scheduledWindow,System.currentTimeMillis());
+        order.deliveredAt=entry.optLong("deliveredAt");
         order.walletCharged=entry.optBoolean("walletCharged");
         order.customerPhone=entry.optString("customerPhone");
         order.deliveryPhoto=entry.optString("deliveryPhoto");
@@ -152,7 +161,13 @@ final class DemoOrderJson {
         order.refundAmount=entry.optInt("refundAmount");
         JSONArray paidShops=entry.optJSONArray("paidShops");
         if(paidShops!=null) for(int i=0;i<paidShops.length();i++) order.paidShops.add(paidShops.getString(i));
-        order.complaintPhoto=entry.optBoolean("complaintPhoto");
+        boolean legacyRefundSettled=order.refundLine>=0 && order.refundLine<order.lineCount()
+            && order.paidShops.contains(order.assignedShop(order.refundLine));
+        order.refundSettled=entry.optBoolean("refundSettled",legacyRefundSettled);
+        Object complaintPhoto=entry.opt("complaintPhoto");
+        if(complaintPhoto instanceof String) order.complaintPhoto=(String)complaintPhoto;
+        order.complaintLine=entry.optInt("complaintLine",-1);
+        order.complainantPhone=entry.optString("complainantPhone");
         order.driverRating=entry.optInt("driverRating");
         order.driverReview=entry.optString("driverReview");
         applySavedStockReports(order,entry.optJSONArray("proposedShops"));

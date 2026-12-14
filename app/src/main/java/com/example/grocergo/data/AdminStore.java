@@ -9,6 +9,9 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import com.example.grocergo.model.MarketData.FeePolicy;
+import com.example.grocergo.model.MarketData.GeoPoint;
+import static com.example.grocergo.model.MarketData.*;
+import static com.example.grocergo.util.Formatters.searchKey;
 
 // lưu hồ sơ đối tác, khu vực giao và cấu hình quản trị mẫu trên thiết bị
 public final class AdminStore {
@@ -35,9 +38,11 @@ public final class AdminStore {
         public final String name,cutoff,start,end;
         public final int freshRadius,dryRadius;
         public final boolean active;
-        public Area(String name,int freshRadius,int dryRadius,String cutoff,String start,String end,boolean active) {
+        public final GeoPoint center;
+        public Area(String name,int freshRadius,int dryRadius,String cutoff,String start,String end,boolean active,GeoPoint center) {
             this.name=name; this.freshRadius=freshRadius; this.dryRadius=dryRadius;
             this.cutoff=cutoff; this.start=start; this.end=end; this.active=active;
+            this.center=center;
         }
     }
 
@@ -65,9 +70,9 @@ public final class AdminStore {
         new Partner("S08","Tiệm Gạo Chợ Mới","Vị trí mẫu · An Khánh",false,PartnerStatus.APPROVED)
     ));
     public final List<Area> areas=new ArrayList<>(Arrays.asList(
-        new Area("Thảo Điền",4,8,"07:30","08:30","09:30",true),
-        new Area("An Khánh",5,8,"08:30","10:30","11:45",true),
-        new Area("Bình An",3,6,"07:30","08:30","09:30",false)
+        new Area("Thảo Điền",4,8,"07:30","08:30","09:30",true,THAO_DIEN),
+        new Area("An Khánh",5,8,"08:30","10:30","11:45",true,AN_KHANH),
+        new Area("Bình An",3,6,"07:30","08:30","09:30",false,BINH_AN)
     ));
     public final List<Alert> alerts=Arrays.asList(
         new Alert("CB103","Giá cá chẽm cao","Sạp Cá Anh Tư","Đơn giá cao hơn mức trung bình khu vực 18%.",18),
@@ -136,9 +141,13 @@ public final class AdminStore {
             }
             for(Alert alert:alerts) alertStates.put(alert.id,alert.reviewed);
             JSONArray areaList=new JSONArray();
-            for(Area area:areas) areaList.put(new JSONObject().put("name",area.name).put("fresh",area.freshRadius)
-                .put("dry",area.dryRadius).put("cutoff",area.cutoff).put("start",area.start)
-                .put("end",area.end).put("active",area.active));
+            for(Area area:areas) {
+                JSONObject entry=new JSONObject().put("name",area.name).put("fresh",area.freshRadius)
+                    .put("dry",area.dryRadius).put("cutoff",area.cutoff).put("start",area.start)
+                    .put("end",area.end).put("active",area.active);
+                if(area.center!=null) entry.put("lat",area.center.lat).put("lon",area.center.lon);
+                areaList.put(entry);
+            }
             state.put("partners",partnerStates).put("registered",registered).put("profiles",profiles)
                 .put("alerts",alertStates).put("areas",areaList);
             preferences.edit().putString(KEY,state.toString()).apply();
@@ -184,13 +193,24 @@ public final class AdminStore {
                 for(int i=0;i<areaList.length();i++) {
                     JSONObject area=areaList.getJSONObject(i);
                     saved.add(new Area(area.getString("name"),area.getInt("fresh"),area.getInt("dry"),
-                        area.getString("cutoff"),area.getString("start"),area.getString("end"),area.optBoolean("active")));
+                        area.getString("cutoff"),area.getString("start"),area.getString("end"),area.optBoolean("active"),
+                        areaCenter(area)));
                 }
                 areas.clear();
                 areas.addAll(saved);
             }
         } catch(JSONException error) {
             Log.w("GrocerGo","Could not restore admin demo data",error);
+        }
+    }
+
+    private static GeoPoint areaCenter(JSONObject saved) throws JSONException {
+        if(saved.has("lat") && saved.has("lon")) return new GeoPoint(saved.getDouble("lat"),saved.getDouble("lon"));
+        switch(searchKey(saved.getString("name"))) {
+            case "thao dien": return THAO_DIEN;
+            case "an khanh": return AN_KHANH;
+            case "binh an": return BINH_AN;
+            default: return null;
         }
     }
 

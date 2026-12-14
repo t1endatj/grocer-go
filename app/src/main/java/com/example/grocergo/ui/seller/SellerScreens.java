@@ -47,13 +47,13 @@ public final class SellerScreens {
         ui.hero(get(app.screen(),R.id.hero),"Gian hàng",shop,"Chuẩn bị các món được phân cho sạp.",R.drawable.ic_shop);
         LinearLayout items=get(app.screen(),R.id.items);
         for(Order order:orders.history()) {
+            if(order.stage()==Stage.PLACED) continue;
             List<Stop> stops=order.stops();
             for(int i=0;i<stops.size();i++) {
                 int index=i;
                 Stop stop=stops.get(i);
                 if(!stop.shop.equals(shop)) continue;
-                String status=order.stage()==Stage.PLACED?"Chờ phân đơn":stop.statusLabel();
-                ui.link(items,"Đơn "+order.code(),status+" · "+stop.lineIndexes().size()+" dòng món",
+                ui.link(items,"Đơn "+order.code(),stop.statusLabel()+" · "+stop.lineIndexes().size()+" dòng món",
                     R.drawable.ic_order,() -> app.openSellerStop(order.number(),index));
             }
         }
@@ -91,7 +91,7 @@ public final class SellerScreens {
         switch(stop.state()) {
             case PENDING:
                 if(order.stage()==Stage.PLACED) {
-                    ui.button(tools,"Bắt đầu phân đơn mẫu",() -> { orders.startDispatch(order); app.refresh(); });
+                    ui.note(ui.card(tools),"Đơn sẽ tự chuyển đến sạp sau khi hệ thống phân đơn.");
                 } else {
                     ui.note(ui.card(tools),"Kiểm tra danh sách món rồi nhận đơn để bắt đầu cân.");
                     ui.button(tools,"Nhận đơn",() -> { orders.acceptStop(order,index); app.refresh(); });
@@ -258,6 +258,8 @@ public final class SellerScreens {
         ui.divider(card);
         ui.price(card,"Hoa hồng",fee,false);
         if(refund>0) ui.price(card,"Khấu trừ hoàn tiền",refund,false);
-        ui.price(card,"Dự kiến chi trả",net,true);
+        ui.price(card,"Doanh thu sau khấu trừ",net,false);
+        DemoOrders.Payout payout=orders.payouts().get(seller);
+        ui.price(card,"Số dư chờ chi",payout==null?0:payout.balance(),true);
     }
 }

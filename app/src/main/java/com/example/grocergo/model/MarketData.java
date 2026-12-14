@@ -263,14 +263,17 @@ public final class MarketData {
         public final String[] scalePhotos;
         public final String[] assignedShops;
         public final boolean[] cancelledLines;
-        public boolean claimed, delivered, complaintPhoto;
+        public boolean claimed, delivered;
         public String complaint="", deliveryPhoto="", scheduledWindow="", customerPhone="";
-        public boolean customerCancelled, dispatchStarted, walletCharged;
+        public String complaintPhoto="", complainantPhone="";
+        public long dispatchAt, deliveryDeadline, deliveredAt;
+        public boolean customerCancelled, adminCancelled, dispatchStarted, walletCharged;
         public String dispatchDriver="", dispatchDriverId="";
         public boolean lockedPrices;
         public final Map<String,GeoPoint> shopPoints=new LinkedHashMap<>();
         public ComplaintStatus complaintStatus=ComplaintStatus.PENDING;
-        public int refundLine=-1, refundAmount;
+        public int complaintLine=-1, refundLine=-1, refundAmount;
+        public boolean refundSettled;
         public final Set<String> paidShops=new LinkedHashSet<>();
         public int driverRating;
         public String driverReview="";
@@ -319,7 +322,7 @@ public final class MarketData {
         public String paymentLabel() { return PAYMENT[payment]; }
         public String complaint() { return complaint; }
         public String complaintStatusLabel() { return complaintStatus.label; }
-        public boolean hasComplaintPhoto() { return complaintPhoto; }
+        public String complaintPhoto() { return complaintPhoto; }
         public int refundAmount() { return refundAmount; }
         public int commission(int goods) { return (int)(goods*(long)fees.commissionPercent/100); }
         public int shopRefund(String shop) {
@@ -332,6 +335,7 @@ public final class MarketData {
         public String code() { return "#DC"+number; }
         public String window() { return scheduledWindow.isEmpty()?"Ngày mai · "+SLOTS[slot]:scheduledWindow; }
         public boolean cancelledByCustomer() { return customerCancelled; }
+        public boolean cancelledByAdmin() { return adminCancelled; }
         public int pickedCount() { int n=0; for (Stop stop : stops) if (stop.state == StopState.PICKED) n++; return n; }
         public boolean allReady() { return !stops.isEmpty() && stops.stream().allMatch(Stop::isReady); }
         public boolean isReviewed() {
@@ -364,9 +368,22 @@ public final class MarketData {
         public boolean cancel() {
             if(stage()!=Stage.PLACED) return false;
             customerCancelled=true;
+            cancelLines();
+            return true;
+        }
+        public boolean isOverdue(long now) {
+            return deliveryDeadline>0 && now>deliveryDeadline && !delivered && stage()!=Stage.CANCELLED;
+        }
+        public boolean cancelOverdue(long now) {
+            if(!isOverdue(now)) return false;
+            adminCancelled=true;
+            claimed=false;
+            cancelLines();
+            return true;
+        }
+        private void cancelLines() {
             Arrays.fill(cancelledLines,true);
             rebuildStops();
-            return true;
         }
         public void dispatch() {
             dispatchStarted=true;
@@ -405,7 +422,12 @@ public final class MarketData {
             if(claimed && !delivered && stop>=0 && nextPickup()==stop && stops.get(stop).state==StopState.READY)
                 stops.get(stop).state=StopState.PICKED;
         }
-        public void finishDelivery() { if(stage()==Stage.DELIVERING && !deliveryPhoto.isEmpty()) delivered=true; }
+        public boolean finishDelivery(long now) {
+            if(stage()!=Stage.DELIVERING || deliveryPhoto.isEmpty()) return false;
+            delivered=true;
+            deliveredAt=now;
+            return true;
+        }
         public int actual(int line) {
             return actualPrices[line]>0?actualPrices[line]:expectedPrice(line,weights[line]);
         }

@@ -23,6 +23,7 @@ import static com.example.grocergo.model.MarketData.*;
 
 // quản lý giỏ hàng, địa chỉ, danh mục và ví mẫu trên thiết bị
 public final class DemoStore {
+    private static final long DISPATCH_DELAY_MS=15_000L;
     private final SharedPreferences preferences;
     final AdminStore admin;
     private final DemoAccounts accounts;
@@ -45,6 +46,7 @@ public final class DemoStore {
         orders=new DemoOrders(accounts,this::save);
         defaults();
         restore();
+        if(orders.startSampleComplaintWindow(System.currentTimeMillis())) save();
     }
 
     private void defaults() {
@@ -111,9 +113,15 @@ public final class DemoStore {
     }
 
     public boolean hasValidDelivery(long now) {
-        if(deliveryDay!=deliveryDay(now)) return false;
-        return deliverySlots().stream().anyMatch(slot -> slot.label.equals(deliveryWindow)
-            && slot.available(deliveryDay,now));
+        return selectedSlot(now)!=null;
+    }
+
+    private DeliveryWindows.Slot selectedSlot(long now) {
+        if(deliveryDay!=deliveryDay(now)) return null;
+        for(DeliveryWindows.Slot slot:deliverySlots()) {
+            if(slot.label.equals(deliveryWindow) && slot.available(deliveryDay,now)) return slot;
+        }
+        return null;
     }
 
     public void chooseDelivery(long day,String window) {
@@ -187,23 +195,28 @@ public final class DemoStore {
         AdminStore.Partner partner=admin.partner(listing.shop);
         if(!listing.available || listing.price<=0 || partner==null || partner.driver
                 || partner.status!=AdminStore.PartnerStatus.APPROVED) return false;
-        if(listing.department==2) return true;
-        if((listing.areas & DemoOffers.area(delivery))==0) return false;
         AdminStore.Area area=deliveryArea(delivery);
-        return area!=null && area.active && distance(listing,delivery)<=area.freshRadius;
+        if(area==null || !area.active) return false;
+        boolean dry=listing.department==2;
+        if(!dry && (listing.areas & DemoOffers.area(delivery))==0) return false;
+        int limit=dry?area.dryRadius:area.freshRadius;
+        GeoPoint point=deliveryPoint(delivery);
+        return point.distanceTo(area.center)<=limit && point.distanceTo(DemoOffers.shopPoint(partner))<=limit;
     }
 
     private AdminStore.Area deliveryArea(Address delivery) {
         GeoPoint point=deliveryPoint(delivery);
-        GeoPoint closest=THAO_DIEN;
-        String name="thao dien";
-        if(point.distanceTo(AN_KHANH)<point.distanceTo(closest)) {
-            closest=AN_KHANH;
-            name="an khanh";
+        AdminStore.Area closest=null;
+        double nearest=Double.POSITIVE_INFINITY;
+        for(AdminStore.Area area:admin.areas) {
+            if(area.center==null) continue;
+            double distance=point.distanceTo(area.center);
+            if(distance<nearest) {
+                closest=area;
+                nearest=distance;
+            }
         }
-        if(point.distanceTo(BINH_AN)<point.distanceTo(closest)) name="binh an";
-        for(AdminStore.Area area:admin.areas) if(searchKey(area.name).equals(name)) return area;
-        return null;
+        return closest;
     }
 
     private GeoPoint deliveryPoint(Address delivery) {
@@ -310,10 +323,13 @@ public final class DemoStore {
 
     // tính số dư khả dụng từ tiền nạp, tiền tạm giữ và các đơn đã giao
     public int walletBalance() {
-        long balance=500000L+walletTopUps.getOrDefault(accounts.phone(),0);
+        String customer=accounts.phone();
+        long balance=500000L+walletTopUps.getOrDefault(customer,0);
         for(Order order:orders.history()) {
-            if(!order.walletCharged || !order.customerPhone.equals(accounts.phone()) || order.stage()==Stage.CANCELLED) continue;
-            balance-=order.isDelivered()?order.total()-order.refundAmount():order.hold();
+            if(order.walletCharged && order.customerPhone.equals(customer) && order.stage()!=Stage.CANCELLED)
+                balance-=order.isDelivered()?order.total()-order.refundAmount():order.hold();
+            else if(!order.walletCharged && !customer.isEmpty() && order.complainantPhone.equals(customer))
+                balance+=order.refundAmount();
         }
         return (int)Math.max(0,balance);
     }
@@ -485,11 +501,15 @@ public final class DemoStore {
     // chốt các dòng đã chọn và giữ lại các dòng chưa chọn trong giỏ
     public Order placeOrder() {
         refreshCartPrices();
+        long now=System.currentTimeMillis();
         List<Line> selected=selectedCartLines();
-        if(!canCheckout() || !hasValidDelivery(System.currentTimeMillis())) return null;
+        DeliveryWindows.Slot slot=selectedSlot(now);
+        if(!canCheckout() || slot==null) return null;
         Order order=planOrder(selected);
         if(walletBalance()<order.hold()) return null;
         order.scheduledWindow=DeliveryWindows.label(deliveryDay)+" · "+deliveryWindow;
+        order.deliveryDeadline=slot.deadline(deliveryDay);
+        order.dispatchAt=now+DISPATCH_DELAY_MS;
         order.walletCharged=true;
         order.customerPhone=accounts.phone();
         orders.add(order);

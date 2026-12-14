@@ -6,6 +6,8 @@ import android.content.SharedPreferences;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -83,6 +85,11 @@ public final class MainActivity extends Activity {
     private Page cartBack=Page.SHOP, ordersBack=Page.SHOP, walletBack=Page.ACCOUNT, introBack=Page.LOGIN, addressBack=Page.ACCOUNT;
     private int orderId, stopIndex;
     private OrderPhotoPicker photoPicker;
+    private final Handler orderTimer=new Handler(Looper.getMainLooper());
+    private final Runnable dispatchPending=() -> {
+        if(orderData.dispatchDue(System.currentTimeMillis()) && showsOrderQueue()) refresh();
+        scheduleDispatch();
+    };
     private String otpPhone="";
     private Bundle registrationDraft;
     private SharedPreferences preferences;
@@ -140,6 +147,7 @@ public final class MainActivity extends Activity {
         if(state!=null) shopScreen.restoreState(state);
         cartScreen=new CartScreen(ui,data,this);
         orderScreens=new OrderScreens(ui,data,this);
+        if(state!=null) orderScreens.restoreComplaintDraft(state.getBundle("complaintDraft"));
         accountScreens=new AccountScreens(ui,data,this);
         authScreens=new AuthScreens(this,ui,accounts);
         registrationScreen=new RegistrationScreen(this,ui,accounts);
@@ -193,6 +201,7 @@ public final class MainActivity extends Activity {
         shopScreen.saveState(state);
         state.putInt("order",orderId); state.putInt("stop",stopIndex);
         photoPicker.saveState(state);
+        state.putBundle("complaintDraft",orderScreens.complaintDraft());
         state.putInt("orderFilter",orderScreens.orderFilter());
         state.putInt("address",accountScreens.editingAddress()); state.putInt("listing",sellerScreens.editingListing());
         state.putString("otpPhone",otpPhone);
@@ -200,6 +209,28 @@ public final class MainActivity extends Activity {
         state.putString("cartBack",cartBack.name()); state.putString("ordersBack",ordersBack.name());
         state.putString("walletBack",walletBack.name()); state.putString("introBack",introBack.name());
         state.putString("addressBack",addressBack.name());
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        dispatchPending.run();
+    }
+
+    @Override protected void onStop() {
+        orderTimer.removeCallbacks(dispatchPending);
+        super.onStop();
+    }
+
+    private void scheduleDispatch() {
+        orderTimer.removeCallbacks(dispatchPending);
+        long next=orderData.nextDispatchAt();
+        if(next!=Long.MAX_VALUE)
+            orderTimer.postDelayed(dispatchPending,Math.max(0,next-System.currentTimeMillis()));
+    }
+
+    private boolean showsOrderQueue() {
+        return page==Page.TRACKING || page==Page.ORDERS || page==Page.SELLER
+            || page==Page.SELLER_DETAIL || page==Page.ADMIN_ORDERS;
     }
 
     public void render(int scrollY) {
@@ -395,6 +426,7 @@ public final class MainActivity extends Activity {
         accounts.logout();
         otpPhone="";
         registrationDraft=null;
+        orderScreens.restoreComplaintDraft(null);
         navigate(Page.LOGIN);
     }
     public boolean addToCart(int id,int quantity,String note) {
@@ -408,8 +440,10 @@ public final class MainActivity extends Activity {
         orderScreens.setOrderFilter(0);
         ordersBack=Page.SHOP;
         openOrder(order.number,Page.TRACKING);
+        scheduleDispatch();
     }
-    public void chooseDeliveryPhoto() { photoPicker.choose(orderId,-1); }
+    public void chooseDeliveryPhoto() { photoPicker.choose(orderId,OrderPhotoPicker.HANDOFF); }
+    public void chooseComplaintPhoto() { photoPicker.choose(orderId,OrderPhotoPicker.COMPLAINT); }
     public void chooseScalePhoto(int line) { photoPicker.choose(orderId,line); }
 
     @Override @SuppressWarnings("deprecation")
@@ -417,7 +451,8 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request,result,response);
         OrderPhotoPicker.Photo photo=photoPicker.readResult(request,result,response,this::canAttachPhoto);
         if(photo==null) return;
-        orderData.attachOrderPhoto(order(),photo.line,photo.source);
+        if(photo.line==OrderPhotoPicker.COMPLAINT) orderScreens.setComplaintPhoto(order(),photo.source);
+        else orderData.attachOrderPhoto(order(),photo.line,photo.source);
         refresh();
     }
 
@@ -425,7 +460,10 @@ public final class MainActivity extends Activity {
     private boolean canAttachPhoto(int targetOrder,int line) {
         if(targetOrder!=orderId) return false;
         Order order=order();
-        if(line<0) return page==Page.DRIVER_HANDOFF && order.stage()==Stage.DELIVERING;
+        if(order.number()!=targetOrder) return false;
+        if(line==OrderPhotoPicker.COMPLAINT)
+            return page==Page.COMPLAINT && orderData.canSubmitComplaint(order,System.currentTimeMillis());
+        if(line==OrderPhotoPicker.HANDOFF) return page==Page.DRIVER_HANDOFF && order.stage()==Stage.DELIVERING;
         if(page!=Page.SELLER_WEIGH || stopIndex<0 || stopIndex>=order.stops.size()) return false;
         Stop stop=order.stops.get(stopIndex);
         return stop.state==StopState.ACCEPTED && stop.lines.contains(line);

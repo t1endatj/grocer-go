@@ -2,6 +2,7 @@ package com.example.grocergo.ui.customer;
 
 import android.app.Dialog;
 import android.graphics.Color;
+import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -23,7 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntConsumer;
-import java.util.function.IntSupplier;
 import static com.example.grocergo.util.Formatters.money;
 import static com.example.grocergo.util.Formatters.weight;
 
@@ -45,6 +45,7 @@ public final class OrderScreens {
     private final DemoOrders orders;
     private final MainActivity app;
     private int orderFilter;
+    private Bundle complaintDraft;
 
     public OrderScreens(MarketViews ui,DemoStore data,MainActivity app) {
         this.ui=ui;
@@ -104,6 +105,8 @@ public final class OrderScreens {
         LinearLayout progress=get(app.screen(),R.id.progress);
         int current=trackingStep(order,stage);
         String detail=order.cancelledByCustomer()?"Bạn đã hủy trước khi đơn được phân sạp.":
+            order.cancelledByAdmin()?"Quản trị viên đã hủy đơn quá giờ giao. Khoản tạm giữ đã trả về ví.":
+            stage==Stage.PLACED?"Đơn sẽ tự phân sạp sau 15 giây. Bạn có thể hủy trong lúc chờ.":
             awaiting?"Các sạp đã cân và chuẩn bị xong tất cả món.":stage.detail();
         ui.hero(progress,"Đơn mẫu "+order.code(),stage==Stage.CANCELLED?"Hủy":TRACKING_STEPS[current],
             detail,R.drawable.market_basket);
@@ -163,7 +166,8 @@ public final class OrderScreens {
         LinearLayout tools=get(app.screen(),R.id.tools);
         if(order.isDelivered()) {
             ui.link(tools,"Biên nhận","Tiền hàng sau cân, phí giao và khoản tạm giữ",R.drawable.ic_order,() -> app.navigate(RECEIPT));
-            ui.link(tools,"Khiếu nại","Gửi thông tin và ảnh mẫu khi có vấn đề",R.drawable.ic_chat,() -> app.navigate(COMPLAINT));
+            ui.link(tools,"Khiếu nại",order.complaint().isEmpty()?"Gửi lý do và ảnh trong 2 giờ sau khi nhận":
+                "Xem yêu cầu đã gửi",R.drawable.ic_chat,() -> app.navigate(COMPLAINT));
             ui.link(tools,order.isReviewed()?"Xem đánh giá":"Đánh giá","Chấm điểm từng sạp và tài xế",
                 R.drawable.ic_star,() -> app.navigate(REVIEW));
         } else if(stage==Stage.PLACED && orders.canCancelOrder(order)) {
@@ -218,15 +222,16 @@ public final class OrderScreens {
 
     private void showDroppedItems(LinearLayout items,Order order) {
         LinearLayout dropped=null;
+        boolean cancelled=order.cancelledByCustomer() || order.cancelledByAdmin();
         for(int i=0;i<order.lineCount();i++) {
             if(!order.isCancelledLine(i)) continue;
             if(dropped==null) {
                 dropped=ui.card(items);
-                ui.title(dropped,order.cancelledByCustomer()?"Món trong đơn đã hủy":"Món đã bỏ");
+                ui.title(dropped,cancelled?"Món trong đơn đã hủy":"Món đã bỏ");
             }
             Line line=order.line(i);
             ui.body(dropped,line.product().name+" · "+line.describe(0));
-            if(!order.cancelledByCustomer())
+            if(!cancelled)
                 ui.note(dropped,order.assignedShop(i).isEmpty()?"Không ghép được vào 3 điểm lấy.":"Gian hàng hết món.");
         }
     }
@@ -391,27 +396,76 @@ public final class OrderScreens {
         add.setText(selected.isEmpty()?"Thêm vào giỏ":"Thêm "+selected.size()+" món vào giỏ");
     }
 
+    public Bundle complaintDraft() { return complaintDraft; }
+    public void restoreComplaintDraft(Bundle draft) { complaintDraft=draft; }
+    public void setComplaintPhoto(Order order,String source) { draftFor(order).putString("photo",source); }
+
+    private Bundle draftFor(Order order) {
+        if(complaintDraft==null || complaintDraft.getInt("order")!=order.number()) {
+            complaintDraft=new Bundle();
+            complaintDraft.putInt("order",order.number());
+        }
+        return complaintDraft;
+    }
+
     public void showComplaint(Order order) {
-        ui.hero(get(app.screen(),R.id.hero),"Đơn "+order.code(),order.complaint().isEmpty()?"Báo vấn đề về đơn":"Đã gửi khiếu nại",
-            order.complaint().isEmpty()?"Gửi trong 2 giờ kể từ khi nhận hàng.":order.complaintStatusLabel(),R.drawable.ic_chat);
+        boolean submitted=!order.complaint().isEmpty();
+        ui.hero(get(app.screen(),R.id.hero),"Đơn "+order.code(),submitted?"Đã gửi khiếu nại":"Báo vấn đề về đơn",
+            submitted?order.complaintStatusLabel():"Gửi trong 2 giờ kể từ khi nhận hàng.",R.drawable.ic_chat);
         LinearLayout card=ui.card(get(app.screen(),R.id.items));
-        if(!order.complaint().isEmpty()) {
+        if(submitted) {
+            if(order.complaintLine>=0 && order.complaintLine<order.lineCount()) ui.food(card,order.line(order.complaintLine));
             ui.body(card,order.complaint());
-            if(order.hasComplaintPhoto()) ui.badge(card,"Có ảnh mẫu");
+            OrderPhotos.show(ui,card,order.complaintPhoto(),"Ảnh khiếu nại");
             if(order.refundAmount()>0) ui.price(card,"Khoản hoàn đã duyệt",order.refundAmount(),true);
             return;
         }
+        if(!orders.canSubmitComplaint(order,System.currentTimeMillis())) {
+            ui.note(card,order.deliveredAt>0?"Đơn đã qua thời hạn gửi khiếu nại hoặc không thuộc tài khoản này.":
+                "Đơn chưa có thời điểm bàn giao để mở khiếu nại.");
+            return;
+        }
+        complaintForm(card,order,draftFor(order));
+    }
+
+    private void complaintForm(LinearLayout card,Order order,Bundle draft) {
+        List<Integer> lines=new ArrayList<>();
+        List<String> labels=new ArrayList<>();
+        for(int i=0;i<order.lineCount();i++) if(!order.isCancelledLine(i)) {
+            lines.add(i);
+            labels.add(order.line(i).product().name+" · "+order.assignedShop(i));
+        }
+        if(lines.isEmpty()) return;
+        if(lines.size()==1) draft.putInt("line",lines.get(0));
         String[] reasons={"Thiếu món","Sai món","Dập nát"};
-        Field note=ui.field(card,"Mô tả","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE,160,true);
-        boolean[] photo={false};
-        IntSupplier reason=ui.choiceButton(card,"Vấn đề",reasons,0);
-        ui.photoButton(card,"ảnh mẫu",false,attached -> photo[0]=attached);
-        Button send=ui.button(card,"Gửi khiếu nại mẫu",() -> {
-            orders.submitComplaint(order,reasons[reason.getAsInt()]+" · "+note.value(),photo[0]);
+        Button item=ui.button(card,"Chọn món cần khiếu nại",() -> {},true);
+        Button reason=ui.button(card,"Chọn lý do",() -> {},true);
+        Field note=ui.field(card,"Mô tả",draft.getString("note",""),
+            InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE,160,true);
+        String source=draft.getString("photo","");
+        ui.title(card,"Ảnh minh chứng");
+        ui.button(card,source.isEmpty()?"Chụp hoặc chọn ảnh":"Đổi ảnh",app::chooseComplaintPhoto,true);
+        boolean[] readable={false};
+        Button send=ui.button(app.actionFooter(),"Gửi khiếu nại",() -> {
+            int selectedReason=draft.getInt("reason",-1);
+            if(selectedReason>=0 && orders.submitComplaint(order,draft.getInt("line",-1),
+                    reasons[selectedReason]+" · "+note.value(),source,System.currentTimeMillis())) complaintDraft=null;
             app.refresh();
         });
-        send.setEnabled(false);
-        ui.watch(note.entry,v -> send.setEnabled(!note.value().isEmpty()));
+        Runnable update=() -> {
+            int selected=lines.indexOf(draft.getInt("line",-1));
+            int selectedReason=draft.getInt("reason",-1);
+            item.setText(selected<0?"Chọn món cần khiếu nại":labels.get(selected));
+            reason.setText(selectedReason<0?"Chọn lý do":reasons[selectedReason]);
+            send.setEnabled(selected>=0 && selectedReason>=0 && !note.value().isEmpty() && readable[0]);
+        };
+        item.setOnClickListener(v -> ui.pick("Món gặp vấn đề",labels.toArray(new String[0]),
+            lines.indexOf(draft.getInt("line",-1)),index -> { draft.putInt("line",lines.get(index)); update.run(); }));
+        reason.setOnClickListener(v -> ui.pick("Lý do khiếu nại",reasons,draft.getInt("reason",-1),
+            index -> { draft.putInt("reason",index); update.run(); }));
+        ui.watch(note.entry,value -> { draft.putString("note",value); update.run(); });
+        OrderPhotos.show(ui,card,source,"Ảnh khiếu nại",ok -> { readable[0]=ok; update.run(); });
+        update.run();
     }
 
     public void showReview(Order order) {

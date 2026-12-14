@@ -2,9 +2,12 @@ package com.example.grocergo.data;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONException;
+import com.example.grocergo.service.WalletComplaintService;
 import static com.example.grocergo.model.MarketData.*;
 
 // xử lý vòng đời đơn mẫu và lưu các thay đổi của đơn
@@ -51,10 +54,24 @@ public final class DemoOrders {
         persist.run();
     }
 
-    public void startDispatch(Order order) {
-        if(order.stage()!=Stage.PLACED) return;
-        order.dispatch();
-        persist.run();
+    public boolean dispatchDue(long now) {
+        boolean changed=false;
+        for(Order order:orders) {
+            if(order.stage()!=Stage.PLACED || now<order.dispatchAt || order.isOverdue(now)) continue;
+            order.dispatch();
+            changed=true;
+        }
+        if(changed) persist.run();
+        return changed;
+    }
+
+    public long nextDispatchAt() {
+        long next=Long.MAX_VALUE;
+        long now=System.currentTimeMillis();
+        for(Order order:orders) {
+            if(order.stage()==Stage.PLACED && !order.isOverdue(now)) next=Math.min(next,order.dispatchAt);
+        }
+        return next;
     }
 
     // chỉ cho chủ đơn hủy khi đơn chưa bắt đầu phân sạp
@@ -66,6 +83,12 @@ public final class DemoOrders {
 
     public boolean canCancelOrder(Order order) {
         return order.stage()==Stage.PLACED && order.customerPhone.equals(accounts.phone());
+    }
+
+    public boolean cancelOverdue(Order order,long now) {
+        if(!accounts.isAdmin() || !orders.contains(order) || !order.cancelOverdue(now)) return false;
+        persist.run();
+        return true;
     }
 
     public void fillSampleMeasurements(Order order,int stop) {
@@ -133,15 +156,99 @@ public final class DemoOrders {
     }
 
     public void finishTrip(Order order) {
-        if(!isCurrentDriver(order)) return;
-        order.finishDelivery();
-        persist.run();
+        if(isCurrentDriver(order) && order.finishDelivery(System.currentTimeMillis())) persist.run();
     }
 
-    public void submitComplaint(Order order,String description,boolean hasPhoto) {
-        order.complaint=description;
-        order.complaintPhoto=hasPhoto;
+    boolean startSampleComplaintWindow(long now) {
+        for(Order order:orders) {
+            if(order.number!=1000 || !order.isDelivered() || order.deliveredAt>0) continue;
+            order.deliveredAt=now;
+            return true;
+        }
+        return false;
+    }
+
+    public boolean canSubmitComplaint(Order order,long now) {
+        return accounts.isSignedIn() && accounts.role()==DemoAccounts.Role.CUSTOMER
+            && orders.contains(order) && order.isDelivered() && order.complaint.isEmpty()
+            && (!order.walletCharged || order.customerPhone.equals(accounts.phone()))
+            && WalletComplaintService.canSubmitComplaint(order.deliveredAt,now);
+    }
+
+    public boolean submitComplaint(Order order,int line,String description,String photo,long now) {
+        if(!canSubmitComplaint(order,now) || !isRefundableLine(order,line)
+                || description.trim().isEmpty() || photo.trim().isEmpty()) return false;
+        order.complaint=description.trim();
+        order.complaintPhoto=photo;
+        order.complaintLine=line;
+        order.complainantPhone=accounts.phone();
         persist.run();
+        return true;
+    }
+
+    public boolean resolveComplaint(Order order,int line,boolean approve) {
+        if(!accounts.isAdmin() || !orders.contains(order) || !order.isDelivered() || order.complaint.isEmpty()
+                || order.complaintStatus!=ComplaintStatus.PENDING) return false;
+        if(approve) {
+            if(!isRefundableLine(order,line) || (order.complaintLine>=0 && order.complaintLine!=line)) return false;
+            order.refundLine=line;
+            order.refundAmount=order.actual(line);
+        }
+        order.complaintStatus=approve?ComplaintStatus.APPROVED:ComplaintStatus.REJECTED;
+        persist.run();
+        return true;
+    }
+
+    private boolean isRefundableLine(Order order,int line) {
+        return line>=0 && line<order.lineCount() && !order.isCancelledLine(line) && order.actual(line)>0;
+    }
+
+    public static final class Payout {
+        private final List<Order> pending=new ArrayList<>();
+        private final List<Order> refunds=new ArrayList<>();
+        private int gross,fee,refund,paid;
+
+        public int pendingCount() { return pending.size(); }
+        public int paidCount() { return paid; }
+        public int gross() { return gross; }
+        public int fee() { return fee; }
+        public int refund() { return refund; }
+        public int balance() { return gross-fee-refund; }
+        public boolean canPay() { return !pending.isEmpty() && balance()>=0; }
+    }
+
+    // giữ khoản khấu trừ trong số dư chờ chi kể cả khi đơn gốc đã được chi trả
+    public Map<String,Payout> payouts() {
+        Map<String,Payout> summaries=new LinkedHashMap<>();
+        for(Order order:orders) if(order.isDelivered()) {
+            for(Stop stop:order.stops()) {
+                Payout summary=summaries.computeIfAbsent(stop.shop,shop -> new Payout());
+                if(order.paidShops.contains(stop.shop)) summary.paid++;
+                else {
+                    summary.pending.add(order);
+                    int goods=0;
+                    for(int line:stop.lineIndexes()) goods+=order.actual(line);
+                    summary.gross+=goods;
+                    summary.fee+=order.commission(goods);
+                }
+                int refund=order.shopRefund(stop.shop);
+                if(refund>0 && !order.refundSettled) {
+                    summary.refunds.add(order);
+                    summary.refund+=refund;
+                }
+            }
+        }
+        return summaries;
+    }
+
+    public boolean recordPayout(String shop) {
+        if(!accounts.isAdmin()) return false;
+        Payout summary=payouts().get(shop);
+        if(summary==null || !summary.canPay()) return false;
+        for(Order order:summary.pending) order.paidShops.add(shop);
+        for(Order order:summary.refunds) order.refundSettled=true;
+        persist.run();
+        return true;
     }
 
     // chỉ lưu đánh giá một lần khi đơn đã giao và điểm từng bên hợp lệ

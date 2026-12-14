@@ -178,9 +178,6 @@ public final class MarketViews {
         }));
         return () -> selected[0];
     }
-    public void photoButton(LinearLayout target,String label,boolean attached,Consumer<Boolean> onChange) {
-        toggleButton(target,attached,"Bỏ "+label,"Đính kèm "+label,onChange);
-    }
     public void toggleButton(LinearLayout target,boolean selected,String onLabel,String offLabel,Consumer<Boolean> onChange) {
         Button button=addButton(target,selected?onLabel:offLabel,true);
         button.setSelected(selected);

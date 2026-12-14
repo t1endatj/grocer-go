@@ -12,8 +12,9 @@ import com.example.grocergo.ui.common.MarketViews;
 import java.io.IOException;
 import java.util.function.BiPredicate;
 
-// mở máy ảnh hoặc thư viện để đính kèm ảnh cân và ảnh bàn giao
+// mở máy ảnh hoặc thư viện để đính kèm ảnh liên quan đến đơn
 public final class OrderPhotoPicker {
+    public static final int HANDOFF=-1, COMPLAINT=-2;
     private static final int PICK_ORDER_PHOTO=31;
     private static final int TAKE_ORDER_PHOTO=32;
     private static final int READ=Intent.FLAG_GRANT_READ_URI_PERMISSION;
@@ -53,7 +54,8 @@ public final class OrderPhotoPicker {
     }
 
     public void choose(int orderNumber,int lineIndex) {
-        ui.pick(lineIndex<0?"Ảnh bàn giao":"Ảnh đồng hồ cân",new String[]{"Chụp ảnh","Chọn ảnh trên máy"},-1,
+        String title=lineIndex==COMPLAINT?"Ảnh khiếu nại":lineIndex==HANDOFF?"Ảnh bàn giao":"Ảnh đồng hồ cân";
+        ui.pick(title,new String[]{"Chụp ảnh","Chọn ảnh trên máy"},-1,
             option -> openSource(orderNumber,lineIndex,option==0));
     }
 
