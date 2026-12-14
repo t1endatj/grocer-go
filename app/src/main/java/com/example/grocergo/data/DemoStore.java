@@ -295,15 +295,16 @@ public final class DemoStore {
         return nearest;
     }
 
-    public void reportOutOfStock(Order order,int stop,int line) {
-        if(!order.canReportStock(stop,line)) return;
+    public List<String> reportOutOfStock(Order order,int stop,int line) {
+        if(!order.canReportStock(stop,line)) return Collections.emptyList();
         Set<String> remaining=new LinkedHashSet<>();
         for(Stop entry:order.stops()) if(entry.lines.size()>1 || !entry.lines.contains(line)) remaining.add(entry.shop);
         Listing replacement=chooseOffer(order.line(line),order.address(),remaining,remaining.size()>=3?remaining:null,
             order.assignedShop(line));
-        order.reportStock(stop,line,replacement==null?"":shopName(replacement),replacement==null?0:replacement.price,
+        List<String> clearedPhotos=order.reportStock(stop,line,replacement==null?"":shopName(replacement),replacement==null?0:replacement.price,
             replacement==null?null:DemoOffers.shopPoint(admin.partner(replacement.shop)));
         save();
+        return clearedPhotos;
     }
 
     public int estimatedPrice(int productId) {

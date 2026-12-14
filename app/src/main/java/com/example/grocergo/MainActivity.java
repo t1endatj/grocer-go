@@ -18,6 +18,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
+import com.example.grocergo.service.ImageCategory;
+import com.example.grocergo.service.ImageUploadService;
+import com.example.grocergo.service.LocalImageStorageProvider;
 import com.example.grocergo.ui.common.OrderPhotoPicker;
 import com.example.grocergo.ui.customer.AccountScreens;
 import com.example.grocergo.ui.auth.RegistrationScreen;
@@ -27,6 +30,10 @@ import com.example.grocergo.ui.customer.OrderScreens;
 import com.example.grocergo.ui.seller.SellerScreens;
 import com.example.grocergo.ui.customer.ShopScreen;
 import com.example.grocergo.ui.customer.WelcomeScreen;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 import com.example.grocergo.data.AdminStore;
 import com.example.grocergo.data.DemoStore;
@@ -83,7 +90,9 @@ public final class MainActivity extends Activity {
     private View screen;
     private Page page;
     private Page cartBack=Page.SHOP, ordersBack=Page.SHOP, walletBack=Page.ACCOUNT, introBack=Page.LOGIN, addressBack=Page.ACCOUNT;
+    private static final long ORPHAN_PHOTO_MIN_AGE_MS=5L*60L*1000L;
     private int orderId, stopIndex;
+    private ImageUploadService imageUploadService;
     private OrderPhotoPicker photoPicker;
     private final Handler orderTimer=new Handler(Looper.getMainLooper());
     private final Runnable dispatchPending=() -> {
@@ -135,8 +144,10 @@ public final class MainActivity extends Activity {
         root.setSaveFromParentEnabled(false);
         prepareInsets(root);
         ui=new MarketViews(this);
-        photoPicker=new OrderPhotoPicker(this,ui);
+        imageUploadService=new ImageUploadService(this,new LocalImageStorageProvider(this));
+        photoPicker=new OrderPhotoPicker(this,ui,imageUploadService);
         if(state!=null) photoPicker.restoreState(state);
+        imageUploadService.cleanupUnreferencedAsync(orderData.referencedPhotoPaths(),ORPHAN_PHOTO_MIN_AGE_MS);
         host=findViewById(R.id.screen_host);
         footer=findViewById(R.id.app_footer);
         header=findViewById(R.id.app_header);
@@ -442,31 +453,91 @@ public final class MainActivity extends Activity {
         openOrder(order.number,Page.TRACKING);
         scheduleDispatch();
     }
-    public void chooseDeliveryPhoto() { photoPicker.choose(orderId,OrderPhotoPicker.HANDOFF); }
-    public void chooseComplaintPhoto() { photoPicker.choose(orderId,OrderPhotoPicker.COMPLAINT); }
-    public void chooseScalePhoto(int line) { photoPicker.choose(orderId,line); }
+    public ImageUploadService imageUploadService() { return imageUploadService; }
+    public void chooseDeliveryPhoto() { chooseHandoverPhotos(false); }
+    public void chooseHandoverPhotos(boolean replaceExisting) {
+        Order current=order();
+        int remaining=current.photos().remainingSlots(ImageCategory.HANDOVER,-1,replaceExisting);
+        if(remaining<=0) {
+            Toast.makeText(this,"Đơn này đã đạt tối đa "+ImageCategory.HANDOVER.maxCount()+" ảnh bàn giao.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        photoPicker.chooseHandoverPhotos(current.number(),remaining,replaceExisting);
+    }
+    public void chooseScalePhoto(int line) { chooseScalePhotos(line,false); }
+    public void chooseScalePhotos(int line,boolean replaceExisting) {
+        Order current=order();
+        int remaining=current.photos().remainingSlots(ImageCategory.SCALE,line,replaceExisting);
+        if(remaining<=0) {
+            Toast.makeText(this,"Món này đã đạt tối đa "+ImageCategory.SCALE.maxCount()+" ảnh đồng hồ cân.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        photoPicker.chooseScalePhotos(current.number(),stopIndex,line,remaining,replaceExisting);
+    }
+    public void chooseComplaintPhoto() { chooseComplaintPhotos(false); }
+    public void chooseComplaintPhotos(boolean replaceExisting) {
+        Order current=order();
+        int remaining=current.photos().remainingSlots(ImageCategory.COMPLAINT,-1,replaceExisting);
+        if(remaining<=0) {
+            Toast.makeText(this,"Khiếu nại đã đạt tối đa "+ImageCategory.COMPLAINT.maxCount()+" ảnh bằng chứng.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        photoPicker.chooseComplaintPhotos(current.number(),remaining,replaceExisting);
+    }
+    public void reportOutOfStock(Order order,int stop,int line) {
+        List<String> clearedPhotos=data.reportOutOfStock(order,stop,line);
+        imageUploadService.deleteReplacedIfUnusedAsync(clearedPhotos,orderData.referencedPhotoPaths());
+    }
 
     @Override @SuppressWarnings("deprecation")
     protected void onActivityResult(int request,int result,Intent response) {
         super.onActivityResult(request,result,response);
-        OrderPhotoPicker.Photo photo=photoPicker.readResult(request,result,response,this::canAttachPhoto);
-        if(photo==null) return;
-        if(photo.line==OrderPhotoPicker.COMPLAINT) orderScreens.setComplaintPhoto(order(),photo.source);
-        else orderData.attachOrderPhoto(order(),photo.line,photo.source);
+        photoPicker.handleActivityResult(request,result,response,this::existingPathsForRequest,this::onPhotosProcessed);
+    }
+
+    private Set<String> existingPathsForRequest(OrderPhotoPicker.PickRequest request) {
+        Order target=orderData.findExact(request.orderNumber);
+        if(target==null) return Collections.emptySet();
+        return new LinkedHashSet<>(target.photos().photosFor(request.category,request.lineIndex));
+    }
+
+    // gắn ảnh vào đúng đơn và nhóm ban đầu; nếu người dùng đã chuyển màn hình thì dọn ngay file tạm mới lưu
+    private void onPhotosProcessed(OrderPhotoPicker.PickRequest request,ImageUploadService.BatchUploadResult batch) {
+        if(!batch.hasSaved()) {
+            Toast.makeText(this,batch.summaryMessage(),Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Order target=orderData.findExact(request.orderNumber);
+        if(target==null || !canAttachRequest(request,target)) {
+            imageUploadService.deleteStoredImages(batch.savedPaths());
+            Toast.makeText(this,"Đã hủy đính kèm ảnh do trạng thái màn hình đã thay đổi.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        List<String> replaced=orderData.attachPhotos(target,request.category,request.lineIndex,
+            batch.savedPaths(),request.replaceExisting);
+        imageUploadService.deleteReplacedIfUnusedAsync(replaced,orderData.referencedPhotoPaths());
+        if(batch.hasIssues() || batch.savedPaths().size()>1) {
+            Toast.makeText(this,batch.summaryMessage(),Toast.LENGTH_SHORT).show();
+        }
         refresh();
     }
 
-    // chỉ nhận ảnh khi đơn và bước xử lý vẫn khớp với yêu cầu đã mở
-    private boolean canAttachPhoto(int targetOrder,int line) {
-        if(targetOrder!=orderId) return false;
-        Order order=order();
-        if(order.number()!=targetOrder) return false;
-        if(line==OrderPhotoPicker.COMPLAINT)
-            return page==Page.COMPLAINT && orderData.canSubmitComplaint(order,System.currentTimeMillis());
-        if(line==OrderPhotoPicker.HANDOFF) return page==Page.DRIVER_HANDOFF && order.stage()==Stage.DELIVERING;
-        if(page!=Page.SELLER_WEIGH || stopIndex<0 || stopIndex>=order.stops.size()) return false;
-        Stop stop=order.stops.get(stopIndex);
-        return stop.state==StopState.ACCEPTED && stop.lines.contains(line);
+    // chỉ nhận ảnh khi đơn, màn hình và bước xử lý vẫn khớp hoàn toàn với yêu cầu đã mở
+    private boolean canAttachRequest(OrderPhotoPicker.PickRequest request,Order target) {
+        if(target.number()!=orderId) return false;
+        switch(request.category) {
+            case SCALE:
+                if(page!=Page.SELLER_WEIGH || request.stopIndex!=stopIndex
+                        || stopIndex<0 || stopIndex>=target.stops.size()) return false;
+                Stop stop=target.stops.get(stopIndex);
+                return stop.state==StopState.ACCEPTED && stop.lines.contains(request.lineIndex);
+            case HANDOVER:
+                return page==Page.DRIVER_HANDOFF && target.stage()==Stage.DELIVERING;
+            case COMPLAINT:
+                return page==Page.COMPLAINT && orderData.canSubmitComplaint(target,System.currentTimeMillis());
+            default:
+                return false;
+        }
     }
 
     public LinearLayout actionFooter() {

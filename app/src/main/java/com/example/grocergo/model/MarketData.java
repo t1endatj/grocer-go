@@ -1,5 +1,6 @@
 package com.example.grocergo.model;
 
+import com.example.grocergo.ui.common.OrderPhotos;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -259,13 +260,12 @@ public final class MarketData {
         public final List<Line> lines = new ArrayList<>();
         public final List<Stop> stops = new ArrayList<>();
         public final int[] weights, actualPrices, replacementPrices;
-        public final boolean[] proofs;
-        public final String[] scalePhotos;
+        public final OrderPhotos photos;
         public final String[] assignedShops;
         public final boolean[] cancelledLines;
         public boolean claimed, delivered;
-        public String complaint="", deliveryPhoto="", scheduledWindow="", customerPhone="";
-        public String complaintPhoto="", complainantPhone="";
+        public String complaint="", scheduledWindow="", customerPhone="";
+        public String complainantPhone="";
         public long dispatchAt, deliveryDeadline, deliveredAt;
         public boolean customerCancelled, adminCancelled, dispatchStarted, walletCharged;
         public String dispatchDriver="", dispatchDriverId="";
@@ -286,9 +286,7 @@ public final class MarketData {
             weights=new int[count];
             actualPrices=new int[count];
             replacementPrices=new int[count];
-            proofs=new boolean[count];
-            scalePhotos=new String[count];
-            Arrays.fill(scalePhotos,"");
+            photos=new OrderPhotos(count);
             assignedShops=new String[count];
             cancelledLines=new boolean[count];
             for(int i=0;i<count;i++) assignedShops[i]=lines.get(i).product().shop;
@@ -311,18 +309,26 @@ public final class MarketData {
             return amount>0 && (!lockedPrices || amount==expectedPrice(index,weights[index]));
         }
         public String assignedShop(int index) { return assignedShops[index]; }
-        public boolean hasScalePhoto(int index) { return proofs[index]; }
-        public String scalePhoto(int index) { return scalePhotos[index]; }
+        public OrderPhotos photos() { return photos; }
+        public boolean hasScalePhoto(int index) { return photos.hasScalePhoto(index); }
+        public String scalePhoto(int index) { return photos.primaryScalePhoto(index); }
+        public List<String> scalePhotos(int index) { return photos.scalePhotos(index); }
         public boolean isClaimed() { return claimed; }
         public boolean isDelivered() { return delivered; }
-        public boolean hasDeliveryPhoto() { return !deliveryPhoto.isEmpty(); }
-        public String deliveryPhoto() { return deliveryPhoto; }
+        public boolean hasDeliveryPhoto() { return photos.hasHandoverPhoto(); }
+        public String deliveryPhoto() { return photos.primaryHandoverPhoto(); }
+        public List<String> handoverPhotos() { return photos.handoverPhotos(); }
         public String driverName() { return dispatchDriver; }
         public String stockOption() { return STOCK[stock]; }
         public String paymentLabel() { return PAYMENT[payment]; }
         public String complaint() { return complaint; }
         public String complaintStatusLabel() { return complaintStatus.label; }
-        public String complaintPhoto() { return complaintPhoto; }
+        public boolean hasComplaintPhoto() { return photos.hasComplaintPhoto(); }
+        public String complaintPhoto() {
+            List<String> list=photos.complaintPhotos();
+            return list.isEmpty()?"":list.get(0);
+        }
+        public List<String> complaintPhotos() { return photos.complaintPhotos(); }
         public int refundAmount() { return refundAmount; }
         public int commission(int goods) { return (int)(goods*(long)fees.commissionPercent/100); }
         public int shopRefund(String shop) {
@@ -360,7 +366,7 @@ public final class MarketData {
             for (int line : stops.get(stop).lines) {
                 Line item=lines.get(line);
                 if(!item.validWeight(weights[line]) || !matchesPrice(line,actualPrices[line])
-                        || (!item.fixedWeight() && scalePhotos[line].isEmpty())) return false;
+                        || (!item.fixedWeight() && photos.scalePhotos(line).isEmpty())) return false;
             }
             return !exceedsHold();
         }
@@ -423,7 +429,7 @@ public final class MarketData {
                 stops.get(stop).state=StopState.PICKED;
         }
         public boolean finishDelivery(long now) {
-            if(stage()!=Stage.DELIVERING || deliveryPhoto.isEmpty()) return false;
+            if(stage()!=Stage.DELIVERING || !photos.hasHandoverPhoto()) return false;
             delivered=true;
             deliveredAt=now;
             return true;
@@ -468,17 +474,20 @@ public final class MarketData {
             return !claimed && !pickup.state.ready() && pickup.lines.contains(line);
         }
 
-        public void reportStock(int stop,int line) {
-            reportStock(stop,line,backupShop(lines.get(line).product()),0,null);
+        public List<String> reportStock(int stop,int line) {
+            return reportStock(stop,line,backupShop(lines.get(line).product()),0,null);
         }
 
-        // xóa dữ liệu cân của dòng hết hàng rồi chuyển sạp một lần hoặc bỏ món
-        public void reportStock(int stop,int line,String alternative,int price,GeoPoint point) {
-            if(!canReportStock(stop,line)) return;
+        public List<String> reportStock(int stop,int line,String alternative) {
+            return reportStock(stop,line,alternative,0,null);
+        }
+
+        // xóa dữ liệu cân và ảnh cân của dòng hết hàng rồi chuyển sạp một lần hoặc bỏ món
+        public List<String> reportStock(int stop,int line,String alternative,int price,GeoPoint point) {
+            if(!canReportStock(stop,line)) return Collections.emptyList();
             weights[line]=0;
             actualPrices[line]=0;
-            proofs[line]=false;
-            scalePhotos[line]="";
+            List<String> clearedPhotos=photos.clearScalePhotos(line);
             if(stock==1 || changedShop(line) || alternative.isEmpty()) {
                 cancelledLines[line]=true;
             } else {
@@ -487,6 +496,7 @@ public final class MarketData {
                 if(point!=null) shopPoints.put(alternative,point);
             }
             rebuildStops();
+            return clearedPhotos;
         }
 
         public void rebuildStops() {

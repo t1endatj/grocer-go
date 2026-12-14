@@ -1,10 +1,13 @@
 package com.example.grocergo.data;
 
+import com.example.grocergo.service.ImageCategory;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
 import com.example.grocergo.service.WalletComplaintService;
@@ -36,8 +39,19 @@ public final class DemoOrders {
     public int latestNumber() { return orders.get(0).number; }
 
     public Order find(int number) {
+        Order exact=findExact(number);
+        return exact!=null?exact:orders.get(0);
+    }
+
+    public Order findExact(int number) {
         for(Order order:orders) if(order.number==number) return order;
-        return orders.get(0);
+        return null;
+    }
+
+    public Set<String> referencedPhotoPaths() {
+        Set<String> refs=new LinkedHashSet<>();
+        for(Order order:orders) refs.addAll(order.photos.allPhotoPaths());
+        return refs;
     }
 
     void reset(Address address) {
@@ -106,13 +120,43 @@ public final class DemoOrders {
         persist.run();
     }
 
-    public void attachOrderPhoto(Order order,int line,String photo) {
-        if(line<0) order.deliveryPhoto=photo;
-        else {
-            order.scalePhotos[line]=photo;
-            order.proofs[line]=!photo.isEmpty();
+    /**
+     * Gắn danh sách đường dẫn ảnh đã lưu vào đúng nhóm ảnh của đơn và trả về các đường dẫn cũ bị thay thế.
+     */
+    public List<String> attachPhotos(Order order,ImageCategory category,int lineIndex,List<String> paths,boolean replaceExisting) {
+        if(order==null || category==null || paths==null || paths.isEmpty()) return Collections.emptyList();
+        List<String> replaced;
+        switch(category) {
+            case SCALE:
+                replaced=replaceExisting
+                    ? order.photos.replaceScalePhotos(lineIndex,paths)
+                    : addAndReturnEmpty(order.photos.addScalePhotos(lineIndex,paths));
+                break;
+            case HANDOVER:
+                replaced=replaceExisting
+                    ? order.photos.replaceHandoverPhotos(paths)
+                    : addAndReturnEmpty(order.photos.addHandoverPhotos(paths));
+                break;
+            case COMPLAINT:
+                replaced=replaceExisting
+                    ? order.photos.replaceComplaintPhotos(paths)
+                    : addAndReturnEmpty(order.photos.addComplaintPhotos(paths));
+                break;
+            default:
+                return Collections.emptyList();
         }
         persist.run();
+        return replaced;
+    }
+
+    private static List<String> addAndReturnEmpty(List<String> ignoredAdded) {
+        return Collections.emptyList();
+    }
+
+    public void attachOrderPhoto(Order order,int line,String photo) {
+        if(photo==null || photo.isEmpty()) return;
+        if(line<0) attachPhotos(order,ImageCategory.HANDOVER,-1,Collections.singletonList(photo),true);
+        else attachPhotos(order,ImageCategory.SCALE,line,Collections.singletonList(photo),true);
     }
 
     public boolean prepareStop(Order order,int stop) {
@@ -177,9 +221,12 @@ public final class DemoOrders {
 
     public boolean submitComplaint(Order order,int line,String description,String photo,long now) {
         if(!canSubmitComplaint(order,now) || !isRefundableLine(order,line)
-                || description.trim().isEmpty() || photo.trim().isEmpty()) return false;
+                || description.trim().isEmpty()) return false;
+        if(photo!=null && !photo.trim().isEmpty() && order.complaintPhotos().isEmpty()) {
+            order.photos.replaceComplaintPhotos(Collections.singletonList(photo.trim()));
+        }
+        if(!order.hasComplaintPhoto()) return false;
         order.complaint=description.trim();
-        order.complaintPhoto=photo;
         order.complaintLine=line;
         order.complainantPhone=accounts.phone();
         persist.run();

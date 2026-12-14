@@ -267,13 +267,13 @@ public final class OrderScreens {
         text(comparison,R.id.weight_status,legacyPhoto?status+" · Có ảnh cân mẫu":status);
         visible(get(comparison,R.id.weight_status),!status.isEmpty());
         ui.append(target,comparison,10);
-        if(weighed) OrderPhotos.show(ui,target,order.scalePhoto(index),"Ảnh cân "+item.name);
+        if(weighed) OrderPhotos.showList(ui,target,order.scalePhotos(index),"Ảnh cân "+item.name);
     }
 
     private void showScalePhoto(LinearLayout target,Order order,int index) {
-        String photo=order.scalePhoto(index);
-        if(photo.isEmpty() && order.hasScalePhoto(index)) ui.badge(target,"Có ảnh cân mẫu");
-        else OrderPhotos.show(ui,target,photo,"Ảnh cân "+order.line(index).product().name);
+        List<String> photos=order.scalePhotos(index);
+        if(photos.isEmpty() && order.hasScalePhoto(index)) ui.badge(target,"Có ảnh cân mẫu");
+        else OrderPhotos.showList(ui,target,photos,"Ảnh cân "+order.line(index).product().name);
     }
 
     public void showReceipt(Order order) {
@@ -309,7 +309,7 @@ public final class OrderScreens {
         if(!order.isDelivered() || !order.hasDeliveryPhoto()) return;
         LinearLayout card=ui.card(target);
         ui.title(card,"Ảnh bàn giao");
-        OrderPhotos.show(ui,card,order.deliveryPhoto(),"Ảnh bàn giao của tài xế");
+        OrderPhotos.showList(ui,card,order.handoverPhotos(),"Ảnh bàn giao của tài xế");
     }
 
     private void showReceiptItems(LinearLayout items,Order order) {
@@ -416,7 +416,11 @@ public final class OrderScreens {
         if(submitted) {
             if(order.complaintLine>=0 && order.complaintLine<order.lineCount()) ui.food(card,order.line(order.complaintLine));
             ui.body(card,order.complaint());
-            OrderPhotos.show(ui,card,order.complaintPhoto(),"Ảnh khiếu nại");
+            if(!order.complaintPhotos().isEmpty()) {
+                OrderPhotos.showList(ui,card,order.complaintPhotos(),"Ảnh khiếu nại");
+            } else if(order.hasComplaintPhoto()) {
+                ui.badge(card,"Có ảnh mẫu");
+            }
             if(order.refundAmount()>0) ui.price(card,"Khoản hoàn đã duyệt",order.refundAmount(),true);
             return;
         }
@@ -442,14 +446,21 @@ public final class OrderScreens {
         Button reason=ui.button(card,"Chọn lý do",() -> {},true);
         Field note=ui.field(card,"Mô tả",draft.getString("note",""),
             InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE,160,true);
-        String source=draft.getString("photo","");
-        ui.title(card,"Ảnh minh chứng");
-        ui.button(card,source.isEmpty()?"Chụp hoặc chọn ảnh":"Đổi ảnh",app::chooseComplaintPhoto,true);
+        List<String> attachedPhotos=order.complaintPhotos();
+        ui.title(card,"Ảnh minh chứng ("+attachedPhotos.size()+"/"+com.example.grocergo.service.ImageCategory.COMPLAINT.maxCount()+")");
+        if(attachedPhotos.isEmpty()) {
+            ui.button(card,"Chụp hoặc chọn ảnh",() -> app.chooseComplaintPhotos(false),true);
+        } else {
+            if(attachedPhotos.size()<com.example.grocergo.service.ImageCategory.COMPLAINT.maxCount()) {
+                ui.button(card,"Thêm ảnh",() -> app.chooseComplaintPhotos(false),true);
+            }
+            ui.button(card,"Thay ảnh",() -> app.chooseComplaintPhotos(true),true);
+        }
         boolean[] readable={false};
         Button send=ui.button(app.actionFooter(),"Gửi khiếu nại",() -> {
             int selectedReason=draft.getInt("reason",-1);
             if(selectedReason>=0 && orders.submitComplaint(order,draft.getInt("line",-1),
-                    reasons[selectedReason]+" · "+note.value(),source,System.currentTimeMillis())) complaintDraft=null;
+                    reasons[selectedReason]+" · "+note.value(),"",System.currentTimeMillis())) complaintDraft=null;
             app.refresh();
         });
         Runnable update=() -> {
@@ -464,7 +475,7 @@ public final class OrderScreens {
         reason.setOnClickListener(v -> ui.pick("Lý do khiếu nại",reasons,draft.getInt("reason",-1),
             index -> { draft.putInt("reason",index); update.run(); }));
         ui.watch(note.entry,value -> { draft.putString("note",value); update.run(); });
-        OrderPhotos.show(ui,card,source,"Ảnh khiếu nại",ok -> { readable[0]=ok; update.run(); });
+        OrderPhotos.showList(ui,card,attachedPhotos,"Ảnh khiếu nại",ok -> { readable[0]=ok; update.run(); });
         update.run();
     }
 
