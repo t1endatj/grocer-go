@@ -6,6 +6,8 @@ import android.content.SharedPreferences;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -19,22 +21,31 @@ import android.window.OnBackInvokedDispatcher;
 import com.example.grocergo.service.ImageCategory;
 import com.example.grocergo.service.ImageUploadService;
 import com.example.grocergo.service.LocalImageStorageProvider;
-import com.example.grocergo.ui.OrderPhotoPicker;
-import com.example.grocergo.ui.account.AccountScreens;
-import com.example.grocergo.ui.account.RegistrationScreen;
-import com.example.grocergo.ui.cart.CartScreen;
+import com.example.grocergo.ui.common.OrderPhotoPicker;
+import com.example.grocergo.ui.customer.AccountScreens;
+import com.example.grocergo.ui.auth.RegistrationScreen;
+import com.example.grocergo.ui.customer.CartScreen;
 import com.example.grocergo.ui.driver.DriverScreens;
-import com.example.grocergo.ui.orders.OrderScreens;
+import com.example.grocergo.ui.customer.OrderScreens;
 import com.example.grocergo.ui.seller.SellerScreens;
-import com.example.grocergo.ui.shop.ShopScreen;
-import com.example.grocergo.ui.welcome.WelcomeScreen;
+import com.example.grocergo.ui.customer.ShopScreen;
+import com.example.grocergo.ui.customer.WelcomeScreen;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-import static com.example.grocergo.MarketData.*;
-import static com.example.grocergo.MarketViews.get;
+import com.example.grocergo.data.AdminStore;
+import com.example.grocergo.data.DemoStore;
+import com.example.grocergo.data.DemoAccounts;
+import com.example.grocergo.data.DemoOrders;
+import com.example.grocergo.ui.admin.AdminScreens;
+import com.example.grocergo.ui.auth.AuthScreens;
+import com.example.grocergo.ui.common.MarketViews;
+import com.example.grocergo.ui.common.TabDock;
+
+import static com.example.grocergo.model.MarketData.*;
+import static com.example.grocergo.ui.common.MarketViews.get;
 
 // điều phối màn hình và giữ trạng thái điều hướng của ứng dụng
 public final class MainActivity extends Activity {
@@ -83,6 +94,11 @@ public final class MainActivity extends Activity {
     private int orderId, stopIndex;
     private ImageUploadService imageUploadService;
     private OrderPhotoPicker photoPicker;
+    private final Handler orderTimer=new Handler(Looper.getMainLooper());
+    private final Runnable dispatchPending=() -> {
+        if(orderData.dispatchDue(System.currentTimeMillis()) && showsOrderQueue()) refresh();
+        scheduleDispatch();
+    };
     private String otpPhone="";
     private Bundle registrationDraft;
     private SharedPreferences preferences;
@@ -95,6 +111,7 @@ public final class MainActivity extends Activity {
     private CartScreen cartScreen;
     private OrderScreens orderScreens;
     private AccountScreens accountScreens;
+    private AuthScreens authScreens;
     private RegistrationScreen registrationScreen;
     private SellerScreens sellerScreens;
     private DriverScreens driverScreens;
@@ -141,7 +158,9 @@ public final class MainActivity extends Activity {
         if(state!=null) shopScreen.restoreState(state);
         cartScreen=new CartScreen(ui,data,this);
         orderScreens=new OrderScreens(ui,data,this);
+        if(state!=null) orderScreens.restoreComplaintDraft(state.getBundle("complaintDraft"));
         accountScreens=new AccountScreens(ui,data,this);
+        authScreens=new AuthScreens(this,ui,accounts);
         registrationScreen=new RegistrationScreen(this,ui,accounts);
         sellerScreens=new SellerScreens(ui,data,this);
         driverScreens=new DriverScreens(ui,data,this);
@@ -150,7 +169,7 @@ public final class MainActivity extends Activity {
             accountScreens.setEditingAddress(state.getInt("address",accountScreens.editingAddress()));
             sellerScreens.setEditingListing(state.getInt("listing",-1));
         }
-        admin=new AdminScreens(this);
+        admin=new AdminScreens(this,ui,data);
         if(Build.VERSION.SDK_INT>=33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::back);
         }
@@ -193,6 +212,7 @@ public final class MainActivity extends Activity {
         shopScreen.saveState(state);
         state.putInt("order",orderId); state.putInt("stop",stopIndex);
         photoPicker.saveState(state);
+        state.putBundle("complaintDraft",orderScreens.complaintDraft());
         state.putInt("orderFilter",orderScreens.orderFilter());
         state.putInt("address",accountScreens.editingAddress()); state.putInt("listing",sellerScreens.editingListing());
         state.putString("otpPhone",otpPhone);
@@ -200,6 +220,28 @@ public final class MainActivity extends Activity {
         state.putString("cartBack",cartBack.name()); state.putString("ordersBack",ordersBack.name());
         state.putString("walletBack",walletBack.name()); state.putString("introBack",introBack.name());
         state.putString("addressBack",addressBack.name());
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        dispatchPending.run();
+    }
+
+    @Override protected void onStop() {
+        orderTimer.removeCallbacks(dispatchPending);
+        super.onStop();
+    }
+
+    private void scheduleDispatch() {
+        orderTimer.removeCallbacks(dispatchPending);
+        long next=orderData.nextDispatchAt();
+        if(next!=Long.MAX_VALUE)
+            orderTimer.postDelayed(dispatchPending,Math.max(0,next-System.currentTimeMillis()));
+    }
+
+    private boolean showsOrderQueue() {
+        return page==Page.TRACKING || page==Page.ORDERS || page==Page.SELLER
+            || page==Page.SELLER_DETAIL || page==Page.ADMIN_ORDERS;
     }
 
     public void render(int scrollY) {
@@ -273,8 +315,8 @@ public final class MainActivity extends Activity {
             case WALLET: accountScreens.showWallet(); break;
             case COMPLAINT: orderScreens.showComplaint(order()); break;
             case REVIEW: orderScreens.showReview(order()); break;
-            case LOGIN: accountScreens.showLogin(otpPhone,AdminStore.SAMPLE_PHONE.equals(otpPhone)); break;
-            case OTP: accountScreens.showOtp(otpPhone,DemoAccounts.SAMPLE_OTP); break;
+            case LOGIN: authScreens.showLogin(otpPhone,AdminStore.SAMPLE_PHONE.equals(otpPhone)); break;
+            case OTP: authScreens.showOtp(otpPhone,DemoAccounts.SAMPLE_OTP); break;
             case REGISTER: registrationScreen.show(otpPhone,registrationDraft==null?new Bundle():registrationDraft); break;
             case APPROVAL: registrationScreen.showApproval(); break;
             case SELLER: sellerScreens.showOrders(); break;
@@ -307,7 +349,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll=screen.findViewById(R.id.page_scroll);
         render(scroll==null?0:scroll.getScrollY());
     }
-    void changed() { data.save(); refresh(); }
+    public void changed() { data.save(); refresh(); }
     public void navigate(Page target) {
         View focus=getCurrentFocus();
         if(focus!=null) {
@@ -395,6 +437,7 @@ public final class MainActivity extends Activity {
         accounts.logout();
         otpPhone="";
         registrationDraft=null;
+        orderScreens.restoreComplaintDraft(null);
         navigate(Page.LOGIN);
     }
     public boolean addToCart(int id,int quantity,String note) {
@@ -408,6 +451,7 @@ public final class MainActivity extends Activity {
         orderScreens.setOrderFilter(0);
         ordersBack=Page.SHOP;
         openOrder(order.number,Page.TRACKING);
+        scheduleDispatch();
     }
     public ImageUploadService imageUploadService() { return imageUploadService; }
     public void chooseDeliveryPhoto() { chooseHandoverPhotos(false); }
@@ -430,6 +474,7 @@ public final class MainActivity extends Activity {
         }
         photoPicker.chooseScalePhotos(current.number(),stopIndex,line,remaining,replaceExisting);
     }
+    public void chooseComplaintPhoto() { chooseComplaintPhotos(false); }
     public void chooseComplaintPhotos(boolean replaceExisting) {
         Order current=order();
         int remaining=current.photos().remainingSlots(ImageCategory.COMPLAINT,-1,replaceExisting);
@@ -440,7 +485,7 @@ public final class MainActivity extends Activity {
         photoPicker.chooseComplaintPhotos(current.number(),remaining,replaceExisting);
     }
     public void reportOutOfStock(Order order,int stop,int line) {
-        List<String> clearedPhotos=orderData.reportOutOfStock(order,stop,line);
+        List<String> clearedPhotos=data.reportOutOfStock(order,stop,line);
         imageUploadService.deleteReplacedIfUnusedAsync(clearedPhotos,orderData.referencedPhotoPaths());
     }
 
@@ -489,7 +534,7 @@ public final class MainActivity extends Activity {
             case HANDOVER:
                 return page==Page.DRIVER_HANDOFF && target.stage()==Stage.DELIVERING;
             case COMPLAINT:
-                return page==Page.COMPLAINT && target.isDelivered() && target.complaint().isEmpty();
+                return page==Page.COMPLAINT && orderData.canSubmitComplaint(target,System.currentTimeMillis());
             default:
                 return false;
         }

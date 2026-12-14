@@ -27,7 +27,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.GrocerGo">
         <provider
-            android:name=".ui.OrderPhotoProvider"
+            android:name=".ui.common.OrderPhotoProvider"
             android:authorities="${applicationId}.orderphotos"
             android:exported="false"
             android:grantUriPermissions="true" />

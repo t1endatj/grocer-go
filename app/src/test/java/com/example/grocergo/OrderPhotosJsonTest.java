@@ -1,7 +1,8 @@
 package com.example.grocergo;
 
+import com.example.grocergo.data.DemoOrderJson;
 import com.example.grocergo.service.ImageCategory;
-import com.example.grocergo.ui.OrderPhotos;
+import com.example.grocergo.ui.common.OrderPhotos;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -9,7 +10,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
 
-import static com.example.grocergo.MarketData.*;
+import static com.example.grocergo.model.MarketData.*;
 import static org.junit.Assert.*;
 
 /**
