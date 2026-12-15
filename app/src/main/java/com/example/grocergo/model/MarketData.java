@@ -21,13 +21,15 @@ import static com.example.grocergo.util.Formatters.weight;
 
 // chứa dữ liệu và quy tắc dùng chung cho món, đơn hàng và phí giao
 public final class MarketData {
-    public static final String[] DEPARTMENTS = {"Tất cả", "Rau quả", "Thịt cá", "Đồ khô"};
+    public static final int PRODUCE=1, MEAT=2, DRY_GOODS=3, SEASONING=5;
+    public static final String[] DEPARTMENTS = {"Tất cả", "Rau quả", "Thịt cá", "Đồ khô", "Khác", "Gia vị"};
     public static final String[] SLOTS = {"08:30 – 09:30", "10:30 – 11:45", "16:00 – 17:30"};
     public static final String[] PAYMENT = {"Ví đi chợ", "Thẻ Visa •••• 2486"};
     public static final String[] STOCK = {"Tìm sạp khác", "Bỏ món hết hàng"};
 
     public static String[] departments() { return DEPARTMENTS.clone(); }
     public static String[] stockOptions() { return STOCK.clone(); }
+    public static boolean isDryDepartment(int department) { return department==DRY_GOODS || department==SEASONING; }
 
     public static final class Product {
         public final int id, department, image, price, grams;
@@ -180,7 +182,7 @@ public final class MarketData {
     public static final GeoPoint BINH_AN=new GeoPoint(10.795,106.728);
 
     public static final class Listing {
-        public static final String[] DEPARTMENTS={"Rau quả","Thịt cá","Đồ khô","Khác"};
+        public static final String[] DEPARTMENTS={"Rau quả","Thịt cá","Đồ khô","Khác","Gia vị"};
         static final String[] UNITS={"kg","g","mớ","con","gói","chai"};
         public final int id;
         public String name, unit, shop;
@@ -267,6 +269,7 @@ public final class MarketData {
         public String complaint="", scheduledWindow="", customerPhone="";
         public String complainantPhone="";
         public long dispatchAt, deliveryDeadline, deliveredAt;
+        public long placedAt, cancelledAt, refundAt;
         public boolean customerCancelled, adminCancelled, dispatchStarted, walletCharged;
         public String dispatchDriver="", dispatchDriverId="";
         public boolean lockedPrices;
@@ -619,7 +622,7 @@ public final class MarketData {
 
     private static String backupShop(Product product) {
         if(product.department==1) return "Sạp Rau Cô Mai";
-        if(product.department==3) return "Tiệm Gạo Chợ Mới";
+        if(isDryDepartment(product.department)) return "Tiệm Gạo Chợ Mới";
         return product.id==4 ? "Sạp Cá Chú Sáu" : "Sạp Gà Cô Hạnh";
     }
 

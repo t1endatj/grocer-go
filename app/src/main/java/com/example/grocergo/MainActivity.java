@@ -56,7 +56,7 @@ public final class MainActivity extends Activity {
         TRACKING(R.layout.screen_tracking,"Theo dõi đơn"), ORDERS(R.layout.screen_orders,"Đơn hàng"),
         RECEIPT(R.layout.screen_receipt,"Biên nhận"),
         ACCOUNT(R.layout.screen_account,"Tài khoản"), ADDRESSES(R.layout.screen_addresses,"Địa chỉ giao hàng"),
-        WALLET(R.layout.screen_hero_items,"Ví và thanh toán"), COMPLAINT(R.layout.screen_hero_items,"Khiếu nại"),
+        WALLET(R.layout.screen_wallet,"Ví và thanh toán"), COMPLAINT(R.layout.screen_hero_items,"Khiếu nại"),
         REVIEW(R.layout.screen_hero_items,"Đánh giá"), LOGIN(R.layout.screen_hero_items,"Đăng nhập"),
         OTP(R.layout.screen_hero_items,"Xác thực OTP"), REGISTER(R.layout.screen_hero_items,"Đăng ký"),
         APPROVAL(R.layout.screen_hero_items,"Trạng thái hồ sơ"),
@@ -190,16 +190,15 @@ public final class MainActivity extends Activity {
     }
 
     private void pageColors(boolean dark) {
-        boolean shop=page==Page.SHOP;
-        root.setBackgroundResource(dark?R.drawable.bg_welcome:shop?R.drawable.bg_shop_page:R.drawable.bg_page);
+        root.setBackgroundResource(dark?R.drawable.bg_welcome:R.drawable.bg_page);
         if(Build.VERSION.SDK_INT>=30) {
             WindowInsetsController controller=getWindow().getInsetsController();
             int light=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                 |WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
             if(controller!=null) controller.setSystemBarsAppearance(dark?0:light,light);
         } else {
-            getWindow().setStatusBarColor(dark?0xff182f23:shop?getColor(R.color.shop_sage):0xffadc3b1);
-            getWindow().setNavigationBarColor(dark?0xff3b5947:Build.VERSION.SDK_INT>=26?0xffe4ede4:0xff173e25);
+            getWindow().setStatusBarColor(getColor(dark?R.color.forest:R.color.canvas));
+            getWindow().setNavigationBarColor(getColor(dark?R.color.fir:Build.VERSION.SDK_INT>=26?R.color.canvas:R.color.forest));
             int light=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
                 |(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);
             getWindow().getDecorView().setSystemUiVisibility(dark?0:light);
@@ -295,7 +294,7 @@ public final class MainActivity extends Activity {
         MarketViews.visible(header,showHeader);
         if(showHeader) {
             headerTitle.setText(page.title);
-            ui.header(headerLeft,R.drawable.ic_back,"Quay lại",this::back);
+            if(page!=Page.ACCOUNT) ui.header(headerLeft,R.drawable.ic_back,"Quay lại",this::back);
         }
     }
 
@@ -342,7 +341,8 @@ public final class MainActivity extends Activity {
     }
 
     private void bindTabs(TabDock previousDock) {
-        if(page==Page.SHOP || page==Page.CART || page==Page.ACCOUNT) customerTabs().slideFrom(previousDock);
+        if(page==Page.SHOP || page==Page.CART || page==Page.ORDERS || page==Page.ACCOUNT)
+            customerTabs().slideFrom(previousDock);
     }
 
     public void refresh() {
@@ -579,23 +579,28 @@ public final class MainActivity extends Activity {
     }
 
     private TabDock customerTabs() {
-        TabDock dock=dock("customer");
+        TabDock dock=(TabDock)ui.inflate(R.layout.view_dock,footer);
+        footer.addView(dock);
         dock.addTab("Đi chợ",R.drawable.ic_home,page==Page.SHOP,this::shop);
-        int count=0;
-        for(Line line:data.cartLines()) count+=line.product().byWeight()?1:line.quantity();
-        dock.addTab(count==0?"Giỏ hàng":"Giỏ ("+count+")",R.drawable.ic_cart,page==Page.CART,this::cart);
+        View cartTab=dock.addTab("Giỏ",R.drawable.ic_cart,page==Page.CART,this::cart);
+        dock.setBadge(cartTab,cartBadgeCount());
+        dock.addTab("Đơn hàng",R.drawable.ic_order,page==Page.ORDERS,() -> {
+            ordersBack=Page.SHOP;
+            orderScreens.setOrderFilter(0);
+            navigate(Page.ORDERS);
+        });
         dock.addTab("Tài khoản",R.drawable.ic_user,page==Page.ACCOUNT,() -> navigate(Page.ACCOUNT));
         return dock;
+    }
+
+    private int cartBadgeCount() {
+        int count=0;
+        for(Line line:data.cartLines()) count+=line.product().byWeight()?1:line.quantity();
+        return count;
     }
     public void updateCustomerTabs() {
         TabDock previousDock=get(footer,R.id.tab_dock);
         footer.removeAllViews();
         customerTabs().slideFrom(previousDock);
-    }
-    private TabDock dock(String group) {
-        TabDock dock=(TabDock)ui.inflate(R.layout.view_dock,footer);
-        dock.setTag(group);
-        footer.addView(dock);
-        return dock;
     }
 }

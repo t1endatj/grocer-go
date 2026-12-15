@@ -1,28 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/page_scroll" android:layout_width="match_parent"
-    android:layout_height="match_parent" android:fillViewport="true" android:clipToPadding="false">
+    android:layout_height="match_parent" android:fillViewport="true" android:clipToPadding="false"
+    android:background="@color/canvas">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:paddingStart="18dp" android:paddingEnd="18dp"
         android:paddingTop="8dp" android:paddingBottom="20dp" android:clipToPadding="false">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="vertical" android:padding="16dp" android:clipChildren="false"
-            android:clipToPadding="false" android:background="@drawable/bg_hero">
+            android:clipToPadding="false" android:background="@drawable/bg_account_profile">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:orientation="horizontal" android:gravity="center_vertical">
                 <ImageView android:layout_width="48dp" android:layout_height="48dp"
-                    android:src="@drawable/ic_user" android:background="@drawable/bg_light_pill"
+                    android:src="@drawable/ic_user" android:tint="@color/paper"
                     android:padding="12dp" android:importantForAccessibility="no" />
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
                     android:layout_weight="1" android:layout_marginStart="12dp"
                     android:orientation="vertical">
                     <TextView android:id="@+id/account_name" style="@style/MarketHeadline"
                         android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:textSize="22sp" android:accessibilityHeading="true" />
+                        android:textSize="22sp" android:maxLines="2" android:ellipsize="end"
+                        android:textColor="@color/paper" android:accessibilityHeading="true" />
                     <TextView android:id="@+id/account_status" style="@style/MarketNote"
                         android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp" android:textSize="13sp" />
+                        android:layout_marginTop="4dp" android:textColor="@color/mint" android:textSize="13sp" />
                 </LinearLayout>
+                <Button android:id="@+id/account_edit" style="@style/MarketSecondary"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:minWidth="48dp" android:layout_marginStart="8dp" android:text="Sửa"
+                    android:contentDescription="Sửa thông tin tài khoản" />
             </LinearLayout>
             <Button android:id="@+id/account_sign_in" style="@style/MarketFloatingButton"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -38,9 +44,6 @@
             android:orientation="vertical" android:background="@drawable/bg_card"
             android:clipToOutline="true" />
 
-        <Button android:id="@+id/account_logout" style="@style/MarketSecondary"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="20dp" android:text="Đăng xuất" />
         <TextView style="@style/MarketSection" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="20dp"
             android:text="Ứng dụng" android:accessibilityHeading="true" />
@@ -48,5 +51,8 @@
             android:layout_height="wrap_content" android:layout_marginTop="8dp"
             android:orientation="vertical" android:background="@drawable/bg_card"
             android:clipToOutline="true" />
+        <Button android:id="@+id/account_logout" style="@style/MarketSecondary"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="24dp" android:minHeight="48dp" android:text="Đăng xuất" />
     </LinearLayout>
 </ScrollView>

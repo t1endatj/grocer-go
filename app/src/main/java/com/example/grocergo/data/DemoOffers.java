@@ -1,14 +1,48 @@
 package com.example.grocergo.data;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import com.example.grocergo.model.MarketData;
+import com.example.grocergo.R;
 
 import static com.example.grocergo.model.MarketData.*;
 
 // chuẩn bị danh mục mẫu theo từng gian hàng và khu vực giao
 final class DemoOffers {
     static final int THAO_DIEN=1, AN_KHANH=2, BOTH=THAO_DIEN | AN_KHANH;
+    private static final String[] AS_IS={"Để nguyên"};
+    private static final int[] NO_PREP_FEE={0};
+    private static final String FRESH_STORAGE="Bảo quản trong ngăn mát.";
+    private static final String DRY_STORAGE="Đậy kín, để ở nơi khô ráo.";
+    private static final int FIRST_CUT=7;
+    // ảnh của từng phần thịt theo mã mẫu 7–26
+    private static final int[] CUT_IMAGES={
+        R.drawable.market_chicken_wings,R.drawable.market_chicken_breast,R.drawable.market_duck_legs,
+        R.drawable.market_duck,R.drawable.market_pork,R.drawable.market_pork_ribs,
+        R.drawable.market_beef_tenderloin,R.drawable.market_beef_shank,R.drawable.market_chicken_head_neck,
+        R.drawable.market_chicken_feet,R.drawable.market_whole_chicken,R.drawable.market_duck_wings,
+        R.drawable.market_duck_neck_wings,R.drawable.market_half_duck,R.drawable.market_whole_duck,
+        R.drawable.market_pork_shoulder,R.drawable.market_pork_leg,R.drawable.market_pork_hock,
+        R.drawable.market_beef_flank,R.drawable.market_beef_brisket
+    };
+    private static final Product FISH_SAUCE=sample(10010,"Nước mắm",SEASONING,R.drawable.market_fish_sauce,
+        48000,"chai","Nước mắm vị đậm, dùng nêm hoặc pha nước chấm.");
+    private static final List<Product> EXTRA_PRODUCTS=Arrays.asList(
+        sample(10001,"Rau muống",PRODUCE,R.drawable.market_water_spinach,16000,"mớ","Rau thân giòn, hợp xào tỏi hoặc luộc."),
+        sample(10002,"Cải thìa",PRODUCE,R.drawable.market_bok_choy,38000,"kg","Cải ngọt nhẹ, dùng nấu canh hoặc xào."),
+        sample(10003,"Cà rốt",PRODUCE,R.drawable.market_carrot,32000,"kg","Củ giòn, vị ngọt, dùng nấu súp hoặc hầm."),
+        sample(10004,"Khoai tây",PRODUCE,R.drawable.market_potato,35000,"kg","Khoai ruột vàng, hợp chiên, nghiền hoặc nấu canh."),
+        sample(10005,"Cá thu",MEAT,R.drawable.market_mackerel,175000,"kg","Cá thu thịt chắc, hợp kho hoặc áp chảo."),
+        sample(10006,"Tôm sú",MEAT,R.drawable.market_shrimp,235000,"kg","Tôm sú vỏ sọc, thịt giòn ngọt, hợp hấp hoặc nướng."),
+        sample(10007,"Mì gói",DRY_GOODS,R.drawable.market_instant_noodles,6500,"gói","Mì ăn liền, bán theo gói."),
+        sample(10008,"Đậu xanh",DRY_GOODS,R.drawable.market_mung_beans,42000,"gói","Đậu xanh nguyên vỏ, dùng nấu chè hoặc xôi."),
+        sample(10009,"Nấm hương khô",DRY_GOODS,R.drawable.market_dried_mushrooms,52000,"gói","Nấm hương sấy khô, ngâm trước khi nấu."),
+        FISH_SAUCE,
+        sample(10011,"Muối biển",SEASONING,R.drawable.market_salt,12000,"gói","Muối biển hạt, dùng nêm hoặc sơ chế thực phẩm."),
+        sample(10012,"Đường cát trắng",SEASONING,R.drawable.market_sugar,26000,"gói","Đường cát dùng pha chế, nấu chè hoặc làm bánh."),
+        sample(10013,"Dầu ăn",SEASONING,R.drawable.market_cooking_oil,52000,"chai","Dầu thực vật dùng chiên và xào.")
+    );
 
     private DemoOffers() {}
 
@@ -34,11 +68,11 @@ final class DemoOffers {
         addMeat(list,12,"Sườn non heo",160000,"S03");
         addMeat(list,13,"Thăn bò",258000,"S06");
         addMeat(list,14,"Bắp bò",238000,"S06");
-        list.addAll(additionalCuts());
+        list.addAll(catalogAdditions());
         return list;
     }
 
-    static List<Listing> additionalCuts() {
+    static List<Listing> catalogAdditions() {
         List<Listing> list=new ArrayList<>();
         addMeat(list,15,"Đầu cổ gà",48000,"S03");
         addMeat(list,16,"Chân gà",65000,"S03");
@@ -52,7 +86,17 @@ final class DemoOffers {
         addMeat(list,24,"Chân giò heo",114000,"S03");
         addMeat(list,25,"Nạm bò",225000,"S06");
         addMeat(list,26,"Gầu bò",248000,"S06");
+        for(Product product:EXTRA_PRODUCTS) {
+            String seller=product.department==PRODUCE?"S01":product.department==MEAT?"S02":"S04";
+            list.add(new Listing(product.id,product.id,seller,BOTH,product.name,product.price,
+                product.department-1,product.unit,true));
+        }
         return list;
+    }
+
+    private static Product sample(int id,String name,int department,int image,int price,String unit,String description) {
+        return new Product(id,name,department,image,price,unit.equals("kg")?1000:1,unit,"",
+            "Việt Nam",isDryDepartment(department)?DRY_STORAGE:FRESH_STORAGE,description,AS_IS,NO_PREP_FEE);
     }
 
     private static void addMeat(List<Listing> list,int id,String name,int price,String seller) {
@@ -93,12 +137,17 @@ final class DemoOffers {
         return new Product(item.productId,item.name,item.department+1,template.image,price,basis,item.unit,shop,
             item.productId==template.id?template.origin:"Theo gian hàng",
             template.storage,item.productId==template.id?template.description:"Thực phẩm do gian hàng cung cấp.",
-            new String[]{"Để nguyên"},new int[]{0});
+            AS_IS,NO_PREP_FEE);
     }
 
     static Product template(int id,int department) {
         for(Product product:catalog()) if(product.id==id) return product;
-        return product(department==0?1:department==1?3:6);
+        for(Product product:EXTRA_PRODUCTS) if(product.id==id) return product;
+        int cut=id-FIRST_CUT;
+        if(cut>=0 && cut<CUT_IMAGES.length) {
+            return sample(id,"",MEAT,CUT_IMAGES[cut],0,"kg","Thịt tươi, bảo quản lạnh trước khi chế biến.");
+        }
+        if(department+1==SEASONING) return FISH_SAUCE;
+        return product(department+1==PRODUCE?1:department+1==MEAT?3:6);
     }
-
 }

@@ -34,6 +34,7 @@ public final class AuthScreens {
         ui.button(card,"Tạo tài khoản",() -> app.startRegistration(digits(phone.value())),true);
         ui.button(card,"Tài khoản dùng thử",() -> ui.pick("Tài khoản dùng thử",accounts.demoAccounts(),-1,
             index -> phone.entry.setText(accounts.demoPhone(index))),true);
+        if(!adminLogin) ui.button(card,"Đăng nhập quản trị",app::adminLogin,true);
         Runnable validate=() -> { String digits=digits(phone.value()); next.setEnabled(digits.length()==10&&digits.startsWith("0")); };
         ui.watch(phone.entry,v -> validate.run()); validate.run();
     }

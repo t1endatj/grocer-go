@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-<color name="forest">#225735</color><color name="ink">#151D17</color><color name="muted">#515C53</color><color name="mint">#E7EFE7</color><color name="paper">#FFFFFD</color><color name="canvas">#F9FAF7</color><color name="hairline">#DFE8DD</color>
-<color name="shop_sage">#91AE9B</color>
-<color name="action_shadow">#76A482</color>
+<color name="forest">#004C40</color>
+<color name="fir">#3F7650</color>
+<color name="leaf_green">#2E8555</color>
+<color name="action_green">#1F6B3A</color>
+<color name="frosted_green">#A0BD93</color>
+<color name="kiwi">#E2EAB9</color>
+<color name="ink">#17251E</color>
+<color name="muted">#53625A</color>
+<color name="mint">#EEF5EC</color>
+<color name="paper">#FFFFFF</color>
+<color name="canvas">#FAFAF7</color>
+<color name="hairline">#DDE7DC</color>
+<color name="product_surface">#F3F6F1</color>
+<color name="price_ink">#A64B12</color>
+<color name="action_shadow">#70977D</color>
 <style name="MarketHeadline"><item name="android:fontFamily">sans-serif-medium</item><item name="android:textColor">@color/ink</item><item name="android:textSize">24sp</item></style>
 <style name="MarketSection"><item name="android:fontFamily">sans-serif-medium</item><item name="android:textColor">@color/ink</item><item name="android:textSize">18sp</item></style>
 <style name="MarketBody"><item name="android:textColor">@color/ink</item><item name="android:textSize">14sp</item></style>
@@ -24,7 +36,7 @@
 </style>
 <style name="MarketSecondary" parent="MarketButton">
     <item name="android:textColor">@color/forest</item>
-    <item name="android:background">@drawable/bg_mint_pill</item>
+    <item name="android:background">@drawable/bg_secondary_button</item>
     <item name="android:minHeight">44dp</item>
     <item name="android:elevation">0dp</item>
 </style>

@@ -73,6 +73,7 @@ public final class DemoOrders {
         for(Order order:orders) {
             if(order.stage()!=Stage.PLACED || now<order.dispatchAt || order.isOverdue(now)) continue;
             order.dispatch();
+            if(order.stage()==Stage.CANCELLED) order.cancelledAt=now;
             changed=true;
         }
         if(changed) persist.run();
@@ -91,6 +92,7 @@ public final class DemoOrders {
     // chỉ cho chủ đơn hủy khi đơn chưa bắt đầu phân sạp
     public boolean cancelOrder(Order order) {
         if(!canCancelOrder(order) || !order.cancel()) return false;
+        order.cancelledAt=System.currentTimeMillis();
         persist.run();
         return true;
     }
@@ -101,6 +103,7 @@ public final class DemoOrders {
 
     public boolean cancelOverdue(Order order,long now) {
         if(!accounts.isAdmin() || !orders.contains(order) || !order.cancelOverdue(now)) return false;
+        order.cancelledAt=now;
         persist.run();
         return true;
     }
@@ -240,6 +243,7 @@ public final class DemoOrders {
             if(!isRefundableLine(order,line) || (order.complaintLine>=0 && order.complaintLine!=line)) return false;
             order.refundLine=line;
             order.refundAmount=order.actual(line);
+            order.refundAt=System.currentTimeMillis();
         }
         order.complaintStatus=approve?ComplaintStatus.APPROVED:ComplaintStatus.REJECTED;
         persist.run();

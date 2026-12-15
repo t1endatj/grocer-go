@@ -2,7 +2,6 @@ package com.example.grocergo.ui.customer;
 
 import android.app.Dialog;
 import android.content.Context;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -120,18 +119,22 @@ public final class ShopScreen {
     private void drawCategories() {
         LinearLayout row=get(app.screen(),R.id.categories);
         row.removeAllViews();
-        int[] photos={R.drawable.market_basket,R.drawable.market_tomato,R.drawable.market_fish,R.drawable.market_rice};
-        int[] tints={0xfff2dcea,0xffdcebef,0xfff3e4cb,0xffe9edd2};
-        for(int i=0;i<departments.length;i++) {
-            int selected=i;
+        int[] categories={PRODUCE,MEAT,DRY_GOODS,SEASONING};
+        int[] photos={R.drawable.market_tomato,R.drawable.market_fish,R.drawable.market_rice,R.drawable.market_cooking_oil};
+        for(int i=0;i<categories.length;i++) {
+            int selected=categories[i];
             View item=ui.inflate(R.layout.view_category,row);
             ImageView photo=get(item,R.id.photo);
-            photo.setImageResource(photos[i]);
-            int border=department==i && i!=0?ui.color(R.color.forest):Color.WHITE;
-            ui.colorPlate(photo,tints[i],border,19);
-            text(item,R.id.label,departments[i]);
-            item.setSelected(department==i);
-            row.addView(item,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
+            ui.productThumbnail(photo,photos[i]);
+            TextView label=get(item,R.id.label);
+            label.setText(departments[selected]);
+            label.setTextColor(ui.color(department==selected?R.color.forest:R.color.ink));
+            if(department==selected) label.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);
+            item.setSelected(department==selected);
+            item.setContentDescription(departments[selected]);
+            LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.MATCH_PARENT,1);
+            if(i<categories.length-1) slot.setMarginEnd(ui.dp(6));
+            row.addView(item,slot);
             item.setOnClickListener(v -> selectDepartment(selected));
         }
     }
@@ -230,11 +233,11 @@ public final class ShopScreen {
 
     private View productTile(LinearLayout parent,Product item) {
         View tile=ui.inflate(R.layout.view_product,parent);
-        MarketViews.<ImageView>get(tile,R.id.photo).setImageResource(item.image);
+        ui.productThumbnail(get(tile,R.id.photo),item.image);
         String group=item.meatGroup();
         text(tile,R.id.label,group.isEmpty()?item.name:group);
-        text(tile,R.id.note,group.isEmpty()?"Ước tính / "+item.priceUnit():"Chọn phần thịt");
-        text(tile,R.id.amount,group.isEmpty()?money(item.price):variants(item).size()+" phần");
+        text(tile,R.id.note,group.isEmpty()?(item.byWeight()?"Giá ước tính":""):"Chọn phần thịt");
+        text(tile,R.id.amount,money(item.price)+" / "+item.unit);
         View add=get(tile,R.id.add);
         add.setContentDescription("Thêm nhanh "+(group.isEmpty()?item.name:group));
         add.setOnClickListener(v -> quickAdd(item));

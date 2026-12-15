@@ -234,7 +234,7 @@ public final class CartScreen {
     private void bindPayment(LinearLayout target,Quote quote) {
         LinearLayout totals=ui.card(target);
         ui.title(totals,"Thanh toán");
-        ui.link(totals,"Ví đi chợ","Số dư "+money(data.walletBalance())+" · Nạp tiền mẫu",R.drawable.ic_card,app::wallet);
+        ui.link(totals,"Ví đi chợ","Số dư "+money(data.walletBalance())+" · Nạp tiền",R.drawable.ic_card,app::wallet);
         ui.price(totals,"Tiền món",quote.goods,false);
         ui.price(totals,"Phí giao",quote.delivery,false);
         ui.note(totals,quote.route());

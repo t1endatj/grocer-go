@@ -98,6 +98,7 @@ public final class DemoOrderJson {
             .put("customerCancelled",order.customerCancelled).put("adminCancelled",order.adminCancelled)
             .put("scheduledWindow",order.scheduledWindow).put("walletCharged",order.walletCharged)
             .put("deliveryDeadline",order.deliveryDeadline).put("deliveredAt",order.deliveredAt)
+            .put("placedAt",order.placedAt).put("cancelledAt",order.cancelledAt).put("refundAt",order.refundAt)
             .put("customerPhone",order.customerPhone)
             .put("deliveryPhoto",order.deliveryPhoto())
             .put("handoverPhotos",writeStringArray(order.handoverPhotos()))
@@ -162,6 +163,9 @@ public final class DemoOrderJson {
         order.delivered=entry.optBoolean("delivered");
         order.dispatchStarted=entry.optBoolean("dispatchStarted");
         order.dispatchAt=entry.optLong("dispatchAt");
+        order.placedAt=entry.optLong("placedAt",Math.max(0,order.dispatchAt-DemoStore.DISPATCH_DELAY_MS));
+        order.cancelledAt=entry.optLong("cancelledAt");
+        order.refundAt=entry.optLong("refundAt");
         order.customerCancelled=entry.optBoolean("customerCancelled");
         order.adminCancelled=entry.optBoolean("adminCancelled");
         order.scheduledWindow=entry.optString("scheduledWindow");

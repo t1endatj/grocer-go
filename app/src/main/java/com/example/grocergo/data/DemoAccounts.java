@@ -1,6 +1,9 @@
 package com.example.grocergo.data;
 
 import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
+import java.util.Iterator;
+import java.util.Map;
 import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -19,6 +22,7 @@ public final class DemoAccounts {
     private final AdminStore admin;
     private final Runnable persist;
     private final Set<String> customers=new LinkedHashSet<>();
+    private final Map<String,String> customerNames=new LinkedHashMap<>();
     private String phone="";
 
     DemoAccounts(AdminStore admin,Runnable persist) {
@@ -27,6 +31,15 @@ public final class DemoAccounts {
     }
 
     public String phone() { return phone; }
+    public String customerName() { return customerNames.getOrDefault(phone,""); }
+
+    public boolean saveCustomerName(String value) {
+        String name=value.trim();
+        if(!isSignedIn() || role()!=Role.CUSTOMER || name.isEmpty() || name.length()>48) return false;
+        customerNames.put(phone,name);
+        persist.run();
+        return true;
+    }
     public boolean isSignedIn() { return !phone.isEmpty(); }
     public boolean isAdmin() { return AdminStore.SAMPLE_PHONE.equals(phone); }
     public String[] demoAccounts() { return admin.demoNames(); }
@@ -92,6 +105,7 @@ public final class DemoAccounts {
 
     void writeState(JSONObject state) throws JSONException {
         state.put("phone",phone).put("customers",new JSONArray(customers));
+        state.put("customerNames",new JSONObject(customerNames));
     }
 
     void restoreState(JSONObject state) throws JSONException {
@@ -99,10 +113,19 @@ public final class DemoAccounts {
         JSONArray saved=state.optJSONArray("customers");
         if(saved!=null) for(int i=0;i<saved.length();i++) customers.add(saved.getString(i));
         if(isSignedIn() && role()==Role.CUSTOMER) customers.add(phone);
+        JSONObject names=state.optJSONObject("customerNames");
+        if(names!=null) {
+            Iterator<String> keys=names.keys();
+            while(keys.hasNext()) {
+                String customer=keys.next();
+                if(customers.contains(customer)) customerNames.put(customer,names.optString(customer));
+            }
+        }
     }
 
     void reset() {
         customers.clear();
+        customerNames.clear();
         phone="";
     }
 }

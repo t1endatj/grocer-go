@@ -13,7 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Comparator;
 import java.util.Map;
-import java.util.Iterator;
 import java.util.Set;
 import static com.example.grocergo.util.Formatters.weight;
 import static com.example.grocergo.util.Formatters.searchKey;
@@ -23,16 +22,16 @@ import static com.example.grocergo.model.MarketData.*;
 
 // quản lý giỏ hàng, địa chỉ, danh mục và ví mẫu trên thiết bị
 public final class DemoStore {
-    private static final long DISPATCH_DELAY_MS=15_000L;
+    static final long DISPATCH_DELAY_MS=15_000L;
     private final SharedPreferences preferences;
     final AdminStore admin;
     private final DemoAccounts accounts;
     private final DemoOrders orders;
+    private final DemoWallet wallet;
     private final List<Line> cart = new ArrayList<>();
     private final List<Line> cartView = Collections.unmodifiableList(cart);
     private final List<Address> addresses = new ArrayList<>();
     private final List<Listing> listings = new ArrayList<>();
-    private final Map<String,Integer> walletTopUps = new LinkedHashMap<>();
     private String[] sellerProfile = {"Sạp Rau Cô Lan", "Chợ Thảo Điền"};
     private String[] driverProfile = {"Nguyễn Minh An", "59-AB 248.60", "Xe máy"};
     int address, stock;
@@ -44,13 +43,14 @@ public final class DemoStore {
         admin=new AdminStore(preferences);
         accounts=new DemoAccounts(admin,this::save);
         orders=new DemoOrders(accounts,this::save);
+        wallet=new DemoWallet(accounts,orders,this::save);
         defaults();
         restore();
         if(orders.startSampleComplaintWindow(System.currentTimeMillis())) save();
     }
 
     private void defaults() {
-        addresses.clear(); listings.clear(); cart.clear(); walletTopUps.clear();
+        addresses.clear(); listings.clear(); cart.clear(); wallet.reset();
         accounts.reset();
         address=stock=0;
         deliveryDay=0;
@@ -65,6 +65,7 @@ public final class DemoStore {
     public List<Address> deliveryAddresses() { return Collections.unmodifiableList(addresses); }
     public List<Line> cartLines() { return cartView; }
     public DemoOrders orders() { return orders; }
+    public DemoWallet wallet() { return wallet; }
     public AdminStore admin() { return admin; }
     // chỉ lấy các sản phẩm do gian hàng đang đăng nhập quản lý
     public List<Listing> sellerListings() {
@@ -108,7 +109,7 @@ public final class DemoStore {
     public String deliveryWindow() { return deliveryWindow; }
 
     public List<DeliveryWindows.Slot> deliverySlots() {
-        boolean fresh=cart.stream().anyMatch(line -> line.selected && line.product().department!=3);
+        boolean fresh=cart.stream().anyMatch(line -> line.selected && !isDryDepartment(line.product().department));
         return DeliveryWindows.slots(fresh,admin.areas);
     }
 
@@ -197,7 +198,7 @@ public final class DemoStore {
                 || partner.status!=AdminStore.PartnerStatus.APPROVED) return false;
         AdminStore.Area area=deliveryArea(delivery);
         if(area==null || !area.active) return false;
-        boolean dry=listing.department==2;
+        boolean dry=isDryDepartment(listing.department+1);
         if(!dry && (listing.areas & DemoOffers.area(delivery))==0) return false;
         int limit=dry?area.dryRadius:area.freshRadius;
         GeoPoint point=deliveryPoint(delivery);
@@ -266,7 +267,7 @@ public final class DemoStore {
     }
 
     private Listing chooseOffer(Line line,Address delivery,Set<String> preferred,Set<String> allowed,String excluded) {
-        boolean dry=line.product().department==3;
+        boolean dry=isDryDepartment(line.product().department);
         List<Listing> candidates=new ArrayList<>();
         for(Listing listing:listings) {
             if(listing.productId!=line.productId || !eligible(listing,delivery)) continue;
@@ -303,6 +304,7 @@ public final class DemoStore {
             order.assignedShop(line));
         List<String> clearedPhotos=order.reportStock(stop,line,replacement==null?"":shopName(replacement),replacement==null?0:replacement.price,
             replacement==null?null:DemoOffers.shopPoint(admin.partner(replacement.shop)));
+        if(order.stage()==Stage.CANCELLED) order.cancelledAt=System.currentTimeMillis();
         save();
         return clearedPhotos;
     }
@@ -322,25 +324,7 @@ public final class DemoStore {
         return selected;
     }
 
-    // tính số dư khả dụng từ tiền nạp, tiền tạm giữ và các đơn đã giao
-    public int walletBalance() {
-        String customer=accounts.phone();
-        long balance=500000L+walletTopUps.getOrDefault(customer,0);
-        for(Order order:orders.history()) {
-            if(order.walletCharged && order.customerPhone.equals(customer) && order.stage()!=Stage.CANCELLED)
-                balance-=order.isDelivered()?order.total()-order.refundAmount():order.hold();
-            else if(!order.walletCharged && !customer.isEmpty() && order.complainantPhone.equals(customer))
-                balance+=order.refundAmount();
-        }
-        return (int)Math.max(0,balance);
-    }
-
-    public void topUpWallet() {
-        String customer=accounts.phone();
-        int credit=walletTopUps.getOrDefault(customer,0);
-        walletTopUps.put(customer,Math.min(credit+200000,10000000));
-        save();
-    }
+    public int walletBalance() { return wallet.balance(); }
 
     public Line cartLine(Line original,int amount) {
         Product offered=marketProduct(original.productId);
@@ -510,6 +494,7 @@ public final class DemoStore {
         if(walletBalance()<order.hold()) return null;
         order.scheduledWindow=DeliveryWindows.label(deliveryDay)+" · "+deliveryWindow;
         order.deliveryDeadline=slot.deadline(deliveryDay);
+        order.placedAt=now;
         order.dispatchAt=now+DISPATCH_DELAY_MS;
         order.walletCharged=true;
         order.customerPhone=accounts.phone();
@@ -525,7 +510,7 @@ public final class DemoStore {
             JSONObject state=new JSONObject();
             state.put("address",address).put("stock",stock)
                 .put("deliveryDay",deliveryDay).put("deliveryWindow",deliveryWindow);
-            state.put("walletTopUps",new JSONObject(walletTopUps));
+            wallet.writeState(state);
             accounts.writeState(state);
             state.put("sellerProfile",new JSONArray(Arrays.asList(sellerProfile)));
             state.put("driverProfile",new JSONArray(Arrays.asList(driverProfile)));
@@ -564,14 +549,7 @@ public final class DemoStore {
             stock=bounded(state.optInt("stock"),STOCK.length);
             deliveryDay=state.optLong("deliveryDay");
             deliveryWindow=state.optString("deliveryWindow");
-            JSONObject savedWallet=state.optJSONObject("walletTopUps");
-            if(savedWallet!=null) {
-                Iterator<String> accounts=savedWallet.keys();
-                while(accounts.hasNext()) {
-                    String phone=accounts.next();
-                    walletTopUps.put(phone,savedWallet.optInt(phone));
-                }
-            }
+            wallet.restoreState(state);
             accounts.restoreState(state);
             sellerProfile=readStrings(state.optJSONArray("sellerProfile"),sellerProfile);
             driverProfile=readStrings(state.optJSONArray("driverProfile"),driverProfile);
@@ -602,8 +580,8 @@ public final class DemoStore {
                     bounded(item.optInt("department"),Listing.DEPARTMENTS.length),item.getString("unit"),
                     item.optBoolean("stock",true)));
             }
-            // thêm phần thịt mẫu còn thiếu khi mở dữ liệu của bản trước
-            for(Listing item:DemoOffers.additionalCuts()) {
+            // thêm món mẫu mới và giữ giá, trạng thái tồn kho đã chỉnh
+            for(Listing item:DemoOffers.catalogAdditions()) {
                 boolean exists=listings.stream().anyMatch(entry -> entry.id==item.id
                     || (entry.shop.equals(item.shop) && entry.department==item.department
                         && entry.unit.equals(item.unit) && searchKey(entry.name).equals(searchKey(item.name))));

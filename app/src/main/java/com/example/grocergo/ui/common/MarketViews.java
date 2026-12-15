@@ -3,14 +3,16 @@ package com.example.grocergo.ui.common;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.util.LruCache;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -40,6 +42,7 @@ public final class MarketViews {
     private static final int NOTE_LENGTH=120;
     private final MainActivity activity;
     private final LayoutInflater inflater;
+    private final LruCache<Integer,Bitmap> productImages=new LruCache<>(20);
 
     public MarketViews(MainActivity activity) { this.activity=activity; inflater=activity.getLayoutInflater(); }
     public int dp(float value) { return (int)(value*activity.getResources().getDisplayMetrics().density+.5f); }
@@ -48,6 +51,18 @@ public final class MarketViews {
     public static <T extends View> T get(View root,int id) { return root.findViewById(id); }
     public static void text(View root,int id,CharSequence value) { MarketViews.<TextView>get(root,id).setText(value); }
     public static void visible(View view,boolean on) { view.setVisibility(on?View.VISIBLE:View.GONE); }
+
+    // dùng ảnh thu nhỏ cho thẻ và dòng món, giữ ảnh gốc cho màn chi tiết
+    public void productThumbnail(ImageView view,int resource) {
+        Bitmap preview=productImages.get(resource);
+        if(preview==null) {
+            BitmapFactory.Options options=new BitmapFactory.Options();
+            options.inSampleSize=2;
+            preview=BitmapFactory.decodeResource(activity.getResources(),resource,options);
+            if(preview!=null) productImages.put(resource,preview);
+        }
+        if(preview==null) view.setImageResource(resource); else view.setImageBitmap(preview);
+    }
 
     public void append(LinearLayout parent,View child,int top) {
         LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)child.getLayoutParams();
@@ -144,7 +159,7 @@ public final class MarketViews {
     }
     private void food(LinearLayout target,Line line,int actual,int amount,boolean showNote) {
         View row=inflate(R.layout.view_food,target);
-        MarketViews.<ImageView>get(row,R.id.photo).setImageResource(line.product().image);
+        productThumbnail(get(row,R.id.photo),line.product().image);
         text(row,R.id.label,line.product().name);
         text(row,R.id.note,line.describe(actual));
         text(row,R.id.amount,money(amount));
@@ -343,11 +358,4 @@ public final class MarketViews {
         step.accept(0);
     }
 
-    public void colorPlate(View view,int fill,int border,float corners) {
-        GradientDrawable shape=new GradientDrawable();
-        shape.setColor(fill);
-        shape.setCornerRadius(dp(corners));
-        if(border!=0) shape.setStroke(dp(1),border);
-        view.setBackground(shape);
-    }
 }
