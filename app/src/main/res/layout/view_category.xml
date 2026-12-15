@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="80dp"
-    android:orientation="vertical" android:gravity="center" android:padding="6dp"
+    android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="84dp"
+    android:orientation="vertical" android:gravity="center" android:padding="4dp" android:elevation="1dp"
     android:focusable="true" android:background="@drawable/bg_category_tile"
     android:foreground="?android:attr/selectableItemBackground">
-    <ImageView android:id="@+id/photo" android:layout_width="44dp" android:layout_height="44dp"
-        android:scaleType="fitCenter" android:clipToOutline="true" android:background="@drawable/bg_product_photo"
+    <ImageView android:id="@+id/photo" android:layout_width="40dp" android:layout_height="40dp"
+        android:scaleType="centerInside" android:background="@drawable/bg_mint_pill" android:padding="6dp"
         android:importantForAccessibility="no" />
     <TextView android:id="@+id/label" style="@style/MarketBody" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center"
-        android:maxLines="2" android:textSize="12sp" android:importantForAccessibility="no" />
+        android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp"
+        android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp"
+        android:fontFamily="sans-serif-medium" android:ellipsize="end" android:textSize="13sp"
+        android:importantForAccessibility="no" />
 </LinearLayout>

@@ -1,28 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:minHeight="150dp" android:orientation="horizontal" android:gravity="center_vertical"
-    android:background="@drawable/bg_shop_banner" android:elevation="2dp"
+    android:minHeight="148dp" android:orientation="horizontal" android:gravity="center_vertical"
+    android:paddingStart="16dp" android:paddingEnd="8dp"
+    android:background="@drawable/bg_shop_banner" android:elevation="1dp"
     android:clipToOutline="true" android:clipChildren="false">
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-        android:layout_weight="54" android:orientation="vertical" android:clipChildren="false"
-        android:paddingStart="15dp" android:paddingTop="12dp" android:paddingBottom="12dp">
+        android:layout_weight="58" android:orientation="vertical" android:clipChildren="false"
+        android:paddingTop="12dp" android:paddingBottom="12dp">
         <TextView style="@style/MarketHeadline" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:textSize="22sp" android:text="Tươi từ chợ" />
+            android:layout_height="wrap_content" android:textSize="24sp" android:textStyle="bold"
+            android:textColor="@color/market_dark" android:text="Tươi từ chợ" />
         <TextView style="@style/MarketNote" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="4dp"
+            android:textColor="@color/market_dark" android:textSize="14sp"
             android:text="Rau củ tươi cho bữa cơm nhà" />
         <Button android:id="@+id/banner_action" style="@style/MarketButton"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:minWidth="0dp" android:minHeight="44dp" android:layout_marginTop="9dp"
-            android:paddingStart="15dp" android:paddingEnd="15dp" android:textSize="12sp"
-            android:elevation="2dp" android:background="@drawable/bg_dark_pill"
+            android:minWidth="0dp" android:minHeight="48dp" android:layout_marginTop="8dp"
+            android:paddingStart="12dp" android:paddingEnd="12dp" android:textSize="13sp"
+            android:elevation="2dp" android:background="@drawable/bg_market_primary"
             android:stateListAnimator="@animator/shop_press"
-            android:text="Xem rau quả" />
+            android:text="Xem rau quả →" />
     </LinearLayout>
-    <ImageView android:layout_width="0dp" android:layout_height="146dp"
-        android:layout_weight="46" android:layout_gravity="bottom"
-        android:layout_marginEnd="3dp" android:translationY="3dp"
-        android:scaleType="fitEnd" android:src="@drawable/market_banner"
+    <ImageView android:layout_width="0dp" android:layout_height="140dp"
+        android:layout_weight="42" android:layout_gravity="center_vertical"
+        android:paddingStart="4dp" android:scaleType="fitCenter" android:src="@drawable/market_banner"
         android:importantForAccessibility="no" />
 </LinearLayout>

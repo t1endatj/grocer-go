@@ -1,102 +1,76 @@
 package com.example.grocergo.ui.customer;
 
-import android.animation.ValueAnimator;
-import android.graphics.drawable.Animatable;
-import android.os.Build;
 import android.view.View;
-import android.view.animation.AccelerateInterpolator;
-import android.view.animation.AnimationUtils;
-import android.widget.Button;
 import android.widget.ImageView;
-import com.example.grocergo.ui.common.MarketViews;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import com.example.grocergo.R;
-import java.util.function.Function;
 import static com.example.grocergo.ui.common.MarketViews.get;
 
-// hiển thị màn giới thiệu và hiệu ứng xe đẩy chạy vào hoặc ra khi chuyển màn
+// đổi nội dung ba trang giới thiệu trong cùng một bố cục
 public final class WelcomeScreen {
-    private final MarketViews ui;
+    private static final String[] TITLES={
+        "Tươi từ chợ, giao tận bếp",
+        "Nhập khối lượng, ghi chú theo ý bạn",
+        "Người đi chợ hộ chọn món tươi cho bạn"
+    };
+    private static final String[] DESCRIPTIONS={
+        "Chọn rau củ, thịt cá và đồ khô từ các sạp giao tới địa chỉ của bạn.",
+        "Chọn số gram hoặc kilôgam bạn cần, rồi ghi chú riêng cho từng món.",
+        "Theo dõi đơn và xem ảnh cân hàng sau khi sạp chuẩn bị xong."
+    };
+    private static final int[] IMAGES={
+        R.drawable.onboarding_market,R.drawable.market_banner,R.drawable.onboarding_fresh_food
+    };
+    private static final int[] DOTS={R.id.intro_dot_one,R.id.intro_dot_two,R.id.intro_dot_three};
+    private int page;
 
-    public WelcomeScreen(MarketViews ui) { this.ui=ui; }
+    public int page() { return page; }
 
-    public void show(View intro,boolean returnToAccount,Function<View,View> finish) {
-        Button continueButton=get(intro,R.id.intro_continue);
-        if(returnToAccount) {
-            continueButton.setText("Quay lại tài khoản");
-            continueButton.setCompoundDrawablesRelativeWithIntrinsicBounds(0,0,0,0);
-        }
-        continueButton.setOnClickListener(button -> leaveIntro(intro,button,finish));
-        if(!introMotionEnabled()) return;
+    public void setPage(int index) { page=Math.max(0,Math.min(index,TITLES.length-1)); }
 
-        View copy=get(intro,R.id.intro_copy);
-        copy.setAlpha(.65f);
-        copy.setTranslationY(ui.dp(8));
-        copy.animate().alpha(1f).translationY(0f).setDuration(250L).start();
-        playIntroCart(intro);
+    public boolean back(View intro,boolean replay) {
+        if(page==0) return false;
+        page--;
+        bindPage(intro,replay,true);
+        return true;
     }
 
-    private void playIntroCart(View intro) {
-        View art=get(intro,R.id.intro_art);
-        View moving=get(art,R.id.intro_cart_motion);
-        moving.setAlpha(0f);
-        moving.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-            @Override public void onLayoutChange(View view,int left,int top,int right,int bottom,
-                    int oldLeft,int oldTop,int oldRight,int oldBottom) {
-                view.removeOnLayoutChangeListener(this);
-                float entry=-(art.getMeasuredWidth()+view.getWidth())/2f-ui.dp(22);
-                view.setTranslationX(entry);
-                view.setAlpha(1f);
-                playCartEffects(view);
-                view.animate().translationX(0f)
-                    .setInterpolator(AnimationUtils.loadInterpolator(art.getContext(),R.interpolator.intro_cart_ease))
-                    .setDuration(art.getResources().getInteger(R.integer.intro_cart_duration)).start();
+    public void show(View intro,boolean replay,Runnable finish) {
+        bindPage(intro,replay,false);
+        get(intro,R.id.intro_skip).setOnClickListener(v -> finish.run());
+        get(intro,R.id.intro_continue).setOnClickListener(v -> {
+            if(page==TITLES.length-1) finish.run();
+            else {
+                page++;
+                bindPage(intro,replay,true);
             }
         });
     }
 
-    // chạy xe ra khỏi màn và khóa nút trong lúc chuyển giao diện
-    private void leaveIntro(View intro,View button,Function<View,View> finish) {
-        View art=get(intro,R.id.intro_art);
-        View moving=get(art,R.id.intro_cart_motion);
-        if(!introMotionEnabled() || !moving.isLaidOut()) {
-            finish.apply(intro);
-            return;
+    private void bindPage(View intro,boolean replay,boolean animate) {
+        TextView title=get(intro,R.id.intro_title);
+        ImageView image=get(intro,R.id.intro_image);
+        title.setText(TITLES[page]);
+        ((TextView)get(intro,R.id.intro_description)).setText(DESCRIPTIONS[page]);
+        image.setImageResource(IMAGES[page]);
+        ((TextView)get(intro,R.id.intro_continue)).setText(page<TITLES.length-1?"Tiếp tục":
+            replay?"Quay lại tài khoản":"Bắt đầu");
+        for(int i=0;i<DOTS.length;i++) {
+            View dot=get(intro,DOTS[i]);
+            dot.setSelected(i==page);
+            dot.getLayoutParams().width=Math.round((i==page?20:8)*dot.getResources().getDisplayMetrics().density);
+            dot.requestLayout();
         }
-
-        button.setEnabled(false);
+        get(intro,R.id.intro_dots).setContentDescription("Trang "+(page+1)+" trên "+DOTS.length);
+        if(!animate) return;
+        ((ScrollView)intro).scrollTo(0,0);
         View copy=get(intro,R.id.intro_copy);
         copy.animate().cancel();
-        copy.animate().alpha(.25f).setDuration(320L).start();
-        button.animate().alpha(.6f).setDuration(320L).start();
-        moving.animate().cancel();
-        playCartEffects(moving);
-        float exit=(art.getWidth()+moving.getWidth())/2f+ui.dp(22);
-        moving.animate().translationX(exit).setInterpolator(new AccelerateInterpolator())
-            .setDuration(420L).withEndAction(() -> finishIntroTransition(intro,finish)).start();
-    }
-
-    private void finishIntroTransition(View intro,Function<View,View> finish) {
-        if(!intro.isAttachedToWindow()) return;
-        View destination=finish.apply(intro);
-        if(destination==null) return;
-        destination.setAlpha(.75f);
-        destination.animate().alpha(1f).setDuration(160L).start();
-    }
-
-    private void playCartEffects(View moving) {
-        View wind=get(moving,R.id.intro_wind);
-        wind.animate().cancel();
-        wind.setTranslationX(0f);
-        wind.setAlpha(.7f);
-        wind.animate().alpha(0f).translationX(-ui.dp(10)).setStartDelay(65L).setDuration(450L).start();
-        ImageView cart=get(moving,R.id.intro_cart);
-        if(cart.getDrawable() instanceof Animatable) {
-            Animatable wheels=(Animatable)cart.getDrawable();
-            if(!wheels.isRunning()) wheels.start();
-        }
-    }
-
-    private boolean introMotionEnabled() {
-        return Build.VERSION.SDK_INT<26 || ValueAnimator.areAnimatorsEnabled();
+        image.animate().cancel();
+        copy.setAlpha(.65f);
+        image.setAlpha(.55f);
+        copy.animate().alpha(1f).setDuration(180L).start();
+        image.animate().alpha(1f).setDuration(220L).start();
     }
 }

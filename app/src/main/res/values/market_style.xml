@@ -15,6 +15,10 @@
 <color name="product_surface">#F3F6F1</color>
 <color name="price_ink">#A64B12</color>
 <color name="action_shadow">#70977D</color>
+<color name="market_green">#2D6A4F</color>
+<color name="market_dark">#1B4332</color>
+<color name="market_tint">#E8F5E9</color>
+<color name="market_ivory">#F7FAF5</color>
 <style name="MarketHeadline"><item name="android:fontFamily">sans-serif-medium</item><item name="android:textColor">@color/ink</item><item name="android:textSize">24sp</item></style>
 <style name="MarketSection"><item name="android:fontFamily">sans-serif-medium</item><item name="android:textColor">@color/ink</item><item name="android:textSize">18sp</item></style>
 <style name="MarketBody"><item name="android:textColor">@color/ink</item><item name="android:textSize">14sp</item></style>

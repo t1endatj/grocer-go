@@ -11,6 +11,7 @@ import android.os.Looper;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -50,7 +51,7 @@ import static com.example.grocergo.ui.common.MarketViews.get;
 // điều phối màn hình và giữ trạng thái điều hướng của ứng dụng
 public final class MainActivity extends Activity {
     public enum Page {
-        WELCOME(R.layout.screen_welcome,""),
+        SPLASH(R.layout.screen_splash,""), WELCOME(R.layout.screen_welcome,""),
         SHOP(R.layout.screen_shop,""), PRODUCT(R.layout.screen_product,"Chi tiết món"),
         CART(R.layout.screen_cart,"Giỏ hàng"), CHECKOUT(R.layout.screen_checkout,"Xác nhận đặt đơn"),
         TRACKING(R.layout.screen_tracking,"Theo dõi đơn"), ORDERS(R.layout.screen_orders,"Đơn hàng"),
@@ -91,6 +92,7 @@ public final class MainActivity extends Activity {
     private Page page;
     private Page cartBack=Page.SHOP, ordersBack=Page.SHOP, walletBack=Page.ACCOUNT, introBack=Page.LOGIN, addressBack=Page.ACCOUNT;
     private static final long ORPHAN_PHOTO_MIN_AGE_MS=5L*60L*1000L;
+    private static final long SPLASH_DURATION_MS=1200L;
     private int orderId, stopIndex;
     private ImageUploadService imageUploadService;
     private OrderPhotoPicker photoPicker;
@@ -123,7 +125,7 @@ public final class MainActivity extends Activity {
         data=new DemoStore(preferences);
         accounts=data.accounts();
         orderData=data.orders();
-        page=accounts.isSignedIn() || preferences.getBoolean("intro_seen",false)?homePage():Page.WELCOME;
+        page=Page.SPLASH;
         orderId=orderData.latestNumber();
         if(state!=null) {
             String savedPage=state.getString("page",page.name());
@@ -153,7 +155,8 @@ public final class MainActivity extends Activity {
         header=findViewById(R.id.app_header);
         headerLeft=findViewById(R.id.header_left);
         headerTitle=findViewById(R.id.header_title);
-        welcomeScreen=new WelcomeScreen(ui);
+        welcomeScreen=new WelcomeScreen();
+        if(state!=null) welcomeScreen.setPage(state.getInt("introPage"));
         shopScreen=new ShopScreen(ui,data,this);
         if(state!=null) shopScreen.restoreState(state);
         cartScreen=new CartScreen(ui,data,this);
@@ -179,6 +182,9 @@ public final class MainActivity extends Activity {
     private void prepareInsets(View root) {
         if(Build.VERSION.SDK_INT>=30) {
             getWindow().setDecorFitsSystemWindows(false);
+            WindowManager.LayoutParams params=getWindow().getAttributes();
+            params.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            getWindow().setAttributes(params);
             root.setOnApplyWindowInsetsListener((view,insets) -> {
                 Insets safe=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
                 Insets keyboard=insets.getInsets(WindowInsets.Type.ime());
@@ -189,16 +195,24 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void pageColors(boolean dark) {
-        root.setBackgroundResource(dark?R.drawable.bg_welcome:R.drawable.bg_page);
+    private void pageColors() {
+        boolean dark=page==Page.SPLASH;
+        if(dark) root.setBackgroundColor(getColor(R.color.market_dark));
+        else root.setBackgroundResource(page==Page.WELCOME?R.drawable.bg_welcome:R.drawable.bg_page);
+        if(Build.VERSION.SDK_INT>=29) {
+            getWindow().setNavigationBarContrastEnforced(!dark && page!=Page.WELCOME);
+        }
         if(Build.VERSION.SDK_INT>=30) {
             WindowInsetsController controller=getWindow().getInsetsController();
             int light=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                 |WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
             if(controller!=null) controller.setSystemBarsAppearance(dark?0:light,light);
         } else {
-            getWindow().setStatusBarColor(getColor(dark?R.color.forest:R.color.canvas));
-            getWindow().setNavigationBarColor(getColor(dark?R.color.fir:Build.VERSION.SDK_INT>=26?R.color.canvas:R.color.forest));
+            int status=dark?R.color.market_dark:page==Page.WELCOME?R.color.market_ivory:R.color.canvas;
+            int navigation=dark || Build.VERSION.SDK_INT<26?R.color.market_dark:
+                page==Page.WELCOME?R.color.market_tint:R.color.canvas;
+            getWindow().setStatusBarColor(getColor(status));
+            getWindow().setNavigationBarColor(getColor(navigation));
             int light=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
                 |(Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0);
             getWindow().getDecorView().setSystemUiVisibility(dark?0:light);
@@ -218,6 +232,7 @@ public final class MainActivity extends Activity {
         state.putBundle("registrationDraft",registrationDraft);
         state.putString("cartBack",cartBack.name()); state.putString("ordersBack",ordersBack.name());
         state.putString("walletBack",walletBack.name()); state.putString("introBack",introBack.name());
+        state.putInt("introPage",welcomeScreen.page());
         state.putString("addressBack",addressBack.name());
     }
 
@@ -245,7 +260,7 @@ public final class MainActivity extends Activity {
 
     public void render(int scrollY) {
         if(!canOpen(page)) page=homePage();
-        pageColors(page==Page.WELCOME);
+        pageColors();
         TabDock previousDock=get(footer,R.id.tab_dock);
         installScreen();
         bindHeader();
@@ -269,7 +284,7 @@ public final class MainActivity extends Activity {
 
     // kiểm tra quyền truy cập trước khi mở màn hình của từng vai trò
     private boolean canOpen(Page target) {
-        if(target==Page.WELCOME || target==Page.LOGIN || target==Page.REGISTER || target==Page.OTP) return true;
+        if(target==Page.SPLASH || target==Page.WELCOME || target==Page.LOGIN || target==Page.REGISTER || target==Page.OTP) return true;
         if(!accounts.isSignedIn()) return false;
         if(accounts.awaitsApproval()) return target==Page.APPROVAL;
         if(target==Page.APPROVAL) return false;
@@ -290,7 +305,7 @@ public final class MainActivity extends Activity {
     }
 
     private void bindHeader() {
-        boolean showHeader=page!=Page.SHOP && page!=Page.WELCOME;
+        boolean showHeader=page!=Page.SHOP && page!=Page.SPLASH && page!=Page.WELCOME;
         MarketViews.visible(header,showHeader);
         if(showHeader) {
             headerTitle.setText(page.title);
@@ -301,7 +316,13 @@ public final class MainActivity extends Activity {
     // gọi đúng module để gắn dữ liệu vào bố cục của màn hình hiện tại
     private void renderPage() {
         switch(page) {
-            case WELCOME: welcomeScreen.show(screen,introBack==Page.ACCOUNT,this::finishWelcome); break;
+            case SPLASH:
+                View splash=screen;
+                splash.postDelayed(() -> {
+                    if(screen==splash && !isFinishing() && !isDestroyed()) finishSplash();
+                },SPLASH_DURATION_MS);
+                break;
+            case WELCOME: welcomeScreen.show(screen,introBack==Page.ACCOUNT,this::endIntro); break;
             case SHOP: shopScreen.showCatalog(); break;
             case PRODUCT: shopScreen.showProduct(); break;
             case CART: cartScreen.showCart(); break;
@@ -374,12 +395,15 @@ public final class MainActivity extends Activity {
     public void wallet() { walletBack=page; navigate(Page.WALLET); }
     public void addresses() { addressBack=page; accountScreens.resetAddressForm(); navigate(Page.ADDRESSES); }
     public void detail(int id) { shopScreen.selectProduct(id); navigate(Page.PRODUCT); }
-    public void startIntro() { introBack=Page.ACCOUNT; navigate(Page.WELCOME); }
+    public void startIntro() {
+        introBack=Page.ACCOUNT;
+        welcomeScreen.setPage(0);
+        navigate(Page.WELCOME);
+    }
     private void endIntro() { preferences.edit().putBoolean("intro_seen",true).apply(); navigate(introBack); }
-    private View finishWelcome(View intro) {
-        if(screen!=intro) return null;
-        endIntro();
-        return screen;
+    private void finishSplash() {
+        boolean needsIntro=!accounts.isSignedIn() && !preferences.getBoolean("intro_seen",false);
+        navigate(needsIntro?Page.WELCOME:homePage());
     }
     public void customerLogin() { otpPhone=accounts.phone(); navigate(Page.LOGIN); }
     public void adminLogin() { otpPhone=AdminStore.SAMPLE_PHONE; navigate(Page.LOGIN); }
@@ -553,7 +577,8 @@ public final class MainActivity extends Activity {
     // quay về màn hình nguồn theo từng luồng, như giỏ hàng hoặc ví
     public void back() {
         switch(page) {
-            case WELCOME: endIntro(); break;
+            case SPLASH: finishSplash(); break;
+            case WELCOME: if(!welcomeScreen.back(screen,introBack==Page.ACCOUNT)) endIntro(); break;
             case SHOP: if(shopScreen.hasCatalogSelection()) shop(); else finish(); break;
             case PRODUCT: case ACCOUNT: navigate(Page.SHOP); break;
             case CART: navigate(cartBack); break;

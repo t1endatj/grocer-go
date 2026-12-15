@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="360dp" android:height="306dp"
-    android:viewportWidth="360" android:viewportHeight="306">
-    <path android:pathData="M-17,152C26,93 37,54 36,-14M20,94C25,66 6,48 -15,36C-18,65 -1,90 20,94ZM28,74C55,62 73,40 66,16C43,27 28,44 28,74ZM351,194C319,136 315,80 328,21M324,133C314,109 295,105 273,108C284,129 303,143 324,133ZM322,98C343,90 359,72 356,45C334,54 324,72 322,98ZM301,2C306,21 318,35 325,43C325,24 319,7 301,2Z"
-        android:fillColor="@android:color/transparent" android:strokeColor="#428DBA94"
-        android:strokeWidth="1" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M2,258C21,243 31,226 33,207C20,211 9,224 9,237C7,226 0,219 -10,216"
-        android:fillColor="@android:color/transparent" android:strokeColor="#318DBA94"
-        android:strokeWidth="1" android:strokeLineCap="round" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="360dp"
+    android:height="720dp" android:viewportWidth="360" android:viewportHeight="720">
+    <path android:strokeColor="#4092C9A3" android:strokeWidth="1.4" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:fillColor="@android:color/transparent"
+        android:pathData="M14,164C28,132 47,105 80,82M40,121C58,122 77,111 82,91C58,92 46,104 40,121ZM36,126C21,115 17,95 22,78C39,88 44,105 36,126Z
+            M258,77C258,62 271,53 288,58C306,53 319,62 319,77C319,96 300,108 288,108C275,108 258,96 258,77ZM288,61c-2,-10 2,-18 7,-24M288,61l-12,-9M288,63l12,-6
+            M246,192C267,178 290,153 296,127M281,154C304,153 321,143 326,124C309,125 290,137 281,154ZM275,164C258,162 247,151 244,135C261,138 274,149 275,164Z
+            M31,566c-1,-15 12,-24 26,-20 12,-5 27,0 30,16 3,20 -13,32 -29,34 -14,1 -28,-14 -27,-30zM58,550c1,-8 0,-13 -4,-19M58,550l10,-7M58,550l-13,-6
+            M279,641C268,624 274,594 296,565C299,586 303,620 290,639C286,646 282,646 279,641ZM296,568c3,-17 11,-24 24,-27 -3,14 -13,24 -24,27zm0,-2c1,-16 -4,-23 -12,-31 -5,14 0,25 12,31zM288,589l8,5M280,608l13,5
+            M76,685C84,661 98,643 123,628M95,650C89,635 96,619 106,613C110,630 103,642 95,650ZM104,641C117,644 132,640 139,628C124,624 117,630 104,641Z" />
 </vector>

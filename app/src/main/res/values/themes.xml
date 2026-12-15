@@ -8,4 +8,7 @@
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+    <style name="Theme.GrocerGo.Launch">
+        <item name="android:windowBackground">@color/market_dark</item>
+    </style>
 </resources>

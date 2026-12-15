@@ -137,7 +137,20 @@ final class DemoOffers {
         return new Product(item.productId,item.name,item.department+1,template.image,price,basis,item.unit,shop,
             item.productId==template.id?template.origin:"Theo gian hàng",
             template.storage,item.productId==template.id?template.description:"Thực phẩm do gian hàng cung cấp.",
-            AS_IS,NO_PREP_FEE);
+            AS_IS,NO_PREP_FEE,productDetails(item.productId));
+    }
+
+    // bổ sung thông tin mẫu cho món đã có dữ liệu chi tiết
+    private static ProductDetails productDetails(int id) {
+        switch(id) {
+            case 1: return new ProductDetails(new Nutrition(15,3.6,0.7,0.1),"3–5 ngày trong ngăn mát",
+                "Quanh năm","Chọn quả chắc, vỏ xanh đều. Rửa dưới vòi nước trước khi ăn.","Salad dưa leo, dưa góp");
+            case 2: return new ProductDetails(new Nutrition(18,3.9,0.9,0.2),"2–4 ngày ở nơi thoáng mát",
+                "Quanh năm","Chọn quả căng, còn cuống và không bị dập.","Salad cà chua, sốt cho mì");
+            case 5: return new ProductDetails(new Nutrition(160,8.5,2,14.7),"2–3 ngày trong ngăn mát sau khi chín",
+                "","Chọn quả hơi mềm khi ấn nhẹ nếu muốn dùng ngay.","Sinh tố bơ, bánh mì phết bơ");
+            default: return null;
+        }
     }
 
     static Product template(int id,int department) {

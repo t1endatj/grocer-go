@@ -22,7 +22,7 @@ import static com.example.grocergo.util.Formatters.weight;
 // chứa dữ liệu và quy tắc dùng chung cho món, đơn hàng và phí giao
 public final class MarketData {
     public static final int PRODUCE=1, MEAT=2, DRY_GOODS=3, SEASONING=5;
-    public static final String[] DEPARTMENTS = {"Tất cả", "Rau quả", "Thịt cá", "Đồ khô", "Khác", "Gia vị"};
+    public static final String[] DEPARTMENTS = {"Tất cả", "Rau quả", "Thịt & Cá", "Đồ khô", "Khác", "Gia vị"};
     public static final String[] SLOTS = {"08:30 – 09:30", "10:30 – 11:45", "16:00 – 17:30"};
     public static final String[] PAYMENT = {"Ví đi chợ", "Thẻ Visa •••• 2486"};
     public static final String[] STOCK = {"Tìm sạp khác", "Bỏ món hết hàng"};
@@ -31,22 +31,47 @@ public final class MarketData {
     public static String[] stockOptions() { return STOCK.clone(); }
     public static boolean isDryDepartment(int department) { return department==DRY_GOODS || department==SEASONING; }
 
+    public static final class Nutrition {
+        public final int calories;
+        public final double carbs, protein, fat;
+
+        public Nutrition(int calories,double carbs,double protein,double fat) {
+            this.calories=calories; this.carbs=carbs; this.protein=protein; this.fat=fat;
+        }
+    }
+
+    public static final class ProductDetails {
+        public final Nutrition nutrition;
+        public final String shelfLife, season, shoppingTip, servingIdea;
+
+        public ProductDetails(Nutrition nutrition,String shelfLife,String season,String shoppingTip,String servingIdea) {
+            this.nutrition=nutrition; this.shelfLife=shelfLife; this.season=season;
+            this.shoppingTip=shoppingTip; this.servingIdea=servingIdea;
+        }
+    }
+
     public static final class Product {
         public final int id, department, image, price, grams;
         public final String name, origin, storage, description, unit;
         public final String shop;
         public final String[] preparation;
         public final int[] fee;
+        public final ProductDetails details;
         public Product(int id, String name, int department, int image, int price, int grams, String shop,
                 String origin, String storage, String description, String[] preparation, int[] fee) {
             this(id,name,department,image,price,grams,department==3?"gói":"g",shop,origin,storage,description,preparation,fee);
         }
         public Product(int id,String name,int department,int image,int price,int grams,String unit,String shop,
                 String origin,String storage,String description,String[] preparation,int[] fee) {
+            this(id,name,department,image,price,grams,unit,shop,origin,storage,description,preparation,fee,null);
+        }
+        public Product(int id,String name,int department,int image,int price,int grams,String unit,String shop,
+                String origin,String storage,String description,String[] preparation,int[] fee,ProductDetails details) {
             this.id=id; this.name=name; this.department=department; this.image=image; this.price=price; this.grams=grams;
             this.unit=unit;
             this.shop=shop; this.origin=origin; this.storage=storage; this.description=description;
             this.preparation=preparation; this.fee=fee;
+            this.details=details;
         }
 
         public boolean byWeight() { return unit.equals("g") || unit.equals("kg"); }
@@ -59,7 +84,7 @@ public final class MarketData {
 
         public Product atShop(String assignedShop,int assignedPrice) {
             return new Product(id,name,department,image,assignedPrice,grams,unit,assignedShop,origin,storage,
-                description,preparation,fee);
+                description,preparation,fee,details);
         }
 
         int priceFor(int amount,int unitPrice) {
