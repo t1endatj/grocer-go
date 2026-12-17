@@ -1,0 +1,39 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isValidImage() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    function userRole() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    // Ảnh đồng hồ cân (UC09): chỉ Người bán hoặc Admin được tải lên
+    match /scale/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && isValidImage() && userRole() in ['SELLER', 'ADMIN'];
+    }
+
+    // Ảnh bàn giao đơn hàng (UC11): chỉ Tài xế hoặc Admin được tải lên
+    match /handover/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && isValidImage() && userRole() in ['DRIVER', 'ADMIN'];
+    }
+
+    // Ảnh bằng chứng khiếu nại (UC07): chỉ Khách hàng hoặc Admin được tải lên
+    match /complaint/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && isValidImage() && userRole() in ['CUSTOMER', 'ADMIN'];
+    }
+  }
+}
