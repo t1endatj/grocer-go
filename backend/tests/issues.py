@@ -9,6 +9,44 @@ def day(offset=0):
     return (datetime.datetime.now(ZoneInfo('Asia/Ho_Chi_Minh'))+datetime.timedelta(days=offset)).date().isoformat()
 
 class Issues(unittest.TestCase):
+    def test_operational_evidence_is_admin_only(self):
+        c=Client(register=True)
+        for key in ['alerts','alertDetails','alertRecords']:
+            self.assertNotIn(key,c.snapshot['admin'])
+        self.assertEqual(c.snapshot['state'].get('payoutReceipts',[]),[])
+        seller=Client('0900000002')
+        self.assertNotIn('alertRecords',seller.snapshot['admin'])
+        self.assertTrue(all(r['shop']=='Sạp Rau Cô Lan' for r in seller.snapshot['state'].get('payoutReceipts',[])))
+
+    def test_new_account_has_no_seeded_order(self):
+        c=Client(register=True)
+        self.assertEqual(c.snapshot['state']['orders'],[])
+        self.assertEqual(Client(c.phone).snapshot['state']['orders'],[])
+
+    def test_admin_rejects_invalid_rules(self):
+        import copy
+        admin=Client('0900000001')
+        for field,value in [('normal',101),('rotation',-1),('gap',0)]:
+            bad=copy.deepcopy(admin.refresh()['admin']);bad[field]=value
+            admin.command('admin.update',bad,expected=400)
+        bad=copy.deepcopy(admin.refresh()['admin']);bad['areas'][0]['end']='00:00'
+        admin.command('admin.update',bad,expected=400)
+
+    def test_duplicate_scale_evidence_and_review_roundtrip(self):
+        admin=Client('0900000001')
+        alerts=admin.snapshot['admin'].get('alertRecords',[])
+        matches=[a for a in alerts if a['id'].startswith('PHOTO:')]
+        self.assertTrue(matches,'Run integration.py first to create identical scale photos on two orders')
+        alert=matches[0];key=alert['id'];state=admin.snapshot['admin']
+        details=state['alertDetails'][key]
+        self.assertGreater(details['createdAt'],0);self.assertEqual(len(details['photos']),2)
+        for photo in details['photos']:
+            self.assertEqual(admin.call('GET',photo[len(BASE):])[0],200)
+        state['alerts'][key]=True;details['note']='Đã đối chiếu ảnh gốc';details['reviewedAt']=int(datetime.datetime.now().timestamp()*1000)
+        admin.command('admin.update',state)
+        saved=Client('0900000001').snapshot['admin']
+        self.assertTrue(saved['alerts'][key]);self.assertEqual(saved['alertDetails'][key]['note'],'Đã đối chiếu ảnh gốc')
+
     def test_profile_sync_and_isolation(self):
         c=Client(register=True);values=['Khách kiểm thử','test@example.com','2000-01-01','Khác','']
         c.command('saveCustomerProfile',values)

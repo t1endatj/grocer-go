@@ -35,10 +35,13 @@
                 android:background="@drawable/bg_shop_control" android:src="@drawable/ic_bell"
                 android:contentDescription="Cập nhật đơn hàng" />
         </LinearLayout>
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fillViewport="true" android:scrollbars="none" android:clipChildren="false">
         <LinearLayout android:id="@+id/categories" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:orientation="horizontal"
             android:layout_marginTop="20dp" android:layout_marginBottom="16dp"
             android:clipChildren="false" />
+        </HorizontalScrollView>
         <LinearLayout
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical"

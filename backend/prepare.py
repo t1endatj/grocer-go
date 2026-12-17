@@ -21,7 +21,7 @@ for p in files:
     text = p.read_text(); combined += text
     write(str(p.relative_to(base)), text)
 photos = (base/'com/example/grocergo/ui/common/OrderPhotos.java').read_text()
-photos = photos[photos.index('    // Ảnh đồng hồ cân'):photos.index('    // --- Tiện ích hiển thị')]
+photos = photos[photos.index('// Ảnh đồng hồ cân'):photos.index('// --- Tiện ích hiển thị')]
 write('com/example/grocergo/ui/common/OrderPhotos.java','package com.example.grocergo.ui.common;\nimport java.util.*;\nimport com.example.grocergo.service.ImageCategory;\npublic final class OrderPhotos {\n'+photos+'}\n')
 resources = {}
 for kind, name in re.findall(r'R\.(\w+)\.(\w+)', combined): resources.setdefault(kind,set()).add(name)
