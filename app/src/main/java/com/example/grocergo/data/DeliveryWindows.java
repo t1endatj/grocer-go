@@ -65,18 +65,13 @@ public final class DeliveryWindows {
     // lấy ca sáng từ cấu hình cho giỏ có đồ tươi và dùng ca cố định cho giỏ đồ khô
     static List<Slot> slots(boolean fresh,List<AdminStore.Area> areas) {
         List<Slot> choices=new ArrayList<>();
-        if(fresh) {
+        {
             for(AdminStore.Area area:areas) {
                 int start=minutes(area.start), end=minutes(area.end), cutoff=minutes(area.cutoff);
-                if(area.active && start>=0 && end>start && end<=720 && cutoff>=0 && cutoff<start
+                if(area.active && start>=0 && end>start && (!fresh || end<=720) && cutoff>=0 && cutoff<start
                         && choices.stream().noneMatch(slot -> slot.label.equals(area.start+" – "+area.end))) {
                     choices.add(new Slot(area.start,area.end,cutoff));
                 }
-            }
-        } else {
-            for(int hour=9;hour<=19;hour+=2) {
-                choices.add(new Slot(String.format(Locale.ROOT,"%02d:00",hour),
-                    String.format(Locale.ROOT,"%02d:00",hour+2),(hour-1)*60));
             }
         }
         return choices;

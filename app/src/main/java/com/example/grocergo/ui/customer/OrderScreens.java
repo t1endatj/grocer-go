@@ -112,54 +112,40 @@ public final class OrderScreens {
 
         LinearLayout totals=ui.card(get(app.screen(),R.id.totals));
         if(stage==Stage.CANCELLED) {
-            ui.price(totals,"Tổng thực thu mẫu",0,true);
-            ui.price(totals,"Trả về ví mẫu",order.hold(),false);
+            ui.price(totals,"Tổng thực thu ",0,true);
+            ui.price(totals,"Trả về ví ",order.hold(),false);
         } else {
             ui.price(totals,order.allReady()?"Tổng sau cân":"Tổng ước tính",order.total(),true);
             if(!order.allReady() && order.exceedsHold()) {
-                ui.note(totals,"Tổng dự kiến vượt khoản tạm giữ mẫu. Đơn đang chờ xử lý.");
+                ui.note(totals,"Tổng dự kiến vượt khoản tạm giữ . Đơn đang chờ xử lý.");
             }
             ui.note(totals,"Nếu hết hàng: "+order.stockOption()+".");
         }
     }
 
     private void showOrderProgress(Order order,Stage stage) {
-        boolean awaiting=order.allReady()&&!order.isClaimed();
         LinearLayout progress=get(app.screen(),R.id.progress);
-        int current=trackingStep(order,stage);
-        String detail=order.cancelledByCustomer()?"Bạn đã hủy trước khi đơn được phân sạp.":
-            order.cancelledByAdmin()?"Quản trị viên đã hủy đơn quá giờ giao. Khoản tạm giữ đã trả về ví.":
-            stage==Stage.PLACED?"Đơn sẽ tự phân sạp sau 15 giây. Bạn có thể hủy trong lúc chờ.":
-            awaiting?"Các sạp đã cân và chuẩn bị xong tất cả món.":stage.detail();
-        ui.hero(progress,"Đơn mẫu "+order.code(),stage==Stage.CANCELLED?"Hủy":TRACKING_STEPS[current],
-            detail,R.drawable.market_basket);
+        LinearLayout header=ui.card(progress);
+        ui.title(header,"Đơn "+order.code());
+        ui.badge(header,stage==Stage.CANCELLED?"Đã hủy":TRACKING_STEPS[trackingStep(order,stage)]);
+        if(order.isDelivered() && order.deliveredAt>0) ui.note(header,"Giao lúc "+eventTime(order.deliveredAt));
         if(stage==Stage.CANCELLED) return;
-        LinearLayout card=ui.card(progress);
-        for(int first=0;first<TRACKING_STEPS.length;first+=3) {
-            LinearLayout steps=ui.row(card,first==0?0:6);
-            for(int i=first;i<first+3;i++) {
-                View tab=ui.inflate(R.layout.view_tab,steps);
-                tab.setLayoutParams(new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
-                tab.setMinimumHeight(ui.dp(54));
-                TextView label=get(tab,R.id.label);
-                label.setText(TRACKING_STEPS[i]);
-                label.setGravity(Gravity.CENTER);
-                ImageView glyph=get(tab,R.id.glyph);
-                glyph.setImageResource(TRACKING_ICONS[i]);
-                if(i==current) {
-                    tab.setBackgroundResource(R.drawable.bg_forest_pill);
-                    ui.tint(glyph,Color.WHITE);
-                    label.setTextColor(Color.WHITE);
-                } else if(i<current) {
-                    glyph.setImageResource(R.drawable.ic_check);
-                    ui.tint(glyph,ui.color(R.color.forest));
-                }
-                tab.setContentDescription(TRACKING_STEPS[i]+(i==current?", hiện tại":i<current?", đã qua":", sắp tới"));
-                tab.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-                label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                steps.addView(tab);
-            }
+        LinearLayout timeline=ui.card(progress);
+        if(order.isDelivered()) {
+            timeline.setVisibility(View.GONE);
+            ui.button(header,"Xem hành trình đơn ▾",() -> timeline.setVisibility(timeline.getVisibility()==View.GONE?View.VISIBLE:View.GONE),true);
         }
+        long[] times={order.placedAt,order.dispatchedAt,order.preparingAt,order.readyAt,order.deliveringAt,order.deliveredAt};
+        int current=trackingStep(order,stage);
+        for(int i=0;i<TRACKING_STEPS.length;i++) {
+            ui.body(timeline,(i<=current?"✓ ":"○ ")+TRACKING_STEPS[i]);
+            ui.note(timeline,times[i]>0?eventTime(times[i]):i>current?"Chưa đến bước này":"Chưa lưu thời điểm");
+            if(i<TRACKING_STEPS.length-1) ui.divider(timeline);
+        }
+    }
+
+    private String eventTime(long time) {
+        return new java.text.SimpleDateFormat("HH:mm · dd/MM",java.util.Locale.forLanguageTag("vi-VN")).format(new java.util.Date(time));
     }
 
     // ánh xạ trạng thái đơn sang chặng đang hiển thị trên thanh tiến trình
@@ -180,7 +166,7 @@ public final class OrderScreens {
         ui.body(delivery,order.address().street);
         String stops=stage==Stage.COLLECTING || stage==Stage.DELIVERING?
             "Đã lấy "+order.pickedCount()+"/"+order.stops().size()+" sạp":order.stops().size()+" điểm lấy";
-        ui.note(delivery,order.window()+" · "+stops);
+        ui.note(delivery,order.window());
         if(!order.driverName().isEmpty()) ui.note(delivery,"Tài xế: "+order.driverName());
     }
 
@@ -188,15 +174,14 @@ public final class OrderScreens {
     private void showTrackingActions(Order order,Stage stage) {
         LinearLayout tools=get(app.screen(),R.id.tools);
         if(order.isDelivered()) {
-            ui.link(tools,"Biên nhận","Tiền hàng sau cân, phí giao và khoản tạm giữ",R.drawable.ic_order,() -> app.navigate(RECEIPT));
-            ui.link(tools,"Khiếu nại",order.complaint().isEmpty()?"Gửi lý do và ảnh trong 2 giờ sau khi nhận":
-                "Xem yêu cầu đã gửi",R.drawable.ic_chat,() -> app.navigate(COMPLAINT));
-            ui.link(tools,order.isReviewed()?"Xem đánh giá":"Đánh giá","Chấm điểm từng sạp và tài xế",
-                R.drawable.ic_star,() -> app.navigate(REVIEW));
+            ui.button(tools,order.isReviewed()?"Xem đánh giá":"Đánh giá đơn",() -> app.navigate(REVIEW));
+            LinearLayout row=ui.row(tools,4);
+            ui.smallAction(row,"Biên nhận",() -> app.navigate(RECEIPT));
+            ui.smallAction(row,order.complaint().isEmpty()?"Gửi khiếu nại":"Xem khiếu nại",() -> app.navigate(COMPLAINT));
         } else if(stage==Stage.PLACED && orders.canCancelOrder(order)) {
             ui.button(tools,"Hủy đơn",() -> new android.app.AlertDialog.Builder(app)
                 .setTitle("Hủy đơn "+order.code()+"?")
-                .setMessage("Đơn sẽ dừng và "+money(order.hold())+" tạm giữ được trả về ví mẫu.")
+                .setMessage("Đơn sẽ dừng và "+money(order.hold())+" tạm giữ được trả về ví .")
                 .setNegativeButton("Giữ đơn",null).setPositiveButton("Hủy đơn",(dialog,which) -> {
                     if(orders.cancelOrder(order)) app.refresh();
                 }).show(),true);
@@ -211,8 +196,7 @@ public final class OrderScreens {
         ui.heading(items,"Từng món trong đơn","",null);
         for(Stop stop:order.stops()) {
             LinearLayout card=ui.card(items);
-            ui.title(card,stop.shop);
-            ui.badge(card,order.isDelivered()?"Đã giao":stage==Stage.DELIVERING?"Đang giao":stop.statusLabel());
+            ui.heading(card,stop.shop,order.isDelivered()?"Đã giao":stage==Stage.DELIVERING?"Đang giao":stop.statusLabel(),null);
             boolean published=stop.isReady();
             List<Integer> indexes=stop.lineIndexes();
             for(int index:indexes) {
@@ -287,7 +271,7 @@ public final class OrderScreens {
             text(comparison,R.id.weight_difference,weightText+" · "+priceText);
         }
         boolean legacyPhoto=weighed && order.hasScalePhoto(index) && order.scalePhoto(index).isEmpty();
-        text(comparison,R.id.weight_status,legacyPhoto?status+" · Có ảnh cân mẫu":status);
+        text(comparison,R.id.weight_status,legacyPhoto?status+" · Có ảnh cân ":status);
         visible(get(comparison,R.id.weight_status),!status.isEmpty());
         ui.append(target,comparison,10);
         if(weighed) OrderPhotos.showList(ui,target,order.scalePhotos(index),"Ảnh cân "+item.name);
@@ -295,7 +279,7 @@ public final class OrderScreens {
 
     private void showScalePhoto(LinearLayout target,Order order,int index) {
         List<String> photos=order.scalePhotos(index);
-        if(photos.isEmpty() && order.hasScalePhoto(index)) ui.badge(target,"Có ảnh cân mẫu");
+        if(photos.isEmpty() && order.hasScalePhoto(index)) ui.badge(target,"Có ảnh cân ");
         else OrderPhotos.showList(ui,target,photos,"Ảnh cân "+order.line(index).product().name);
     }
 
@@ -305,7 +289,7 @@ public final class OrderScreens {
         boolean cancelled=order.stage()==Stage.CANCELLED;
         LinearLayout hero=get(app.screen(),R.id.hero);
         ui.hero(hero,"Biên nhận "+order.code(),cancelled?"Đơn hủy · Không thu tiền":money(total),
-            cancelled?"Toàn bộ khoản tạm giữ mẫu được giải phóng.":"Thanh toán mẫu bằng "+order.paymentLabel()+".",
+            cancelled?"Toàn bộ khoản tạm giữ  được giải phóng.":"Thanh toán  bằng "+order.paymentLabel()+".",
             R.drawable.ic_order);
         if(order.isDelivered()) ui.button(hero,"Mua lại",() -> reorder(order),true);
         LinearLayout items=get(app.screen(),R.id.items);
@@ -319,13 +303,13 @@ public final class OrderScreens {
             ui.price(totals,"Phí giao",quote.delivery,false);
             ui.divider(totals);
         }
-        ui.price(totals,"Tổng thực thu mẫu",total,true);
+        ui.price(totals,"Tổng thực thu ",total,true);
         if(order.refundAmount()>0) {
-            ui.price(totals,"Đã duyệt hoàn mẫu",order.refundAmount(),false);
+            ui.price(totals,"Đã duyệt hoàn ",order.refundAmount(),false);
             ui.price(totals,"Còn lại sau hoàn",total-order.refundAmount(),true);
         }
-        ui.price(totals,"Khoản tạm giữ mẫu",order.hold(),false);
-        ui.price(totals,"Trả về ví mẫu",Math.max(0,order.hold()-total),false);
+        ui.price(totals,"Khoản tạm giữ ",order.hold(),false);
+        ui.price(totals,"Trả về ví ",Math.max(0,order.hold()-total),false);
     }
 
     private void showDeliveryPhoto(LinearLayout target,Order order) {
@@ -442,7 +426,7 @@ public final class OrderScreens {
             if(!order.complaintPhotos().isEmpty()) {
                 OrderPhotos.showList(ui,card,order.complaintPhotos(),"Ảnh khiếu nại");
             } else if(order.hasComplaintPhoto()) {
-                ui.badge(card,"Có ảnh mẫu");
+                ui.badge(card,"Có ảnh ");
             }
             if(order.refundAmount()>0) ui.price(card,"Khoản hoàn đã duyệt",order.refundAmount(),true);
             return;

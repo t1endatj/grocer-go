@@ -25,13 +25,13 @@ services:
       DATABASE_URL: jdbc:postgresql://db:5432/grocergo
       DB_USER: grocergo
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD required}
-      SCHEMA_FILE: /app/schema.sql
+      SCHEMA_FILE: /app/migrations/001_initial.sql
       BIND_HOST: 0.0.0.0
       PUBLIC_URL: ${PUBLIC_URL:-https://grocer.caohoangphuc.id.vn}
       PORT: 18087
     volumes:
       - ${API_JAR:-./runtime/prod.jar}:/app/api.jar:ro
-      - ./migrations/001_initial.sql:/app/schema.sql:ro
+      - ./migrations:/app/migrations:ro
     ports:
       - "127.0.0.1:${API_PORT:-18087}:18087"
     depends_on:

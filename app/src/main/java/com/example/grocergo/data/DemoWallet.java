@@ -19,12 +19,13 @@ public final class DemoWallet {
     private static final int[] AMOUNTS={50_000,100_000,200_000,500_000};
 
     public static final class Entry {
-        public final String title,detail;
+        public final String title,detail,id;
         public final int amount;
         public final long time;
 
-        Entry(String title,String detail,int amount,long time) {
-            this.title=title; this.detail=detail; this.amount=amount; this.time=time;
+        Entry(String title,String detail,int amount,long time) {this(title,detail,amount,time,"TX-"+java.util.UUID.nameUUIDFromBytes((title+"|"+detail+"|"+amount+"|"+time).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString());}
+        Entry(String title,String detail,int amount,long time,String id) {
+            this.title=title;this.detail=detail;this.amount=amount;this.time=time;this.id=id;
         }
     }
 
@@ -110,13 +111,12 @@ public final class DemoWallet {
         if(order.stage()==Stage.CANCELLED) {
             entries.add(new Entry("Hoàn tạm giữ",order.code()+" · Đơn đã hủy",order.hold(),order.cancelledAt));
         } else if(order.isDelivered()) {
-            int refunded=order.hold()-order.total();
-            if(refunded>0) entries.add(new Entry("Hoàn tiền tạm giữ còn dư",order.code(),refunded,order.deliveredAt));
+            entries.add(new Entry("Giải phóng khoản tạm giữ",order.code(),order.hold(),order.deliveredAt));
             entries.add(new Entry("Thanh toán đơn",order.code()+" · Từ khoản tạm giữ", -order.total(),order.deliveredAt));
         }
     }
 
-    private static Entry topUpEntry(int amount,long time) { return new Entry("Nạp tiền","",amount,time); }
+    private static Entry topUpEntry(int amount,long time) { return new Entry("Nạp tiền thử nghiệm","Không phải tiền thật",amount,time,"TOP-"+java.util.UUID.randomUUID()); }
 
     void reset() { topUpTotals.clear(); topUps.clear(); }
 
@@ -125,7 +125,7 @@ public final class DemoWallet {
         JSONObject ledger=new JSONObject();
         for(Map.Entry<String,List<Entry>> customer:topUps.entrySet()) {
             JSONArray deposits=new JSONArray();
-            for(Entry deposit:customer.getValue()) deposits.put(new JSONArray().put(deposit.amount).put(deposit.time));
+            for(Entry deposit:customer.getValue()) deposits.put(new JSONArray().put(deposit.amount).put(deposit.time).put(deposit.id));
             ledger.put(customer.getKey(),deposits);
         }
         state.put("walletDeposits",ledger);
@@ -149,7 +149,7 @@ public final class DemoWallet {
             List<Entry> entries=new ArrayList<>();
             for(int i=0;i<deposits.length();i++) {
                 JSONArray deposit=deposits.getJSONArray(i);
-                entries.add(topUpEntry(deposit.getInt(0),deposit.getLong(1)));
+                entries.add(new Entry("Nạp tiền thử nghiệm","Không phải tiền thật",deposit.getInt(0),deposit.getLong(1),deposit.optString(2,"TOP-"+customer+"-"+i+"-"+deposit.getLong(1))));
             }
             topUps.put(customer,entries);
         }

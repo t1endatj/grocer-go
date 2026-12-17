@@ -20,7 +20,7 @@ import static com.example.grocergo.data.DemoAccounts.Role;
 /** PostgreSQL transaction boundary around the same domain rules as the Android app. */
 public final class Server {
     static final String STATE="java_demo_state", ADMIN="grocergo_mobile_admin_v1";
-    static final Set<String> PERSONAL=Set.of("address","stock","deliveryDay","deliveryWindow","cart","addresses");
+    static final Set<String> PERSONAL=Set.of("address","stock","deliveryDay","deliveryWindow","cart","addresses","driverOnline");
     static final String BASE=System.getenv().getOrDefault("PUBLIC_URL","https://grocer.caohoangphuc.id.vn");
     static final String DB=System.getenv().getOrDefault("DATABASE_URL","jdbc:postgresql://127.0.0.1:5432/grocergo");
     static final String DBUSER=System.getenv().getOrDefault("DB_USER","grocergo");
@@ -80,7 +80,7 @@ public final class Server {
             JSONArray orders=new JSONArray();for(Order o:store.orders().history())if(visible(o))orders.put(DemoOrderJson.writeOrder(o));
             // An empty order collection is valid. The Android domain supports it.
             state.put("orders",orders);
-            for(String k:List.of("walletTopUps","walletDeposits","customerNames")){
+            for(String k:List.of("walletTopUps","walletDeposits","customerNames","customerProfiles")){
                 JSONObject all=state.optJSONObject(k),own=new JSONObject();if(all!=null && all.has(phone))own.put(phone,all.get(phone));state.put(k,own);
             }
             state.put("customers",phone.isEmpty()?new JSONArray():new JSONArray().put(phone));
@@ -112,13 +112,19 @@ public final class Server {
             case "selectAddress":role(Role.CUSTOMER);require(a.getInt(0)>=0&&a.getInt(0)<store.deliveryAddresses().size(),400,"Địa chỉ không tồn tại.");store.selectAddress(a.getInt(0));return true;
             case "selectStockOption":role(Role.CUSTOMER);require(a.getInt(0)>=0&&a.getInt(0)<2,400,"Lựa chọn không hợp lệ.");store.selectStockOption(a.getInt(0));return true;
             case "saveDeliveryAddress":{role(Role.CUSTOMER);int i=a.getInt(0);require(i>=-1&&i<store.deliveryAddresses().size(),400,"Địa chỉ không tồn tại.");double lat=a.getDouble(3),lon=a.getDouble(4);require(Double.isFinite(lat)&&Double.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180,400,"Tọa độ không hợp lệ.");store.saveDeliveryAddress(i,text(a.getString(1),80),text(a.getString(2),300),new GeoPoint(lat,lon));return true;}
+            case "saveCustomerProfile":role(Role.CUSTOMER);return store.accounts().saveCustomerProfile(profileValues(a.getJSONArray(0),5,this));
             case "saveCustomerName":role(Role.CUSTOMER);return store.accounts().saveCustomerName(text(a.getString(0),48));
             case "topUp":role(Role.CUSTOMER);return store.wallet().topUp(a.getInt(0));
             case "placeOrder":{role(Role.CUSTOMER);long subtotal=0;require(store.selectedCartLines().size()<=100,400,"Đơn hàng quá lớn.");for(Line item:store.selectedCartLines()){require(item.price()>0,400,"Giá sản phẩm không hợp lệ.");subtotal+=(long)item.price();}require(subtotal<=20000000,400,"Tổng giá trị đơn vượt giới hạn.");o=store.placeOrder();require(o!=null,409,"Không thể đặt đơn: kiểm tra giỏ hàng, số dư và khung giờ giao.");return o.number();}
             case "cancelOrder":o=order(a);customerOrder(o);return orders.cancelOrder(o);
+            case "configureFish":role(Role.SELLER);return store.configureFish(a.getInt(0),a.getString(1),a.getJSONObject(2));
+            case "setListingPhoto":role(Role.SELLER);verifyMedia(a.getString(1),ImageCategory.PRODUCT);return store.setListingPhoto(store.listing(a.getInt(0)),a.getString(1));
+            case "saveListingFull":{role(Role.SELLER);int department=a.getInt(3);require(department>=0&&department<Listing.DEPARTMENTS.length,400,"Danh mục không hợp lệ.");return store.saveListingFull(a.getInt(0),text(a.getString(1),100),positive(a.getInt(2),10000000),department,text(a.getString(4),20),text(a.getString(5),80),text(a.getString(6),80),a.getString(7),a.getInt(8),a.getInt(9));}
+            case "saveDailyListing":role(Role.SELLER);return store.saveDailyListing(store.listing(a.getInt(0)),a.getString(1),a.getInt(2),a.getBoolean(3),a.getInt(4),a.getInt(5));
+            case "saveListingDetails":role(Role.SELLER);return store.saveListingDetails(store.listing(a.getInt(0)),text(a.getString(1),80),text(a.getString(2),80));
             case "saveListing":{role(Role.SELLER);int id=a.getInt(0);Listing listing=id<0?null:store.listing(id);require(id<0||listing!=null,404,"Không tìm thấy sản phẩm.");int department=a.getInt(3);require(department>=0&&department<Listing.DEPARTMENTS.length,400,"Danh mục không hợp lệ.");return store.saveListing(listing,text(a.getString(1),100),positive(a.getInt(2),10000000),department,text(a.getString(4),20));}
             case "setListingAvailability":role(Role.SELLER);Listing l=store.listing(a.getInt(0));require(l!=null,404,"Không tìm thấy sản phẩm.");store.setListingAvailability(l,a.getBoolean(1));return true;
-            case "saveSellerProfile":role(Role.SELLER);store.saveSellerProfile(strings(a.getJSONArray(0),2));return true;
+            case "saveSellerProfile":role(Role.SELLER);String[] profile=a.getJSONArray(0).length()==2?strings(a.getJSONArray(0),2):profileValues(a.getJSONArray(0),9,this);if(profile.length==9)require(!profile[0].isEmpty()&&!profile[1].isEmpty()&&!profile[2].isEmpty()&&DemoAccounts.validPhone(profile[3]),400,"Hồ sơ sạp chưa hợp lệ.");store.saveSellerProfile(profile);return true;
             case "saveDriverProfile":role(Role.DRIVER);store.saveDriverProfile(strings(a.getJSONArray(0),3));return true;
             case "acceptStop":o=order(a);sellerStop(o,a.getInt(1));require(o.stops().get(a.getInt(1)).state==StopState.PENDING,409,"Đơn con đã được nhận.");orders.acceptStop(o,a.getInt(1));return true;
             case "fillSampleMeasurements":o=order(a);sellerStop(o,a.getInt(1));require(o.stops().get(a.getInt(1)).state==StopState.ACCEPTED,409,"Đơn con không còn cho phép sửa số cân.");orders.fillSampleMeasurements(o,a.getInt(1));return true;
@@ -126,7 +132,8 @@ public final class Server {
             case "updateActualPrice":o=order(a);line(o,a.getInt(1),a.getInt(2));require(a.getInt(3)>=0&&a.getInt(3)<=10000000,400,"Giá không hợp lệ.");orders.updateActualPrice(o,a.getInt(1),a.getInt(2),a.getInt(3));return true;
             case "prepareStop":o=order(a);sellerStop(o,a.getInt(1));return orders.prepareStop(o,a.getInt(1));
             case "reportOutOfStock":o=order(a);line(o,a.getInt(1),a.getInt(2));store.reportOutOfStock(o,a.getInt(1),a.getInt(2));return true;
-            case "claimTrip":role(Role.DRIVER);o=orders.findExact(a.getInt(0));require(o!=null,404,"Không tìm thấy chuyến.");return orders.claimTrip(o);
+            case "setDriverOnline":role(Role.DRIVER);store.setDriverOnline(a.getBoolean(0));return true;
+            case "claimTrip":role(Role.DRIVER);require(store.driverOnline(),409,"Bật Online trước khi nhận chuyến.");o=orders.findExact(a.getInt(0));require(o!=null,404,"Không tìm thấy chuyến.");return orders.claimTrip(o);
             case "pickupStop":role(Role.DRIVER);o=order(a);require(orders.isCurrentDriver(o),403,"Bạn chưa nhận chuyến này.");require(a.getInt(1)>=0&&a.getInt(1)<o.stops().size(),400,"Điểm lấy không hợp lệ.");require(o.nextPickup()==a.getInt(1)&&o.stops().get(a.getInt(1)).state==StopState.READY,409,"Chưa thể lấy hàng ở điểm này.");orders.pickupStop(o,a.getInt(1));return true;
             case "finishTrip":role(Role.DRIVER);o=order(a);require(orders.isCurrentDriver(o),403,"Bạn chưa nhận chuyến này.");orders.finishTrip(o);return o.isDelivered();
             case "attachPhotos":{o=order(a);ImageCategory category=ImageCategory.valueOf(a.getString(1));int line=a.getInt(2);JSONArray refs=a.getJSONArray(3);require(refs.length()>0&&refs.length()<=category.maxCount(),400,"Số ảnh không hợp lệ.");if(category==ImageCategory.SCALE){int stop=-1;for(int i=0;i<o.stops().size();i++)if(o.stops().get(i).lineIndexes().contains(line))stop=i;sellerStop(o,stop);}else if(category==ImageCategory.HANDOVER){role(Role.DRIVER);require(orders.isCurrentDriver(o),403,"Bạn chưa nhận chuyến này.");}else customerOrder(o);List<String> paths=new ArrayList<>();for(int i=0;i<refs.length();i++){String path=refs.getString(i);verifyMedia(path,category);paths.add(path);}orders.attachPhotos(o,category,line,paths,a.getBoolean(4));return true;}
@@ -148,6 +155,10 @@ public final class Server {
     }
     static int positive(int n,int max){require(n>0&&n<=max,400,"Giá trị nằm ngoài giới hạn.");return n;}
     static String text(String s,int max){require(s.length()<=max,400,"Nội dung quá dài.");return s.trim();}
+    static String[] profileValues(JSONArray a,int n,Domain domain)throws Exception {
+        require(a.length()==n,400,"Hồ sơ không hợp lệ.");String[] values=new String[n];for(int i=0;i<n;i++)values[i]=text(a.getString(i),i==5?500:300);
+        int avatar=n==5?4:7;if(!values[avatar].isEmpty())domain.verifyMedia(values[avatar],ImageCategory.AVATAR);if(n==9&&!values[8].isEmpty())domain.verifyMedia(values[8],ImageCategory.COVER);return values;
+    }
     static String[] strings(JSONArray a,int n){require(a.length()==n,400,"Hồ sơ không hợp lệ.");String[] result=new String[n];for(int i=0;i<n;i++)result[i]=text(a.getString(i),100);return result;}
     static void validateAdmin(JSONObject a){
         JSONObject fees=a.getJSONObject("fees");for(String k:List.of("base","included","km","stop","commission"))require(fees.getInt(k)>=0&&fees.getInt(k)<=1000000,400,"Phí không hợp lệ.");require(fees.getInt("commission")<=100,400,"Hoa hồng không hợp lệ.");
@@ -155,10 +166,21 @@ public final class Server {
         JSONObject states=a.getJSONObject("partners");for(String id:states.keySet())require(states.getInt(id)>=0&&states.getInt(id)<=2,400,"Trạng thái không hợp lệ.");
     }
     static void initialize() throws Exception {
-        try(Connection c=connection()){String schema=Files.readString(Path.of(System.getenv().getOrDefault("SCHEMA_FILE","backend/migrations/001_initial.sql")));c.createStatement().execute(schema);
+        try(Connection c=connection()){
+            c.setAutoCommit(false);c.createStatement().execute("SELECT pg_advisory_xact_lock(74129001)");
+            c.createStatement().execute("CREATE TABLE IF NOT EXISTS schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())");
+            Path schema=Path.of(System.getenv().getOrDefault("SCHEMA_FILE","backend/migrations/001_initial.sql"));
+            try(var files=Files.list(schema.getParent())) {
+                for(Path migration:files.filter(path->path.getFileName().toString().matches("[0-9]+_.*\\.sql")).sorted().toList()) {
+                    String name=migration.getFileName().toString();boolean applied;
+                    try(var q=c.prepareStatement("SELECT 1 FROM schema_migrations WHERE name=?")){q.setString(1,name);try(var r=q.executeQuery()){applied=r.next();}}
+                    if(!applied){c.createStatement().execute(Files.readString(migration));try(var q=c.prepareStatement("INSERT INTO schema_migrations(name) VALUES(?)")){q.setString(1,name);q.executeUpdate();}}
+                }
+            }
             c.createStatement().execute("CREATE TABLE IF NOT EXISTS order_records(number integer PRIMARY KEY,customer_phone text NOT NULL,stage text NOT NULL,document jsonb NOT NULL); CREATE TABLE IF NOT EXISTS audit_events(id bigserial PRIMARY KEY,phone text NOT NULL,operation text NOT NULL,created_at timestamptz NOT NULL DEFAULT now());");
             Prefs p=new Prefs();DemoStore seed=new DemoStore(p);seed.save();seed.admin().save();
             try(var q=c.prepareStatement("INSERT INTO domain_state(id,shared,admin) VALUES(1,?::jsonb,?::jsonb) ON CONFLICT DO NOTHING")){q.setString(1,p.getString(STATE,"{}"));q.setString(2,p.getString(ADMIN,"{}"));q.executeUpdate();}
+            c.commit();
         }
     }
     static String authenticate(HttpExchange x,Connection db)throws Exception{
@@ -174,11 +196,34 @@ public final class Server {
     static JSONObject json(HttpExchange x)throws IOException{return new JSONObject(new String(read(x,256*1024),StandardCharsets.UTF_8));}
     static void respond(HttpExchange x,int status,JSONObject body)throws IOException{send(x,status,"application/json; charset=utf-8",body.toString().getBytes(StandardCharsets.UTF_8));}
     static void send(HttpExchange x,int status,String mime,byte[] bytes)throws IOException{x.getResponseHeaders().set("Content-Type",mime);x.getResponseHeaders().set("Cache-Control","no-store");x.getResponseHeaders().set("X-Content-Type-Options","nosniff");x.sendResponseHeaders(status,bytes.length);x.getResponseBody().write(bytes);}
+    // One fallback request at a time across all app clients, with shared caching.
+    static final Map<String,String> GEOCODE_CACHE=new ConcurrentHashMap<>();
+    static long lastGeocode;
+    static synchronized String reverseAddress(double lat,double lon)throws Exception {
+        String key=String.format(Locale.ROOT,"%.5f,%.5f",lat,lon);
+        if(GEOCODE_CACHE.containsKey(key))return GEOCODE_CACHE.get(key);
+        long delay=1100-(System.currentTimeMillis()-lastGeocode);if(delay>0)Thread.sleep(delay);
+        lastGeocode=System.currentTimeMillis();
+        String host=System.getenv().getOrDefault("NOMINATIM_URL","https://nominatim.openstreetmap.org");
+        HttpURLConnection request=(HttpURLConnection)new URL(host+"/reverse?format=jsonv2&lat="+lat+"&lon="+lon+"&accept-language=vi").openConnection();
+        request.setRequestProperty("User-Agent","GrocerGo/1.0 (+https://github.com/t1endatj/grocer-go)");request.setConnectTimeout(5000);request.setReadTimeout(5000);
+        try(InputStream input=request.getInputStream()) {
+            String value=new JSONObject(new String(input.readNBytes(65536),StandardCharsets.UTF_8)).optString("display_name");
+            if(GEOCODE_CACHE.size()>2000)GEOCODE_CACHE.clear();GEOCODE_CACHE.put(key,value);return value;
+        }finally{request.disconnect();}
+    }
     static void handle(HttpExchange x){
         try {
             String path=x.getRequestURI().getPath(),method=x.getRequestMethod();limit(x,"api",240);
             if(path.equals("/health")&&method.equals("GET")){try(Connection c=connection()){c.createStatement().execute("SELECT 1");respond(x,200,new JSONObject().put("status","ok").put("database","postgresql").put("smsMode","demo"));}return;}
             if(path.equals("/")&&method.equals("GET")){respond(x,200,new JSONObject().put("app","GrocerGo API").put("smsMode","demo").put("health","/health"));return;}
+            if(path.equals("/v1/geocode")&&method.equals("GET")) {
+                limit(x,"geocode",10);Map<String,String> params=new HashMap<>();String query=x.getRequestURI().getRawQuery();
+                if(query!=null)for(String pair:query.split("&")){String[] parts=pair.split("=",2);if(parts.length==2)params.put(parts[0],parts[1]);}
+                double lat=Double.parseDouble(params.getOrDefault("lat","NaN")),lon=Double.parseDouble(params.getOrDefault("lon","NaN"));
+                require(Double.isFinite(lat)&&Double.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180,400,"Tọa độ không hợp lệ.");
+                respond(x,200,new JSONObject().put("address",reverseAddress(lat,lon)));return;
+            }
             try(Connection c=connection()){
                 c.setAutoCommit(false);c.createStatement().execute("SET LOCAL lock_timeout='10s'; SET LOCAL statement_timeout='15s'");
                 if(path.equals("/v1/account-exists")&&method.equals("POST")){
@@ -210,7 +255,7 @@ public final class Server {
                 }
                 if(path.equals("/v1/media")&&method.equals("POST")){
                     limit(x,"upload",30);ImageCategory cat=ImageCategory.valueOf(x.getRequestHeaders().getFirst("X-Image-Category"));
-                    if(cat==ImageCategory.SCALE)d.role(Role.SELLER);else if(cat==ImageCategory.HANDOVER)d.role(Role.DRIVER);else d.role(Role.CUSTOMER);
+                    if(cat==ImageCategory.SCALE)d.role(Role.SELLER);else if(cat==ImageCategory.HANDOVER)d.role(Role.DRIVER);else if(cat==ImageCategory.PRODUCT||cat==ImageCategory.COVER)d.role(Role.SELLER);else if(cat!=ImageCategory.AVATAR)d.role(Role.CUSTOMER);
                     try(var quota=c.prepareStatement("SELECT count(*),coalesce(sum(octet_length(content)),0) FROM media WHERE owner_phone=?")){quota.setString(1,phone);try(var r=quota.executeQuery()){r.next();require(r.getLong(1)<200&&r.getLong(2)<256L*1024*1024,409,"Tài khoản đã đạt giới hạn lưu ảnh thử nghiệm.");}}
                     byte[] bytes=read(x,1572864);require(bytes.length>4,400,"Ảnh rỗng.");String mime=(bytes[0]==(byte)0xff&&bytes[1]==(byte)0xd8)?"image/jpeg":(bytes[0]==(byte)0x89&&bytes[1]==0x50&&bytes[2]==0x4e&&bytes[3]==0x47)?"image/png":"";require(!mime.isEmpty(),400,"Định dạng ảnh không được hỗ trợ.");
                     try(var imageInput=javax.imageio.ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))){
@@ -221,7 +266,7 @@ public final class Server {
                 }
                 if(path.startsWith("/v1/media/")&&method.equals("GET")){
                     UUID id=UUID.fromString(path.substring("/v1/media/".length()));String ref=BASE+path;
-                    try(var q=c.prepareStatement("SELECT owner_phone,mime,content FROM media WHERE id=?")){q.setObject(1,id);try(var r=q.executeQuery()){require(r.next(),404,"Không tìm thấy ảnh.");boolean allowed=phone.equals(r.getString(1));if(!allowed)for(Order o:d.store.orders().history())if(d.visible(o)&&o.photos().allPhotoPaths().contains(ref))allowed=true;require(allowed,403,"Không có quyền xem ảnh.");String mime=r.getString(2);byte[] content=r.getBytes(3);c.commit();send(x,200,mime,content);return;}}
+                    try(var q=c.prepareStatement("SELECT owner_phone,mime,content FROM media WHERE id=?")){q.setObject(1,id);try(var r=q.executeQuery()){require(r.next(),404,"Không tìm thấy ảnh.");boolean allowed=phone.equals(r.getString(1))||d.store.publishedImage(ref);if(!allowed)for(Order o:d.store.orders().history())if(d.visible(o)&&o.photos().allPhotoPaths().contains(ref))allowed=true;require(allowed,403,"Không có quyền xem ảnh.");String mime=r.getString(2);byte[] content=r.getBytes(3);c.commit();send(x,200,mime,content);return;}}
                 }
                 throw new Failure(404,"Đường dẫn không tồn tại.");
             }

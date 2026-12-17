@@ -237,6 +237,12 @@ public final class OrderPhotos {
 
     // --- Tiện ích hiển thị ảnh xem trước trên luồng nền ---
 
+    /** Keep the existing fallback image when a remote thumbnail is unavailable. */
+    public static void bindThumbnail(ImageView image,String source) {
+        if(source==null||source.isEmpty())return;image.setTag(source);
+        Context context=image.getContext().getApplicationContext();
+        PREVIEWS.execute(()->{Bitmap bitmap=readPreview(context,source);image.post(()->{if(bitmap!=null&&source.equals(image.getTag()))image.setImageBitmap(bitmap);});});
+    }
     public static void show(MarketViews ui, LinearLayout target, String source, String label) {
         show(ui, target, source, label, readable -> {});
     }

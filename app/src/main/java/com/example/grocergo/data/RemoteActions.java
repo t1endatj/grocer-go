@@ -32,6 +32,7 @@ public final class RemoteActions {
     private static final Runnable flush=()->{if(!drafts.isEmpty())send("draft.flush");};
     private RemoteActions(){}
     public static boolean enabled(){return configured;}
+    public static void refresh(){poll();}
     public static void prepare(MainActivity app,SharedPreferences cache){
         online=app.getSharedPreferences("grocergo_server_v1",0);local=cache;
         token=online.getString("token","");configured=true;

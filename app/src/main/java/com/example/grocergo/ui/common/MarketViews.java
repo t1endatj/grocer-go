@@ -96,8 +96,8 @@ public final class MarketViews {
         View item=inflate(R.layout.view_heading,target);
         text(item,R.id.label,label);
         TextView click=get(item,R.id.action);
-        visible(click,callback!=null);
-        if(callback!=null) { click.setText(action); click.setOnClickListener(v -> callback.run()); }
+        visible(click,callback!=null || !action.isEmpty());click.setText(action);click.setFocusable(callback!=null);
+        if(callback!=null) click.setOnClickListener(v -> callback.run());
         append(target,item,3);
     }
     public void hero(LinearLayout target,String kicker,String label,String note,int image) {
@@ -220,6 +220,7 @@ public final class MarketViews {
             TextView chip=(TextView)inflate(R.layout.view_chip,row);
             chip.setText(options[i]);
             chip.setTextSize(12);
+            chip.setMinHeight(dp(48));
             chip.setPadding(dp(4),dp(2),dp(4),dp(2));
             chip.setSelected(i==selected);
             if(i==selected) {
@@ -242,7 +243,7 @@ public final class MarketViews {
     }
     public void header(FrameLayout target,int icon,String description,Runnable action) {
         ImageButton button=icon(target,icon,description,action);
-        FrameLayout.LayoutParams layout=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.CENTER);
+        FrameLayout.LayoutParams layout=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.CENTER);
         target.addView(button,layout);
     }
     public void tint(ImageView image,int tint) { image.setImageTintList(ColorStateList.valueOf(tint)); }
@@ -338,11 +339,11 @@ public final class MarketViews {
         LinearLayout row=row(target,4);
         row.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
         ImageButton less=icon(row,R.drawable.ic_less,"Giảm số lượng",null);
-        row.addView(less,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        row.addView(less,new LinearLayout.LayoutParams(dp(48),dp(48)));
         TextView value=(TextView)inflate(R.layout.view_text_button,row);
         row.addView(value);
         ImageButton plus=icon(row,R.drawable.ic_add,"Tăng số lượng",null);
-        row.addView(plus,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        row.addView(plus,new LinearLayout.LayoutParams(dp(48),dp(48)));
         int[] amount={initial};
         IntConsumer step=delta -> {
             amount[0]+=delta;

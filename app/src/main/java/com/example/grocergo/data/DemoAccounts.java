@@ -24,6 +24,25 @@ public final class DemoAccounts {
     private final Set<String> customers=new LinkedHashSet<>();
     private final Map<String,String> customerNames=new LinkedHashMap<>();
     private String phone="";
+    private JSONObject customerProfiles=new JSONObject();
+
+    public String[] customerProfile() {
+        JSONArray saved=customerProfiles.optJSONArray(phone);
+        return new String[]{customerName(),saved==null?"":saved.optString(1),saved==null?"":saved.optString(2),saved==null?"Chưa cung cấp":saved.optString(3,"Chưa cung cấp"),saved==null?"":saved.optString(4)};
+    }
+    public static boolean validEmail(String value){return value.isEmpty() || value.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");}
+    public static boolean validProfile(String[] values) {
+        if(values.length!=5 || values[0].trim().isEmpty() || values[0].length()>48)return false;
+        if(!validEmail(values[1]))return false;
+        if(!values[2].isEmpty())try { java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT);format.setLenient(false);if(values[2].length()!=10 || format.parse(values[2]).getTime()>System.currentTimeMillis())return false; }catch(Exception invalid){return false;}
+        return java.util.Arrays.asList("Chưa cung cấp","Nữ","Nam","Khác").contains(values[3]);
+    }
+    public boolean saveCustomerProfile(String[] values) {
+        if(!validProfile(values))return false;
+        if(RemoteActions.enabled()){RemoteActions.send("saveCustomerProfile",(Object)values);return true;}
+        if(!isSignedIn() || role()!=Role.CUSTOMER)return false;
+        try { customerProfiles.put(phone,new JSONArray(java.util.Arrays.asList(values)));customerNames.put(phone,values[0].trim());persist.run();return true; }catch(JSONException e){return false;}
+    }
 
     DemoAccounts(AdminStore admin,Runnable persist) {
         this.admin=admin;
@@ -106,11 +125,12 @@ public final class DemoAccounts {
 
     void writeState(JSONObject state) throws JSONException {
         state.put("phone",phone).put("customers",new JSONArray(customers));
-        state.put("customerNames",new JSONObject(customerNames));
+        state.put("customerNames",new JSONObject(customerNames)).put("customerProfiles",customerProfiles);
     }
 
     void restoreState(JSONObject state) throws JSONException {
         phone=state.optString("phone");
+        customerProfiles=state.optJSONObject("customerProfiles");if(customerProfiles==null)customerProfiles=new JSONObject();
         JSONArray saved=state.optJSONArray("customers");
         if(saved!=null) for(int i=0;i<saved.length();i++) customers.add(saved.getString(i));
         JSONObject names=state.optJSONObject("customerNames");
@@ -126,6 +146,7 @@ public final class DemoAccounts {
     void reset() {
         customers.clear();
         customerNames.clear();
+        customerProfiles=new JSONObject();
         phone="";
     }
 }

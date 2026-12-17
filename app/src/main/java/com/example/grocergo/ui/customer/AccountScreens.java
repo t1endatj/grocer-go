@@ -37,6 +37,11 @@ public final class AccountScreens {
     private final MainActivity app;
     private int editingAddress=CLOSED_FORM;
     private int walletAmountIndex=2;
+    private String[] profileDraft;
+    public String[] profileDraft(){return profileDraft;}
+    public void restoreProfileDraft(String[] values){profileDraft=values;}
+    public void clearProfileDraft(){profileDraft=null;}
+    public void setProfilePhoto(String source){if(profileDraft==null)profileDraft=accounts.customerProfile();profileDraft[4]=source;}
 
     public AccountScreens(MarketViews ui,DemoStore data,MainActivity app) {
         this.ui=ui;
@@ -53,6 +58,7 @@ public final class AccountScreens {
         boolean guest=!accounts.isSignedIn();
         String name=accounts.customerName();
         text(app.screen(),R.id.account_name,name.isEmpty()?"Khách hàng":name);
+        com.example.grocergo.ui.common.OrderPhotos.bindThumbnail(get(app.screen(),R.id.account_avatar),accounts.customerProfile()[4]);
         text(app.screen(),R.id.account_status,guest?"Đăng nhập để lưu thông tin":accounts.phone());
         View edit=get(app.screen(),R.id.account_edit);
         visible(edit,!guest);
@@ -75,23 +81,34 @@ public final class AccountScreens {
         ui.listLink(settings,"Giới thiệu ứng dụng","Xem lại phần mở đầu",R.drawable.ic_leaf,app::startIntro);
     }
 
-    private void editProfile() {
-        LinearLayout form=(LinearLayout)ui.inflate(R.layout.view_stack,null);
-        form.setPadding(ui.dp(20),ui.dp(4),ui.dp(20),ui.dp(12));
-        Field name=ui.field(form,"Tên hiển thị",accounts.customerName(),InputType.TYPE_CLASS_TEXT
-            |InputType.TYPE_TEXT_FLAG_CAP_WORDS,48,false);
-        ui.note(form,"Số điện thoại · "+accounts.phone());
-        AlertDialog dialog=new AlertDialog.Builder(app).setTitle("Sửa thông tin tài khoản").setView(form)
-            .setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).show();
-        Button save=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        Runnable validate=() -> save.setEnabled(!name.value().isEmpty());
-        save.setOnClickListener(v -> {
-            if(!accounts.saveCustomerName(name.value())) return;
-            dialog.dismiss();
-            app.refresh();
+    private void editProfile() { profileDraft=accounts.customerProfile();app.navigate(PROFILE); }
+
+    public void showProfile() {
+        if(profileDraft==null)profileDraft=accounts.customerProfile();
+        String[] saved=accounts.customerProfile();
+        LinearLayout card=ui.card(app.slot(R.id.items));ui.title(card,"Thông tin cá nhân");
+        android.widget.ImageView avatar=new android.widget.ImageView(app);avatar.setImageResource(R.drawable.ic_user);card.addView(avatar,new LinearLayout.LayoutParams(ui.dp(80),ui.dp(80)));
+        com.example.grocergo.ui.common.OrderPhotos.bindThumbnail(avatar,profileDraft[4]);
+        ui.button(card,"Đổi ảnh đại diện",()->app.chooseProfileAsset(com.example.grocergo.service.ImageCategory.AVATAR),true);
+        Field name=ui.field(card,"Họ và tên",profileDraft[0],InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_WORDS,48,false);
+        ui.body(card,"Số điện thoại · "+accounts.phone());
+        ui.note(card,"Số điện thoại là định danh đăng nhập và không thể sửa tại đây.");
+        Field email=ui.field(card,"Email liên hệ (không bắt buộc)",profileDraft[1],InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,100,false);
+        ui.note(card,"Email này chỉ dùng liên hệ, không thay đổi phương thức đăng nhập bằng OTP.");
+        Button birth=ui.button(card,profileDraft[2].isEmpty()?"Chọn ngày sinh":profileDraft[2],()->{},true);
+        birth.setOnClickListener(v->{java.util.Calendar date=java.util.Calendar.getInstance();
+            try{if(!profileDraft[2].isEmpty())date.setTime(new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).parse(profileDraft[2]));}catch(Exception ignored){}
+            android.app.DatePickerDialog picker=new android.app.DatePickerDialog(app,(view,year,month,day)->{profileDraft[2]=String.format(Locale.ROOT,"%04d-%02d-%02d",year,month+1,day);birth.setText(profileDraft[2]);},date.get(java.util.Calendar.YEAR),date.get(java.util.Calendar.MONTH),date.get(java.util.Calendar.DAY_OF_MONTH));picker.getDatePicker().setMaxDate(System.currentTimeMillis());picker.show();});
+        String[] genders={"Chưa cung cấp","Nữ","Nam","Khác"};
+        Button gender=ui.button(card,profileDraft[3],()->{},true);
+        Button save=ui.button(app.actionFooter(),"Lưu thay đổi",()->{
+            if(accounts.saveCustomerProfile(profileDraft.clone()) && !com.example.grocergo.data.RemoteActions.enabled()){clearProfileDraft();Toast.makeText(app,"Đã cập nhật hồ sơ",Toast.LENGTH_SHORT).show();app.navigate(ACCOUNT);}
         });
-        ui.watch(name.entry,value -> validate.run());
-        validate.run();
+        Runnable validate=()->{profileDraft[0]=name.value();profileDraft[1]=email.value();boolean valid=DemoAccounts.validProfile(profileDraft);save.setEnabled(valid&&!java.util.Arrays.equals(profileDraft,saved));email.entry.setError(!DemoAccounts.validEmail(email.value())?"Email chưa hợp lệ":null);};
+        gender.setOnClickListener(v->ui.pick("Giới tính",genders,java.util.Arrays.asList(genders).indexOf(profileDraft[3]),index->{profileDraft[3]=genders[index];gender.setText(genders[index]);validate.run();}));
+        ui.watch(name.entry,v->validate.run());ui.watch(email.entry,v->validate.run());
+        birth.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){validate.run();}public void afterTextChanged(android.text.Editable e){}});
+        ui.button(card,"Hủy",()->{clearProfileDraft();app.navigate(ACCOUNT);},true);validate.run();
     }
 
     // chọn địa chỉ mặc định hoặc lưu địa chỉ mới kèm tọa độ đã ghim
@@ -104,7 +121,6 @@ public final class AccountScreens {
             LinearLayout card=ui.card(items);
             ui.title(card,address.name);
             ui.note(card,address.street);
-            if(address.point!=null) ui.note(card,address.point.label());
             if(index==data.selectedAddress()) ui.badge(card,"Mặc định");
             LinearLayout row=ui.row(card,4);
             ui.smallAction(row,"Sửa",() -> { editingAddress=index; app.refresh(); focusAddressForm(); });
@@ -121,7 +137,7 @@ public final class AccountScreens {
         Field name=ui.field(form,"Tên gợi nhớ",address==null?"":address.name,InputType.TYPE_CLASS_TEXT,32,false);
         Field street=ui.field(form,"Địa chỉ",address==null?"":address.street,InputType.TYPE_CLASS_TEXT,180,false);
         GeoPoint[] point={address==null?null:address.point};
-        Button location=ui.button(form,point[0]==null?"Ghim vị trí trên bản đồ":point[0].label(),() -> {},true);
+        Button location=ui.button(form,point[0]==null?"Ghim vị trí trên bản đồ":"Đã ghim vị trí · Đổi",() -> {},true);
         Button save=ui.button(form,"Lưu địa chỉ",() -> {
             data.saveDeliveryAddress(editingAddress,name.value(),street.value(),point[0]);
             resetAddressForm();
@@ -130,7 +146,14 @@ public final class AccountScreens {
         Runnable validate=() -> save.setEnabled(!name.value().isEmpty()&&!street.value().isEmpty()&&point[0]!=null);
         location.setOnClickListener(v -> OsmMapPicker.show(ui,form,point[0],selected -> {
             point[0]=selected;
-            location.setText("Đã ghim · "+selected.label());
+            location.setText("Đã ghim vị trí · Đổi");
+            String before=street.value();
+            com.example.grocergo.ui.map.AddressLookup.reverse(app,selected,label->{
+                if(app.isFinishing() || !street.entry.isAttachedToWindow() || point[0]!=selected || label.isEmpty())return;
+                if(street.value().isEmpty() && before.isEmpty())street.entry.setText(label);
+                else new AlertDialog.Builder(app).setTitle("Dùng địa chỉ từ bản đồ?").setMessage(label)
+                    .setNegativeButton("Giữ địa chỉ đã nhập",null).setPositiveButton("Dùng địa chỉ này",(d,w)->street.entry.setText(label)).show();
+            });
             validate.run();
         }));
         ui.watch(name.entry,v -> validate.run()); ui.watch(street.entry,v -> validate.run()); validate.run();
@@ -155,7 +178,8 @@ public final class AccountScreens {
 
     private void bindTopUp(DemoWallet wallet) {
         LinearLayout card=ui.card(app.slot(R.id.wallet_top_up));
-        ui.title(card,"Nạp vào ví");
+        ui.title(card,"Nạp vào ví thử nghiệm");
+        ui.note(card,"Chưa kết nối ngân hàng/QR. Số dư này chỉ dùng thử, không phải tiền thật.");
         int[] amounts=DemoWallet.amounts();
         String[] labels=new String[amounts.length];
         for(int i=0;i<amounts.length;i++) labels[i]=money(amounts[i]);
@@ -164,10 +188,9 @@ public final class AccountScreens {
             walletAmountIndex=index;
             choice.setText(labels[index]+" ▾");
         }));
-        ui.button(card,"Nạp tiền",() -> {
-            if(wallet.topUp(amounts[walletAmountIndex])) app.refresh();
-            else Toast.makeText(app,"Ví đã đạt giới hạn nạp tiền.",Toast.LENGTH_SHORT).show();
-        });
+        ui.button(card,"Nạp thử nghiệm",() -> new AlertDialog.Builder(app).setTitle("Xác nhận nạp thử nghiệm")
+            .setMessage(money(amounts[walletAmountIndex])+" · Ví thử nghiệm, không thu tiền ngân hàng.")
+            .setNegativeButton("Hủy",null).setPositiveButton("Xác nhận",(d,w)->{if(wallet.topUp(amounts[walletAmountIndex]))app.refresh();else Toast.makeText(app,"Ví đã đạt giới hạn nạp tiền.",Toast.LENGTH_SHORT).show();}).show());
         ui.note(card,"Tiền tạm giữ sẽ được hoàn về ví nếu bạn hủy đơn.");
     }
 
@@ -191,6 +214,8 @@ public final class AccountScreens {
             String details=entry.detail;
             if(entry.time>0) details+=(details.isEmpty()?"":" · ")+date.format(new Date(entry.time));
             if(!details.isEmpty()) ui.note(card,details);
+            ui.note(card,entry.id+" · Thành công");
+            amount.setOnClickListener(v->new AlertDialog.Builder(app).setTitle(entry.title).setMessage(entry.id+"\n"+money(entry.amount)+"\nThành công\n"+entry.detail+"\n"+date.format(new Date(entry.time))).setPositiveButton("Đóng",null).show());
         }
     }
 }

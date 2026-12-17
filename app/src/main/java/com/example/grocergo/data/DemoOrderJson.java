@@ -30,7 +30,7 @@ public final class DemoOrderJson {
         for(Line line:lines) {
             Product item=line.product();
             JSONObject snapshot=new JSONObject().put("name",item.name).put("unit",item.unit)
-                .put("department",item.department).put("basis",item.grams).put("shop",item.shop);
+                .put("department",item.department).put("basis",item.grams).put("shop",item.shop).put("brand",item.brand).put("packSize",item.packSize).put("photo",item.photo).put("fishFamily",item.fishFamily).put("fishMode",item.fishMode).put("fishSize",item.fishSize).put("fishGrams",item.fishGrams).put("sourceId",item.sourceId);
             list.put(new JSONArray().put(line.productId).put(line.prep).put(line.quantity)
                 .put(line.note).put(line.unitPrice).put(snapshot).put(line.selected));
         }
@@ -56,10 +56,11 @@ public final class DemoOrderJson {
     }
     private static Product readProduct(int id,int price,JSONObject saved) throws JSONException {
         int department=saved.getInt("department");
-        Product template=DemoOffers.template(id,department-1);
-        return new Product(id,saved.getString("name"),department,template.image,price,saved.getInt("basis"),
+        Product template=DemoOffers.template(saved.optInt("sourceId",id)>0?saved.optInt("sourceId",id):id,department-1);
+        Product result=new Product(id,saved.getString("name"),department,template.image,price,saved.getInt("basis"),
             saved.getString("unit"),saved.getString("shop"),template.origin,template.storage,template.description,
             template.preparation,template.fee);
+        result.brand=saved.optString("brand");result.packSize=saved.optString("packSize");result.photo=saved.optString("photo");result.fishFamily=saved.optString("fishFamily");result.fishMode=saved.optString("fishMode");result.fishSize=saved.optString("fishSize");result.fishGrams=saved.optInt("fishGrams");result.sourceId=saved.optInt("sourceId");return result;
     }
 
     public static JSONObject writeOrder(Order order) throws JSONException {
@@ -98,6 +99,7 @@ public final class DemoOrderJson {
             .put("customerCancelled",order.customerCancelled).put("adminCancelled",order.adminCancelled)
             .put("scheduledWindow",order.scheduledWindow).put("walletCharged",order.walletCharged)
             .put("deliveryDeadline",order.deliveryDeadline).put("deliveredAt",order.deliveredAt)
+            .put("dispatchedAt",order.dispatchedAt).put("preparingAt",order.preparingAt).put("readyAt",order.readyAt).put("deliveringAt",order.deliveringAt)
             .put("placedAt",order.placedAt).put("cancelledAt",order.cancelledAt).put("refundAt",order.refundAt)
             .put("customerPhone",order.customerPhone)
             .put("deliveryPhoto",order.deliveryPhoto())
@@ -173,6 +175,8 @@ public final class DemoOrderJson {
         if(!entry.has("deliveryDeadline") && !order.delivered)
             order.deliveryDeadline=DeliveryWindows.legacyDeadline(order.scheduledWindow,System.currentTimeMillis());
         order.deliveredAt=entry.optLong("deliveredAt");
+        order.dispatchedAt=entry.optLong("dispatchedAt"); order.preparingAt=entry.optLong("preparingAt");
+        order.readyAt=entry.optLong("readyAt"); order.deliveringAt=entry.optLong("deliveringAt");
         order.walletCharged=entry.optBoolean("walletCharged");
         order.customerPhone=entry.optString("customerPhone");
         List<String> handoverPhotos=readStringArray(entry.optJSONArray("handoverPhotos"));

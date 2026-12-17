@@ -31,7 +31,12 @@ public final class SellerScreens {
     private final MainActivity app;
     private final String[] departments=Listing.departments();
     private final String[] standardUnits=Listing.units();
-    private int editingListing=-1;
+    private int editingListing=-1,saleOffset,catalogFilter;
+    private String inventoryQuery="";
+    private String[] profileDraft;
+    public String[] profileDraft(){return profileDraft;}
+    public void restoreProfileDraft(String[] values){profileDraft=values;}
+    public void setProfilePhoto(ImageCategory category,String source){if(profileDraft==null)profileDraft=data.sellerFullProfile();profileDraft[category==ImageCategory.COVER?8:7]=source;}
 
     public SellerScreens(MarketViews ui,DemoStore data,MainActivity app) {
         this.ui=ui;
@@ -183,54 +188,105 @@ public final class SellerScreens {
     }
 
     public void showProfile() {
-        String[] values=data.sellerProfile();
-        ui.hero(get(app.screen(),R.id.hero),"Hồ sơ dùng thử",values[0],"Xác minh sạp mẫu đã hoàn tất.",R.drawable.ic_shop);
-        ui.profileForm(get(app.screen(),R.id.items),new String[]{"Tên sạp","Chợ / số sạp"},values,
-            orders.sellerRating(data.accounts().partnerName()),updated -> {
-                data.saveSellerProfile(updated);
-                app.back();
-            });
+        if(profileDraft==null)profileDraft=data.sellerFullProfile();String[] saved=data.sellerFullProfile();
+        LinearLayout hero=get(app.screen(),R.id.hero);
+        android.widget.FrameLayout pictures=new android.widget.FrameLayout(app);hero.addView(pictures,new LinearLayout.LayoutParams(-1,ui.dp(160)));
+        android.widget.ImageView cover=new android.widget.ImageView(app);cover.setImageResource(R.drawable.market_fresh_vegetables);cover.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);pictures.addView(cover,new android.widget.FrameLayout.LayoutParams(-1,ui.dp(128)));
+        android.widget.ImageView logo=new android.widget.ImageView(app);logo.setImageResource(R.drawable.ic_shop);logo.setBackgroundResource(R.drawable.bg_mint_pill);logo.setPadding(ui.dp(10),ui.dp(10),ui.dp(10),ui.dp(10));android.widget.FrameLayout.LayoutParams logoParams=new android.widget.FrameLayout.LayoutParams(ui.dp(72),ui.dp(72),android.view.Gravity.BOTTOM|android.view.Gravity.START);pictures.addView(logo,logoParams);
+        OrderPhotos.bindThumbnail(cover,profileDraft[8]);OrderPhotos.bindThumbnail(logo,profileDraft[7]);
+        LinearLayout photoTools=ui.row(hero,0);ui.smallAction(photoTools,"Đổi logo",()->app.chooseProfileAsset(ImageCategory.AVATAR));ui.smallAction(photoTools,"Đổi ảnh bìa",()->app.chooseProfileAsset(ImageCategory.COVER));
+        ui.badge(hero,"✓ Đã xác minh");ui.body(hero,"★ "+String.format(java.util.Locale.ROOT,"%.1f",orders.sellerRating(data.accounts().partnerName()))+" / 5");
+        LinearLayout card=ui.card(get(app.screen(),R.id.items));ui.title(card,"Thông tin sạp");
+        String[] labels={"Tên sạp","Chợ","Số sạp","Điện thoại liên hệ","Giờ mở cửa","Giới thiệu","Danh mục bán"};
+        Field[] fields=new Field[7];for(int i=0;i<fields.length;i++){int type=i==3?InputType.TYPE_CLASS_PHONE:InputType.TYPE_CLASS_TEXT;fields[i]=ui.field(card,labels[i],profileDraft[i],type,i==5?500:100,i==5);}
+        ui.note(card,"Danh mục bán · chọn một hoặc nhiều nhóm");
+        boolean[] categories=new boolean[departments.length];for(int i=0;i<categories.length;i++)categories[i]=profileDraft[6].contains(departments[i]);
+        for(int i=0;i<departments.length;i++){final int index=i;android.widget.CheckBox choice=new android.widget.CheckBox(app);choice.setText(departments[i]);choice.setChecked(categories[i]);choice.setMinHeight(ui.dp(48));card.addView(choice);choice.setOnCheckedChangeListener((v,checked)->{categories[index]=checked;java.util.List<String> selected=new java.util.ArrayList<>();for(int j=0;j<categories.length;j++)if(categories[j])selected.add(departments[j]);fields[6].entry.setText(String.join(", ",selected));});}
+        fields[6].entry.setFocusable(false);
+        Button save=ui.button(app.actionFooter(),"Lưu hồ sơ",()->{data.saveSellerProfile(profileDraft.clone());if(!com.example.grocergo.data.RemoteActions.enabled()){profileDraft=null;app.back();}});
+        Runnable validate=()->{for(int i=0;i<fields.length;i++)profileDraft[i]=fields[i].value();boolean valid=!profileDraft[0].isEmpty()&&!profileDraft[1].isEmpty()&&!profileDraft[2].isEmpty()&&com.example.grocergo.data.DemoAccounts.validPhone(profileDraft[3]);save.setEnabled(valid&&!Arrays.equals(saved,profileDraft));fields[3].entry.setError(com.example.grocergo.data.DemoAccounts.validPhone(profileDraft[3])?null:"Số điện thoại gồm 10 số, bắt đầu bằng 0");};
+        for(Field field:fields)ui.watch(field.entry,v->validate.run());validate.run();
     }
 
     public void showCatalog() {
-        ui.button(get(app.screen(),R.id.tools),"Thêm món",() -> { editingListing=-1; app.navigate(SELLER_EDIT); });
+        LinearLayout tools=get(app.screen(),R.id.tools);
+        ui.heading(tools,"Mở bán theo ngày","+ Thêm món",()->{editingListing=-1;app.navigate(SELLER_EDIT);});
+        ui.choices(tools,new String[]{"Hôm nay","Ngày mai"},saleOffset,index->{saleOffset=index;app.refresh();});
+        Field search=ui.field(tools,"Tìm món",inventoryQuery,InputType.TYPE_CLASS_TEXT,80,false);
+        String[] filters={"Tất cả","Rau quả","Thịt cá","Đồ khô","Gia vị","Đang bán","Ngừng bán"};
+        ui.button(tools,filters[catalogFilter]+" ▾",()->ui.pick("Lọc danh mục",filters,catalogFilter,index->{catalogFilter=index;app.refresh();}),true);
         LinearLayout items=get(app.screen(),R.id.items);
-        List<Listing> listings=data.sellerListings();
-        if(listings.isEmpty()) ui.note(ui.card(items),"Sạp chưa có món nào trong danh mục.");
-        for(Listing listing:listings) {
-            LinearLayout card=ui.card(items);
-            ui.title(card,listing.name());
-            ui.note(card,departments[listing.department()]+" · "+money(listing.price())+" / "+listing.unit());
-            LinearLayout row=ui.row(card,0);
-            ui.smallAction(row,"Sửa",() -> { editingListing=listing.id; app.navigate(SELLER_EDIT); });
-            ui.toggleButton(card,listing.isAvailable(),"Còn hàng · Đánh dấu hết","Hết hàng · Đánh dấu còn",available -> {
-                data.setListingAvailability(listing,available);
-            });
+        ui.watch(search.entry,value->{inventoryQuery=value;drawInventory(items);});drawInventory(items);
+    }
+    private void drawInventory(LinearLayout items) {
+        items.removeAllViews();String day=com.example.grocergo.data.SaleDay.date(saleOffset);
+        String query=com.example.grocergo.util.Formatters.searchKey(inventoryQuery);
+        for(Listing listing:data.sellerListings()) {
+            Listing.DailyStock offer=listing.offer(day);boolean selling=offer.available&&offer.quantity!=0;
+            if(!com.example.grocergo.util.Formatters.searchKey(listing.name).contains(query))continue;
+            if(catalogFilter>=1&&catalogFilter<=4 && listing.department!=(catalogFilter==4?4:catalogFilter-1))continue;
+            if(catalogFilter==5&&!selling || catalogFilter==6&&selling)continue;
+            LinearLayout row=ui.row(items,4);row.setGravity(android.view.Gravity.CENTER_VERTICAL);row.setPadding(0,ui.dp(4),0,ui.dp(4));
+            android.widget.ImageView image=new android.widget.ImageView(app);image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            Product product=data.marketProduct(listing.productId);if(product!=null)ui.productThumbnail(image,product.image);else image.setImageResource(R.drawable.ic_shop);
+            row.addView(image,new LinearLayout.LayoutParams(ui.dp(56),ui.dp(56)));
+            OrderPhotos.bindThumbnail(image,listing.photo);image.setContentDescription("Đổi ảnh "+listing.name);image.setOnClickListener(v->app.chooseListingPhoto(listing.id));
+            LinearLayout info=new LinearLayout(app);info.setOrientation(LinearLayout.VERTICAL);info.setPadding(ui.dp(8),0,0,0);row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+            ui.body(info,listing.name);ui.note(info,departments[listing.department]+" · "+money(offer.price)+" / "+listing.unit);
+            String stock=offer.quantity<0?"Chưa nhập tồn kho":listing.unit.equals("kg")?com.example.grocergo.util.Formatters.weight(offer.quantity):offer.quantity+" "+listing.unit;
+            android.widget.TextView status=ui.note(info,(selling?"Còn hàng · ":"Ngừng bán · ")+stock);
+            status.setTextColor(ui.color(!selling?R.color.price_ink:offer.quantity>=0&&offer.quantity<=offer.lowStock?R.color.price_ink:R.color.forest));
+            if(offer.updatedAt>0){ui.note(info,"Cập nhật "+new java.text.SimpleDateFormat("HH:mm dd/MM",java.util.Locale.ROOT).format(new java.util.Date(offer.updatedAt))+(offer.price==offer.previousPrice?"":" · "+(offer.price>offer.previousPrice?"+":"")+money(offer.price-offer.previousPrice)));}
+            android.widget.Switch toggle=new android.widget.Switch(app);toggle.setChecked(selling);toggle.setMinWidth(ui.dp(48));toggle.setMinHeight(ui.dp(48));toggle.setContentDescription("Mở bán "+listing.name);row.addView(toggle);
+            toggle.setOnCheckedChangeListener((button,value)->{data.saveDailyListing(listing,day,offer.price,value,offer.quantity,offer.lowStock);});
+            row.addView(ui.icon(row,R.drawable.ic_edit,"Sửa "+listing.name,()->{editingListing=listing.id;app.navigate(SELLER_EDIT);}),new LinearLayout.LayoutParams(ui.dp(48),ui.dp(48)));
+            if(!selling)image.setAlpha(.45f);ui.divider(items);
         }
+        if(items.getChildCount()==0)ui.emptyState(items,R.drawable.ic_search,"Chưa có món phù hợp","Thử đổi từ khóa hoặc bộ lọc.","Xóa bộ lọc",()->{inventoryQuery="";catalogFilter=0;app.refresh();});
     }
 
     public void showListingEditor() {
-        Listing listing=data.listing(editingListing);
-        ui.hero(get(app.screen(),R.id.hero),"Danh mục gian hàng",listing==null?"Thêm món":"Sửa món",
-            "Cập nhật danh mục, giá và đơn vị bán.",R.drawable.ic_shop);
-        LinearLayout card=ui.card(get(app.screen(),R.id.items));
-        Field name=ui.field(card,"Tên món",listing==null?"":listing.name(),InputType.TYPE_CLASS_TEXT,50,false);
-        ui.title(card,"Danh mục");
+        Listing listing=data.listing(editingListing);String day=com.example.grocergo.data.SaleDay.date(saleOffset);
+        Listing.DailyStock offer=listing==null?null:listing.offer(day);
+        LinearLayout card=ui.card(get(app.screen(),R.id.items));ui.title(card,(listing==null?"Thêm món":"Sửa món")+" · "+day);
+        Field name=ui.field(card,"Tên món",listing==null?"":listing.name(),InputType.TYPE_CLASS_TEXT,100,false);
         IntSupplier department=ui.choiceButton(card,"Danh mục",departments,listing==null?0:listing.department());
-        ui.title(card,"Đơn vị bán");
-        String[] units=listingUnits(listing);
-        int currentUnit=listing==null?0:Arrays.asList(units).indexOf(listing.unit());
+        String[] units=listingUnits(listing);int currentUnit=listing==null?0:Arrays.asList(units).indexOf(listing.unit());
         IntSupplier unit=ui.choiceButton(card,"Đơn vị bán",units,currentUnit);
-        Field price=ui.field(card,"Giá mỗi đơn vị (đ)",listing==null?"":String.valueOf(listing.price()),InputType.TYPE_CLASS_NUMBER,7,false);
-        Button save=ui.button(card,"Lưu món",() -> {
-            if(data.saveListing(listing,name.value(),number(price.value()),department.getAsInt(),units[unit.getAsInt()])) {
-                app.navigate(SELLER_CATALOG);
-            } else name.entry.setError("Sạp đã có món này với cùng đơn vị bán.");
+        Field price=ui.field(card,"Giá mỗi đơn vị (đ)",offer==null?"":String.valueOf(offer.price),InputType.TYPE_CLASS_NUMBER,8,false);
+        if(listing!=null&&listing.department==1&&listing.name.startsWith("Cá ")&&(listing.fishMode.isEmpty()||listing.fishMode.equals("kg")))ui.button(card,"Thiết lập cách mua cá",()->fishOptions(listing,day),true);
+        Field brand=ui.field(card,"Thương hiệu (nếu có)",listing==null?"":listing.brand,InputType.TYPE_CLASS_TEXT,80,false);
+        Field pack=ui.field(card,"Quy cách đóng gói · ví dụ 500 ml",listing==null?"":listing.packSize,InputType.TYPE_CLASS_TEXT,80,false);
+        Field quantity=ui.field(card,"Tồn kho (g cho kg; số lượng cho đơn vị khác)",offer==null||offer.quantity<0?"":String.valueOf(offer.quantity),InputType.TYPE_CLASS_NUMBER,7,false);
+        Field low=ui.field(card,"Cảnh báo sắp hết (cùng đơn vị tồn)",offer==null?"1":String.valueOf(offer.lowStock),InputType.TYPE_CLASS_NUMBER,7,false);
+        Button save=ui.button(app.actionFooter(),"Lưu món",()->{
+            if(data.saveListingFull(listing==null?-1:listing.id,name.value(),number(price.value()),department.getAsInt(),units[unit.getAsInt()],brand.value(),pack.value(),day,number(quantity.value()),number(low.value())))app.navigate(SELLER_CATALOG);
+            else name.entry.setError("Sạp đã có món này với cùng đơn vị bán hoặc dữ liệu chưa hợp lệ.");
         });
-        Runnable validate=() -> save.setEnabled(!name.value().isEmpty()&&number(price.value())>0);
-        ui.watch(name.entry,v -> validate.run());
-        ui.watch(price.entry,v -> validate.run());
-        validate.run();
+        Runnable validate=()->save.setEnabled(!name.value().isEmpty()&&number(price.value())>0&&!quantity.value().isEmpty()&&!low.value().isEmpty()&&number(quantity.value())<=1000000&&number(low.value())<=1000000);
+        for(Field field:new Field[]{name,price,quantity,low})ui.watch(field.entry,v->validate.run());validate.run();
+    }
+
+    private void fishOptions(Listing listing,String day) {
+        LinearLayout form=(LinearLayout)ui.inflate(R.layout.view_stack,null);form.setPadding(ui.dp(20),ui.dp(12),ui.dp(20),ui.dp(16));
+        android.widget.CheckBox kg=new android.widget.CheckBox(app);kg.setText("Bán theo kg");kg.setChecked(listing.offer(day).available);kg.setMinHeight(ui.dp(48));form.addView(kg);
+        ui.title(form,"Theo con · nhập cỡ được bán (g)");
+        ui.note(form,"Để trống nếu không bán cỡ đó. Giá theo kg của sạp, quyết toán bằng cân thực tế.");
+        Field[] sizes=new Field[3];String[] sizeLabels={"Nhỏ","Vừa","Lớn"};for(int i=0;i<3;i++)sizes[i]=ui.field(form,sizeLabels[i]+" (g)","",InputType.TYPE_CLASS_NUMBER,4,false);
+        android.widget.CheckBox large=new android.widget.CheckBox(app);large.setText("Cá lớn · cho phép bán theo phần");large.setMinHeight(ui.dp(48));form.addView(large);
+        String[] cuts={"Đầu","Khúc giữa","Đuôi","Phi lê"};Field[] prices=new Field[4];for(int i=0;i<4;i++)prices[i]=ui.field(form,cuts[i]+" (đ/kg, bỏ trống để tắt)","",InputType.TYPE_CLASS_NUMBER,8,false);
+        String family=listing.fishFamily.isEmpty()?listing.name:listing.fishFamily;
+        for(Listing variant:data.sellerListings())if(variant.fishFamily.equals(family)&&variant.offer(day).available){
+            int size=Arrays.asList(sizeLabels).indexOf(variant.fishSize),part=Arrays.asList(cuts).indexOf(variant.fishSize);
+            if(variant.fishMode.equals("whole")&&size>=0)sizes[size].entry.setText(Integer.toString(variant.fishGrams));
+            if(variant.fishMode.equals("portion")&&part>=0){large.setChecked(true);prices[part].entry.setText(Integer.toString(variant.offer(day).price));}
+        }
+        android.widget.ScrollView scroll=new android.widget.ScrollView(app);scroll.addView(form);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(app).setTitle("Cách mua cá").setView(scroll).setNegativeButton("Hủy",null).setPositiveButton("Lưu",null).show();
+        Button save=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+        save.setOnClickListener(v->{try{org.json.JSONArray whole=new org.json.JSONArray(),parts=new org.json.JSONArray();for(Field f:sizes)whole.put(number(f.value()));for(Field f:prices)parts.put(number(f.value()));org.json.JSONObject config=new org.json.JSONObject().put("kg",kg.isChecked()).put("large",large.isChecked()).put("sizes",whole).put("parts",parts);
+            if(data.configureFish(listing.id,day,config)){dialog.dismiss();app.navigate(SELLER_CATALOG);}else android.widget.Toast.makeText(app,"Chọn ít nhất một kiểu bán; cỡ cá từ 100 đến 5.000 g.",android.widget.Toast.LENGTH_LONG).show();
+        }catch(org.json.JSONException e){android.widget.Toast.makeText(app,"Chưa lưu được cách mua cá.",android.widget.Toast.LENGTH_SHORT).show();}});
     }
 
     private String[] listingUnits(Listing listing) {

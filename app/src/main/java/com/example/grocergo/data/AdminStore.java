@@ -50,6 +50,9 @@ public final class AdminStore {
         public final String id,title,shop,detail;
         public final int variance;
         public boolean reviewed;
+        public long createdAt,reviewedAt;
+        public String reviewNote="",evidence="";
+        public List<String> photos=new ArrayList<>();
         Alert(String id,String title,String shop,String detail,int variance) {
             this.id=id; this.title=title; this.shop=shop; this.detail=detail; this.variance=variance;
         }
@@ -139,7 +142,9 @@ public final class AdminStore {
                 if(i>=SAMPLE_PARTNER_COUNT) registered.put(new JSONObject().put("id",partner.id).put("name",partner.name)
                     .put("detail",partner.detail).put("driver",partner.driver));
             }
-            for(Alert alert:alerts) alertStates.put(alert.id,alert.reviewed);
+            JSONObject alertDetails=new JSONObject();
+            for(Alert alert:alerts) {alertStates.put(alert.id,alert.reviewed);alertDetails.put(alert.id,new JSONObject().put("createdAt",alert.createdAt).put("reviewedAt",alert.reviewedAt).put("note",alert.reviewNote).put("evidence",alert.evidence).put("photos",new JSONArray(alert.photos)));}
+            state.put("alertDetails",alertDetails);
             JSONArray areaList=new JSONArray();
             for(Area area:areas) {
                 JSONObject entry=new JSONObject().put("name",area.name).put("fresh",area.freshRadius)
@@ -182,12 +187,16 @@ public final class AdminStore {
                     if(value>=0 && value<PartnerStatus.values().length) partner.status=PartnerStatus.values()[value];
                 }
                 JSONArray profile=profiles==null?null:profiles.optJSONArray(partner.id);
-                int fieldCount=partner.driver?3:2;
-                if(profile==null || profile.length()!=fieldCount) continue;
+                int fieldCount=profile==null?0:profile.length();
+                if(partner.driver?fieldCount!=3:fieldCount!=2&&fieldCount!=9) continue;
                 partner.profile=new String[fieldCount];
                 for(int i=0;i<fieldCount;i++) partner.profile[i]=profile.getString(i);
             }
-            for(Alert alert:alerts) if(alertStates!=null) alert.reviewed=alertStates.optBoolean(alert.id);
+            for(Alert alert:alerts) {
+                if(alertStates!=null)alert.reviewed=alertStates.optBoolean(alert.id);
+                JSONObject all=state.optJSONObject("alertDetails"),detail=all==null?null:all.optJSONObject(alert.id);
+                if(detail!=null){alert.createdAt=detail.optLong("createdAt");alert.reviewedAt=detail.optLong("reviewedAt");alert.reviewNote=detail.optString("note");alert.evidence=detail.optString("evidence");JSONArray photos=detail.optJSONArray("photos");if(photos!=null)for(int i=0;i<photos.length();i++)alert.photos.add(photos.getString(i));}
+            }
             JSONArray areaList=state.optJSONArray("areas");
             if(areaList!=null) {
                 List<Area> saved=new ArrayList<>();

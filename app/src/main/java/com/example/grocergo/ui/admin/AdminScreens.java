@@ -39,6 +39,7 @@ public final class AdminScreens {
     private final DemoOrders orders;
     private final AdminStore state;
     private int partnerFilter;
+    private boolean allOrders,paidTab,reviewedTab,dirtyRules;
     private int editingArea=-2;
 
     public AdminScreens(MainActivity app,MarketViews ui,DemoStore data) {
@@ -46,44 +47,67 @@ public final class AdminScreens {
     }
 
     public void orders() {
-        int active=0, delivered=0, awaiting=0;
+        int active=0,delivered=0,awaiting=0,revenue=0;
+        java.text.SimpleDateFormat dayFormat=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT);
+        String today=dayFormat.format(new java.util.Date());
         for(Order order:orders.history()) {
-            if(order.delivered) delivered++;
-            else if(order.stage()!=Stage.CANCELLED) active++;
+            if(!order.isDelivered() && order.stage()!=Stage.CANCELLED) active++;
+            if(order.isDelivered() && order.deliveredAt>0 && dayFormat.format(new java.util.Date(order.deliveredAt)).equals(today)) {delivered++;revenue+=order.total();}
             if(!order.complaint.isEmpty() && order.complaintStatus==ComplaintStatus.PENDING) awaiting++;
         }
-        ui.hero(app.slot(R.id.hero),"Quản trị viên · Bản mẫu","Điều hành đơn hàng",
-            active+" đang xử lý · "+delivered+" đã giao · "+awaiting+" chờ duyệt khiếu nại",R.drawable.market_basket);
+        LinearLayout hero=app.slot(R.id.hero);
+        ui.note(hero,new java.text.SimpleDateFormat("EEEE, dd/MM",java.util.Locale.forLanguageTag("vi-VN")).format(new java.util.Date()));
+        LinearLayout row=ui.row(hero,0);
+        metric(row,"Đang xử lý",Integer.toString(active)); metric(row,"Đã giao hôm nay",Integer.toString(delivered));
+        row=ui.row(hero,0);metric(row,"Khiếu nại chờ",Integer.toString(awaiting));metric(row,"Doanh thu hôm nay",money(revenue));
         LinearLayout tools=app.slot(R.id.tools);
         ui.heading(tools,"Công cụ quản trị","",null);
-        ui.link(tools,"Duyệt đối tác","Hồ sơ gian hàng và tài xế",R.drawable.ic_user,() -> app.navigate(ADMIN_PARTNERS));
-        ui.link(tools,"Khu vực và khung giờ","Bán kính phục vụ và giờ chốt đơn",R.drawable.ic_pin,() -> app.navigate(ADMIN_AREAS));
-        ui.link(tools,"Phí giao và phân đơn","Bảng phí, điểm lấy và tỷ lệ xoay vòng",R.drawable.ic_cart,() -> app.navigate(ADMIN_RULES));
-        ui.link(tools,"Cảnh báo","Giá bất thường và dấu hiệu gian lận",R.drawable.ic_order,() -> app.navigate(ADMIN_ALERTS));
-        ui.link(tools,"Khiếu nại và hoàn tiền","Xử lý yêu cầu trên đơn đã giao",R.drawable.ic_chat,() -> app.navigate(ADMIN_COMPLAINTS));
-        ui.link(tools,"Đối soát và chi trả","Tiền hàng, hoa hồng và khấu trừ hoàn",R.drawable.ic_card,() -> app.navigate(ADMIN_PAYOUTS));
-        LinearLayout items=app.slot(R.id.items);
-        ui.heading(items,"Đơn đã đặt trên Android","",null);
-        for(Order order:orders.history()) {
-            String detail=order.stage().label+" · "+order.window()+" · "+money(order.total());
-            if(order.isOverdue(System.currentTimeMillis())) detail="Quá giờ giao · "+detail;
-            ui.link(items,order.code(),detail,R.drawable.ic_order,() -> inspectOrder(order));
+        String[] names={"Đối tác","Khu vực","Phí giao","Cảnh báo","Khiếu nại","Đối soát"};
+        com.example.grocergo.MainActivity.Page[] pages={ADMIN_PARTNERS,ADMIN_AREAS,ADMIN_RULES,ADMIN_ALERTS,ADMIN_COMPLAINTS,ADMIN_PAYOUTS};
+        int pending=(int)state.partners.stream().filter(p->p.status==PartnerStatus.PENDING).count();
+        int alerts=(int)state.alerts.stream().filter(x->!x.reviewed).count();
+        int[] badges={pending,0,0,alerts,awaiting,0};
+        for(int i=0;i<6;i+=3) {
+            LinearLayout grid=ui.row(tools,6);
+            for(int j=i;j<i+3;j++) {
+                final int index=j;
+                Button button=ui.button(grid,names[j]+(badges[j]>0?" ("+badges[j]+")":""),()->app.navigate(pages[index]),true);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,ui.dp(64),1);lp.setMargins(ui.dp(3),0,ui.dp(3),0);button.setLayoutParams(lp);
+                button.setTextSize(12);button.setPadding(0,0,0,0);
+            }
         }
-        ui.button(items,"Đăng xuất quản trị",app::logout,true);
+        LinearLayout items=app.slot(R.id.items);
+        ui.heading(items,"Đơn gần đây",allOrders?"Thu gọn":"Xem tất cả",()->{allOrders=!allOrders;app.refresh();});
+        int count=0;
+        for(Order order:orders.history()) {
+            if(!allOrders && count++>=3) break;
+            LinearLayout card=ui.card(items);
+            ui.heading(card,order.code(),money(order.total()),null);
+            ui.note(card,order.address.name+" · "+order.window());ui.badge(card,order.stage().label);
+            card.setOnClickListener(v->inspectOrder(order));card.setFocusable(true);
+        }
+        // One logout action, below all tools and orders (#68).
+        ui.button(items,"Đăng xuất quản trị",()->new AlertDialog.Builder(app).setTitle("Đăng xuất quản trị?")
+            .setNegativeButton("Ở lại",null).setPositiveButton("Đăng xuất",(d,w)->app.logout()).show(),true);
+    }
+
+    private void metric(LinearLayout row,String label,String value) {
+        LinearLayout card=ui.card(row);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,android.view.ViewGroup.LayoutParams.WRAP_CONTENT,1);
+        lp.setMargins(ui.dp(3),0,ui.dp(3),0);card.setLayoutParams(lp);
+        ui.note(card,label);ui.title(card,value);
     }
 
     private void inspectOrder(Order order) {
-        StringBuilder route=new StringBuilder();
-        for(Stop stop:order.stops) {
-            if(route.length()>0) route.append("\n");
-            route.append(stop.shop).append(" · ").append(stop.state.label);
-        }
-        String driver=order.dispatchDriver.isEmpty()?"Chưa gán":order.dispatchDriver;
-        String details=order.stage().label+"\n"+order.address.street+"\n"+order.window()
-            +"\nTài xế: "+driver+"\n"+order.currentQuote().route()+"\n\n"
-            +(route.length()>0?route.toString():"Không còn điểm lấy.");
-        AlertDialog.Builder overview=new AlertDialog.Builder(app).setTitle("Đơn "+order.code())
-            .setMessage(details).setNegativeButton("Đóng",null);
+        LinearLayout content=(LinearLayout)ui.inflate(R.layout.view_stack,null);
+        content.setPadding(ui.dp(20),ui.dp(12),ui.dp(20),ui.dp(20));
+        ui.title(content,order.code());ui.badge(content,order.stage().label);
+        ui.divider(content);ui.title(content,"Giao nhận");ui.body(content,order.address.street);ui.note(content,order.window());
+        ui.divider(content);ui.title(content,"Tài xế");ui.body(content,order.dispatchDriver.isEmpty()?"Chưa gán":order.dispatchDriver);ui.note(content,order.currentQuote().route());
+        ui.divider(content);ui.title(content,"Điểm lấy hàng");
+        for(Stop stop:order.stops) ui.body(content,stop.shop+" · "+stop.state.label);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(app);scroll.addView(content);
+        AlertDialog.Builder overview=new AlertDialog.Builder(app).setTitle("Chi tiết đơn giao hàng").setView(scroll).setNegativeButton("Đóng",null);
         List<Partner> drivers=state.approvedDrivers();
         if(order.isOverdue(System.currentTimeMillis())) {
             overview.setPositiveButton("Hủy đơn quá giờ",(dialog,button) -> confirmOverdueCancellation(order));
@@ -145,7 +169,7 @@ public final class AdminScreens {
     }
 
     public void areas() {
-        ui.hero(app.slot(R.id.hero),"Khu vực mẫu","Khu vực và khung giờ","Lưu bán kính, giờ chốt và khung giao cho mỗi khu vực.",R.drawable.ic_pin);
+
         LinearLayout tools=app.slot(R.id.tools);
         if(editingArea==-2) ui.button(tools,"Thêm khu vực",() -> { editingArea=-1; app.render(0); });
         else areaForm(tools);
@@ -162,19 +186,23 @@ public final class AdminScreens {
     private void areaForm(LinearLayout tools) {
         Area area=editingArea>=0?state.areas.get(editingArea):new Area("",4,8,"07:30","08:30","09:30",true,null);
         LinearLayout card=ui.card(tools);
-        ui.title(card,editingArea>=0?"Chỉnh khu vực":"Khu vực mới");
+        ui.title(card,editingArea>=0?"Sửa khu vực":"Thêm khu vực");
+        ui.body(card,"Vị trí");
         Field name=ui.field(card,"Tên khu vực",area.name,TK_TEXT,55,false);
         GeoPoint[] center={area.center};
-        Button map=ui.button(card,center[0]==null?"Ghim tâm khu vực":"Tâm khu vực · "+center[0].label(),() -> {},true);
+        Button map=ui.button(card,center[0]==null?"Ghim tâm khu vực":"Đã ghim tâm · Đổi vị trí",() -> {},true);
+        ui.title(card,"Bán kính phục vụ");
         Field fresh=ui.field(card,"Bán kính đồ tươi (km)",""+area.freshRadius,TK_NUM,3,false);
         Field dry=ui.field(card,"Bán kính đồ khô (km)",""+area.dryRadius,TK_NUM,3,false);
-        Field cutoff=ui.field(card,"Giờ chốt (HH:mm)",area.cutoff,TK_TEXT,5,false);
-        Field start=ui.field(card,"Giao từ (HH:mm)",area.start,TK_TEXT,5,false);
-        Field end=ui.field(card,"Giao đến (HH:mm)",area.end,TK_TEXT,5,false);
+        ui.title(card,"Khung giờ");
+        Field cutoff=timeField(card,"Giờ chốt",area.cutoff);
+        LinearLayout times=ui.row(card,0);
+        LinearLayout from=new LinearLayout(app),to=new LinearLayout(app);from.setOrientation(LinearLayout.VERTICAL);to.setOrientation(LinearLayout.VERTICAL);times.addView(from,new LinearLayout.LayoutParams(0,-2,1));times.addView(to,new LinearLayout.LayoutParams(0,-2,1));
+        Field start=timeField(from,"Giao từ",area.start);Field end=timeField(to,"Giao đến",area.end);
         ui.note(card,"Giờ chốt phải sớm hơn giờ bắt đầu giao.");
         boolean[] active={area.active};
-        ui.toggleButton(card,area.active,"Đang mở · Bấm để đóng","Đã đóng · Bấm để mở",value -> active[0]=value);
-        Button save=ui.button(card,"Lưu khu vực",() -> {
+        android.widget.Switch toggle=new android.widget.Switch(app);toggle.setText("Đang hoạt động");toggle.setChecked(active[0]);toggle.setMinHeight(ui.dp(48));card.addView(toggle);toggle.setOnCheckedChangeListener((v,value)->active[0]=value);
+        Button save=ui.button(app.actionFooter(),"Lưu khu vực",() -> {
             Area entry=new Area(name.value(),number(fresh.value()),number(dry.value()),cutoff.value(),start.value(),end.value(),
                 active[0],center[0]);
             if(editingArea<0) state.areas.add(entry); else state.areas.set(editingArea,entry);
@@ -182,84 +210,113 @@ public final class AdminScreens {
             state.save();
             app.render(0);
         });
-        Runnable validate=() -> save.setEnabled(!name.value().isEmpty() && center[0]!=null
-            && number(fresh.value())>0 && number(fresh.value())<=100 && number(dry.value())>0 && number(dry.value())<=100
-            && time(cutoff.value()) && time(start.value()) && time(end.value())
-            && cutoff.value().compareTo(start.value())<0 && start.value().compareTo(end.value())<0);
-        map.setOnClickListener(v -> OsmMapPicker.show(ui,card,center[0],point -> {
-            center[0]=point;
-            map.setText("Tâm khu vực · "+point.label());
-            validate.run();
+        Runnable validate=() -> {
+            boolean radii=number(fresh.value())>0&&number(fresh.value())<=100&&number(dry.value())>0&&number(dry.value())<=100;
+            boolean hours=time(cutoff.value())&&time(start.value())&&time(end.value())&&cutoff.value().compareTo(start.value())<0&&start.value().compareTo(end.value())<0;
+            save.setEnabled(!name.value().isEmpty()&&center[0]!=null&&radii&&hours);
+            name.helper(name.value().isEmpty()?"Nhập tên khu vực":"",name.value().isEmpty(),ui.color(R.color.muted));
+            fresh.helper(radii?"":"Bán kính phải từ 1 đến 100 km",!radii,ui.color(R.color.muted));
+            end.helper(hours?"":"Giờ chốt < giao từ < giao đến",!hours,ui.color(R.color.muted));
+        };
+        map.setOnClickListener(v -> OsmMapPicker.show(ui,card,center[0],number(fresh.value()),number(dry.value()),point -> {
+            center[0]=point;map.setText("Đã ghim tâm · Đổi vị trí");validate.run();
+            com.example.grocergo.ui.map.AddressLookup.reverse(app,point,label->{if(map.isAttachedToWindow()&&center[0]==point&&!label.isEmpty())map.setText(label);});
         }));
         watch(validate,name,fresh,dry,cutoff,start,end);
         ui.button(card,"Hủy",() -> { editingArea=-2; app.render(0); },true);
     }
 
+    private Field timeField(LinearLayout card,String label,String value) {
+        Field field=ui.field(card,label,value,TK_TEXT,5,false);field.entry.setFocusable(false);
+        field.entry.setOnClickListener(v->{String[] pieces=field.value().split(":");int hour=number(pieces[0]),minute=pieces.length>1?number(pieces[1]):0;
+            new android.app.TimePickerDialog(app,(view,h,m)->field.entry.setText(String.format(java.util.Locale.ROOT,"%02d:%02d",h,m)),hour,minute,true).show();});return field;
+    }
+
     // chỉnh tham số phí giao và xem ví dụ tiền phí trước khi lưu
+    public boolean confirmDiscard(Runnable leave) {
+        if(!dirtyRules)return false;
+        new AlertDialog.Builder(app).setTitle("Bỏ thay đổi chưa lưu?").setNegativeButton("Tiếp tục sửa",null)
+            .setPositiveButton("Bỏ thay đổi",(d,w)->{dirtyRules=false;leave.run();}).show();return true;
+    }
+
     public void rules() {
-        ui.hero(app.slot(R.id.hero),"Bản mẫu","Phí giao và phân đơn","Giá giao mới áp dụng cho giỏ hàng và đơn đặt sau khi lưu.",R.drawable.ic_cart);
-        LinearLayout card=ui.card(app.slot(R.id.items));
+        LinearLayout items=app.slot(R.id.items);
+        LinearLayout card=ui.card(items);ui.title(card,"Phí giao hàng");
         FeePolicy fees=state.fees;
-        Field base=integer(card,"Phí cơ bản (đ)",fees.base,6);
+        Field base=integer(card,"Phí cơ bản (đ)",fees.base,9);
         Field included=decimal(card,"Km có trong phí cơ bản",fees.includedTenths);
-        Field perKm=integer(card,"Phí mỗi km vượt (đ)",fees.perKm,6);
-        Field perStop=integer(card,"Phí mỗi điểm lấy thêm (đ)",fees.perStop,6);
+        Field perKm=integer(card,"Phí mỗi km vượt (đ)",fees.perKm,9);
+        Field perStop=integer(card,"Phí mỗi điểm lấy thêm (đ)",fees.perStop,9);
+        card=ui.card(items);ui.title(card,"Hoa hồng");
         Field commission=integer(card,"Hoa hồng gian hàng (%)",fees.commissionPercent,3);
+        card=ui.card(items);ui.title(card,"Phân đơn");
         Field gap=decimal(card,"Khoảng cách tối đa giữa điểm lấy (km)",state.maxGapTenths);
-        Field rotation=integer(card,"Tỷ lệ xoay vòng cho sạp mới (%)",state.rotationPercent,3);
-        ui.note(card,"Khoảng cách và tỷ lệ xoay vòng là cấu hình mẫu cho bộ phân đơn.");
-        Button save=ui.button(card,"Lưu quy tắc mẫu",() -> {
-            state.fees=feesFrom(base,included,perKm,perStop,commission);
-            state.maxGapTenths=tenths(gap.value());
-            state.rotationPercent=number(rotation.value());
-            state.save();
-            app.refresh();
-        });
-        Runnable validate=() -> {
+        Field rotation=integer(card,"Tỷ lệ xoay vòng sạp mới (%)",state.rotationPercent,3);
+        card=ui.card(items);ui.title(card,"Tính thử");
+        Field distance=decimal(card,"Quãng đường (km)",29);
+        Field stops=integer(card,"Số điểm lấy",2,1);
+        android.widget.TextView example=ui.body(card,"");
+        Button save=ui.button(app.actionFooter(),"Lưu thay đổi",()->new AlertDialog.Builder(app).setTitle("Lưu quy tắc mới?")
+            .setMessage("Áp dụng cho giỏ hàng và đơn đặt sau khi lưu. Đơn đã đặt giữ nguyên phí.")
+            .setNegativeButton("Hủy",null).setPositiveButton("Lưu",(d,w)->{
+                state.fees=feesFrom(base,included,perKm,perStop,commission);state.maxGapTenths=tenths(gap.value());state.rotationPercent=number(rotation.value());dirtyRules=false;state.save();app.refresh();
+            }).show());
+        String initial=base.value()+included.value()+perKm.value()+perStop.value()+commission.value()+gap.value()+rotation.value();
+        Runnable validate=()->{
             FeePolicy candidate=feesFrom(base,included,perKm,perStop,commission);
-            boolean valid=candidate!=null && tenths(gap.value())>=1 && tenths(gap.value())<=200
-                && !rotation.value().isEmpty() && number(rotation.value())<=100;
-            save.setEnabled(valid);
-            perStop.helper(valid?"Ví dụ 2,9 km, hai điểm lấy: "+money(feeAtDistance(29,2,candidate)):"",false,ui.color(R.color.muted));
+            boolean valid=candidate!=null && tenths(gap.value())>=1 && tenths(gap.value())<=200 && rotation.value().matches("[0-9]{1,3}") && number(rotation.value())<=100;
+            dirtyRules=!initial.equals(base.value()+included.value()+perKm.value()+perStop.value()+commission.value()+gap.value()+rotation.value());save.setEnabled(valid&&dirtyRules);
+            int km=tenths(distance.value()),points=number(stops.value());
+            if(valid&&km>=0&&km<=10000&&points>=1&&points<=3) {
+                int extra=Math.max(0,km-candidate.includedTenths),over=(int)((extra*(long)candidate.perKm+5)/10),pick=(points-1)*candidate.perStop;
+                example.setText(money(candidate.base)+" + "+money(over)+" + "+money(pick)+" = "+money(feeAtDistance(km,points,candidate)));
+            } else example.setText("Nhập phí hợp lệ, quãng đường và 1–3 điểm lấy.");
         };
-        watch(validate,base,included,perKm,perStop,commission,gap,rotation);
+        watch(validate,base,included,perKm,perStop,commission,gap,rotation,distance,stops);
     }
 
     private FeePolicy feesFrom(Field base,Field included,Field perKm,Field perStop,Field commission) {
         int km=tenths(included.value());
         int percent=number(commission.value());
-        if(km<0 || km>300 || base.value().isEmpty() || perKm.value().isEmpty() || perStop.value().isEmpty()
+        if(km<0 || km>300 || !base.value().matches("[0-9.]+") || !perKm.value().matches("[0-9.]+") || !perStop.value().matches("[0-9.]+")
                 || commission.value().isEmpty() || percent>100) return null;
         return new FeePolicy(number(base.value()),km,number(perKm.value()),number(perStop.value()),percent);
     }
 
     public void alerts() {
-        int threshold=state.highVariance?state.highThreshold:state.normalThreshold;
-        ui.hero(app.slot(R.id.hero),"Theo dõi vận hành","Cảnh báo giá và gian lận",
-            "Ngưỡng đang áp dụng: "+threshold+"%.",R.drawable.ic_order);
-        LinearLayout settings=ui.card(app.slot(R.id.tools));
-        Field normal=integer(settings,"Ngưỡng thường (%)",state.normalThreshold,2);
-        Field high=integer(settings,"Ngưỡng mùa biến động (%)",state.highThreshold,2);
-        boolean[] highVariance={state.highVariance};
-        ui.toggleButton(settings,state.highVariance,"Biến động giá cao: Bật","Biến động giá cao: Tắt",value -> highVariance[0]=value);
-        Button save=ui.button(settings,"Lưu ngưỡng mẫu",() -> {
-            state.normalThreshold=number(normal.value());
-            state.highThreshold=number(high.value());
-            state.highVariance=highVariance[0];
-            state.save();
-            app.refresh();
-        });
-        watch(() -> save.setEnabled(number(normal.value())>0 && number(high.value())>=number(normal.value())),normal,high);
-        LinearLayout items=app.slot(R.id.items);
+        LinearLayout tools=app.slot(R.id.tools);
+        ui.button(tools,"Cài đặt ngưỡng ⚙",this::alertSettings,true);
+        int needed=(int)state.alerts.stream().filter(x->!x.reviewed).count();
+        ui.choices(tools,new String[]{"Cần xem ("+needed+")","Đã xem"},reviewedTab?1:0,index->{reviewedTab=index==1;app.refresh();});
+        LinearLayout items=app.slot(R.id.items);int threshold=state.highVariance?25:state.normalThreshold;
         for(Alert alert:state.alerts) {
+            if(alert.reviewed!=reviewedTab || alert.variance>=0 && alert.variance<threshold)continue;
             LinearLayout card=ui.card(items);
-            ui.title(card,alert.title);
-            ui.note(card,alert.shop+" · "+alert.detail);
-            ui.badge(card,alert.reviewed?"Đã xem":alert.variance>=0 && alert.variance<threshold?"Dưới ngưỡng":"Cần xem");
-            if(!alert.reviewed) ui.button(card,"Đánh dấu đã xem",() -> {
-                alert.reviewed=true; state.save(); app.refresh();
-            },true);
+            ui.heading(card,alert.variance<0?"⚠ Trùng ảnh cân":"↑ "+alert.title,alert.variance<0?"Gian lận":"Giá",null);
+            ui.body(card,alert.shop);ui.note(card,alert.variance<0?alert.detail: "Lệch "+alert.variance+"% · ngưỡng "+threshold+"%");
+            ui.note(card,alert.createdAt>0?new java.text.SimpleDateFormat("HH:mm · dd/MM",java.util.Locale.ROOT).format(new java.util.Date(alert.createdAt)):"Chưa lưu thời điểm phát hiện");
+            card.setOnClickListener(v->inspectAlert(alert));card.setFocusable(true);
         }
+        if(items.getChildCount()==0)ui.emptyState(items,R.drawable.ic_check,"Không có cảnh báo","Các cảnh báo phù hợp sẽ xuất hiện tại đây.","Làm mới",app::refresh);
+    }
+    private void alertSettings() {
+        LinearLayout form=(LinearLayout)ui.inflate(R.layout.view_stack,null);form.setPadding(ui.dp(20),ui.dp(12),ui.dp(20),ui.dp(16));
+        Field normal=integer(form,"Ngưỡng thường (%)",state.normalThreshold,3);
+        android.widget.Switch season=new android.widget.Switch(app);season.setText("Mùa biến động · ngưỡng 25%");season.setChecked(state.highVariance);season.setMinHeight(ui.dp(48));form.addView(season);
+        android.app.Dialog dialog=ui.showBottomSheet(form,"Cài đặt cảnh báo");
+        Button save=ui.button(form,"Lưu ngưỡng",()->{state.normalThreshold=number(normal.value());state.highThreshold=25;state.highVariance=season.isChecked();state.save();dialog.dismiss();app.refresh();});
+        watch(()->{boolean valid=normal.value().matches("[0-9]{1,3}") && number(normal.value())<=100;save.setEnabled(valid);normal.helper(valid?"":"Nhập từ 0 đến 100",!valid,ui.color(R.color.muted));},normal);
+    }
+    private void inspectAlert(Alert alert) {
+        LinearLayout form=(LinearLayout)ui.inflate(R.layout.view_stack,null);form.setPadding(ui.dp(20),ui.dp(12),ui.dp(20),ui.dp(16));
+        ui.title(form,alert.shop);ui.body(form,alert.detail.replace("Dữ liệu mẫu có","Phát hiện"));
+        ui.note(form,alert.evidence.isEmpty()?"Chưa có bằng chứng đính kèm. Cần xác minh trước khi kết luận.":alert.evidence);
+        if(!alert.photos.isEmpty())OrderPhotos.showList(ui,form,alert.photos,"Bằng chứng");
+        Field note=ui.field(form,"Ghi chú xử lý",alert.reviewNote,TK_TEXT,500,true);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(app);scroll.addView(form);
+        AlertDialog.Builder detail=new AlertDialog.Builder(app).setTitle(alert.title).setView(scroll).setNegativeButton("Đóng",null);
+        if(!alert.reviewed)detail.setPositiveButton("Đánh dấu đã xem",(d,w)->{alert.reviewed=true;alert.reviewNote=note.value();alert.reviewedAt=System.currentTimeMillis();state.save();app.refresh();});
+        detail.show();
     }
 
     // đối chiếu bằng chứng của khách, sạp và tài xế trước khi duyệt hoàn
@@ -332,37 +389,35 @@ public final class AdminScreens {
 
     // hiển thị số dư chờ chi sau hoa hồng và các khoản hoàn
     public void payouts() {
-        ui.hero(app.slot(R.id.hero),"Đối soát mẫu","Chi trả gian hàng",
-            "Tiền hàng sau cân, hoa hồng theo đơn và khoản hoàn đã duyệt.",R.drawable.ic_card);
         Map<String,DemoOrders.Payout> byShop=orders.payouts();
+        LinearLayout hero=app.slot(R.id.hero);int total=0,count=0;
+        for(DemoOrders.Payout p:byShop.values())if(p.pendingCount()>0){total+=p.balance();count++;}
+        LinearLayout summary=ui.card(hero);ui.price(summary,"Tổng chờ chi",total,true);ui.note(summary,count+" sạp · đến "+new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.ROOT).format(new java.util.Date()));
+        ui.choices(hero,new String[]{"Chờ chi ("+count+")","Đã chi"},paidTab?1:0,index->{paidTab=index==1;app.refresh();});
         LinearLayout items=app.slot(R.id.items);
-        if(byShop.isEmpty()) ui.note(ui.card(items),"Đơn đã giao sẽ xuất hiện để đối soát.");
-        for(Map.Entry<String,DemoOrders.Payout> entry:byShop.entrySet()) {
-            String shop=entry.getKey();
-            DemoOrders.Payout summary=entry.getValue();
-            LinearLayout card=ui.card(items);
-            ui.title(card,shop);
-            ui.note(card,summary.pendingCount()+" đơn chờ chi · "+summary.paidCount()+" đơn đã ghi chi");
-            if(summary.pendingCount()>0 || summary.refund()>0) {
-                ui.price(card,"Tiền hàng",summary.gross(),false);
-                ui.price(card,"Hoa hồng",summary.fee(),false);
-                ui.price(card,"Khấu trừ hoàn",summary.refund(),false);
-                ui.price(card,"Số dư chờ chi",summary.balance(),true);
-                if(summary.balance()<0) ui.note(card,"Số dư âm sẽ được khấu trừ vào các đơn tiếp theo.");
+        if(paidTab) {
+            for(DemoOrders.PayoutReceipt receipt:orders.payoutHistory()) {
+                LinearLayout card=ui.card(items);ui.title(card,receipt.shop);ui.price(card,"Đã chi",receipt.amount,true);
+                ui.note(card,receipt.reference+" · "+new java.text.SimpleDateFormat("HH:mm dd/MM/yyyy",java.util.Locale.ROOT).format(new java.util.Date(receipt.time)));
             }
-            if(summary.canPay()) {
-                ui.button(card,"Ghi nhận chi trả mẫu",() -> new AlertDialog.Builder(app).setTitle(shop)
-                    .setMessage("Ghi nhận chi trả "+money(summary.balance())+" sau khấu trừ.")
-                    .setNegativeButton("Hủy",null).setPositiveButton("Ghi nhận",(dialog,button) -> {
-                        orders.recordPayout(shop);
-                        app.refresh();
-                    }).show());
-            }
+        } else for(Map.Entry<String,DemoOrders.Payout> entry:byShop.entrySet()) {
+            String shop=entry.getKey();DemoOrders.Payout p=entry.getValue();if(p.pendingCount()==0 && p.refund()==0)continue;
+            LinearLayout card=ui.card(items);ui.title(card,shop);ui.note(card,p.pendingCount()+" đơn chờ chi");
+            ui.price(card,"Tiền hàng",p.gross(),false);ui.price(card,"Hoa hồng theo tỷ lệ từng đơn",-p.fee(),false);
+            ui.price(card,"Khấu trừ hoàn",-p.refund(),false);ui.price(card,"Số dư chờ chi",p.balance(),true);
+            ui.button(card,"Xem đơn và tỷ lệ",()->{
+                LinearLayout list=(LinearLayout)ui.inflate(R.layout.view_stack,null);list.setPadding(ui.dp(20),ui.dp(12),ui.dp(20),ui.dp(16));
+                for(Order order:orders.history())if(order.isDelivered()&&!order.paidShops.contains(shop))for(Stop stop:order.stops())if(stop.shop.equals(shop)){ui.body(list,order.code()+" · hoa hồng "+order.fees.commissionPercent+"%");ui.note(list,order.window());}
+                android.widget.ScrollView scroll=new android.widget.ScrollView(app);scroll.addView(list);new AlertDialog.Builder(app).setTitle(shop).setView(scroll).setPositiveButton("Đóng",null).show();
+            },true);
+            if(p.canPay())ui.button(card,"Xác nhận đã chi",()->new AlertDialog.Builder(app).setTitle(shop).setMessage("Xác nhận đã chi "+money(p.balance())+"?")
+                .setNegativeButton("Hủy",null).setPositiveButton("Xác nhận",(d,w)->{orders.recordPayout(shop);app.refresh();}).show());
         }
+        if(items.getChildCount()==0)ui.note(ui.card(items),paidTab?"Chưa có lịch sử chi trả.":"Không có sạp chờ chi.");
     }
 
     private Field integer(LinearLayout target,String label,int value,int limit) {
-        return ui.field(target,label,Integer.toString(value),TK_NUM,limit,false);
+        return ui.field(target,label,label.contains("(đ)")?money(value).replace("đ",""):Integer.toString(value),TK_NUM,limit,false);
     }
     private Field decimal(LinearLayout target,String label,int value) {
         return ui.field(target,label,value/10+"."+value%10,TK_DECIMAL,5,false);

@@ -32,7 +32,7 @@ public final class TabDock extends FrameLayout {
 
     public View addTab(String title,int icon,boolean selected,Runnable action) {
         View tab=LayoutInflater.from(getContext()).inflate(R.layout.view_tab,tabs,false);
-        int color=getContext().getColor(selected?R.color.forest:R.color.muted);
+        int color=getContext().getColor(selected?R.color.paper:R.color.muted);
         TextView label=get(tab,R.id.label);
         label.setText(title);
         label.setTextColor(color);
@@ -63,9 +63,9 @@ public final class TabDock extends FrameLayout {
     @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom) {
         super.onLayout(changed,left,top,right,bottom);
         if(selectedTab==null) return;
-        View icon=get(selectedTab,R.id.tab_icon);
-        int x=tabs.getLeft()+selectedTab.getLeft()+icon.getLeft();
-        int y=tabs.getTop()+selectedTab.getTop()+icon.getTop();
+        View icon=selectedTab;
+        int x=tabs.getLeft()+selectedTab.getLeft();
+        int y=tabs.getTop()+selectedTab.getTop();
         indicator.layout(x,y,x+icon.getWidth(),y+icon.getHeight());
         if(!Float.isNaN(startX)) {
             float offset=startX-x;

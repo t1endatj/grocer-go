@@ -5,7 +5,7 @@
     android:paddingTop="5dp" android:paddingBottom="10dp"
     android:clipChildren="false" android:clipToPadding="false">
     <Button android:id="@+id/detail_add" style="@style/MarketFloatingButton"
-        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
+        android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:paddingTop="8dp" android:paddingBottom="8dp" />
     <ImageButton android:id="@+id/detail_cart" style="@style/MarketFloatingRound"
         android:layout_width="48dp" android:layout_height="48dp" android:layout_marginStart="8dp"
         android:src="@drawable/ic_cart" android:contentDescription="Xem giỏ hàng" />

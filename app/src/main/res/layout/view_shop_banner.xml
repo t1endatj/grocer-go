@@ -25,6 +25,6 @@
     </LinearLayout>
     <ImageView android:layout_width="0dp" android:layout_height="140dp"
         android:layout_weight="42" android:layout_gravity="center_vertical"
-        android:paddingStart="4dp" android:scaleType="fitCenter" android:src="@drawable/market_banner"
+        android:paddingStart="4dp" android:scaleType="fitCenter" android:src="@drawable/market_fresh_vegetables"
         android:importantForAccessibility="no" />
 </LinearLayout>

@@ -56,7 +56,7 @@ public final class MainActivity extends Activity {
         CART(R.layout.screen_cart,"Giỏ hàng"), CHECKOUT(R.layout.screen_checkout,"Xác nhận đặt đơn"),
         TRACKING(R.layout.screen_tracking,"Theo dõi đơn"), ORDERS(R.layout.screen_orders,"Đơn hàng"),
         RECEIPT(R.layout.screen_receipt,"Biên nhận"),
-        ACCOUNT(R.layout.screen_account,"Tài khoản"), ADDRESSES(R.layout.screen_addresses,"Địa chỉ giao hàng"),
+        ACCOUNT(R.layout.screen_account,"Tài khoản"), PROFILE(R.layout.screen_hero_items,"Chỉnh sửa hồ sơ"), ADDRESSES(R.layout.screen_addresses,"Địa chỉ giao hàng"),
         WALLET(R.layout.screen_wallet,"Ví và thanh toán"), COMPLAINT(R.layout.screen_hero_items,"Khiếu nại"),
         REVIEW(R.layout.screen_hero_items,"Đánh giá"), LOGIN(R.layout.screen_hero_items,"Đăng nhập"),
         OTP(R.layout.screen_hero_items,"Xác thực OTP"), REGISTER(R.layout.screen_hero_items,"Đăng ký"),
@@ -68,7 +68,7 @@ public final class MainActivity extends Activity {
         DRIVER(R.layout.screen_hero_items_tools,"Nhận chuyến"), DRIVER_ROUTE(R.layout.screen_hero_tools_items,"Tuyến giao"),
         DRIVER_HANDOFF(R.layout.screen_hero_items,"Bàn giao"),
         DRIVER_PROFILE(R.layout.screen_hero_items,"Hồ sơ tài xế"), DRIVER_HISTORY(R.layout.screen_hero_items,"Lịch sử và thu nhập"),
-        ADMIN_ORDERS(R.layout.screen_hero_tools_items,"Quản trị viên"),
+        ADMIN_ORDERS(R.layout.screen_hero_tools_items,"Tổng quan"),
         ADMIN_PARTNERS(R.layout.screen_hero_tools_items,"Duyệt đối tác"),
         ADMIN_AREAS(R.layout.screen_hero_tools_items,"Khu vực và khung giờ"),
         ADMIN_RULES(R.layout.screen_hero_items,"Phí giao và phân đơn"),
@@ -125,6 +125,9 @@ public final class MainActivity extends Activity {
     private CartScreen cartScreen;
     private OrderScreens orderScreens;
     private AccountScreens accountScreens;
+    private String mediaOwner="";
+    public void chooseProfileAsset(com.example.grocergo.service.ImageCategory category){mediaOwner=accounts.phone();photoPicker.choose(0,-1,category,-1,1,true);}
+    public void chooseListingPhoto(int id){mediaOwner=accounts.phone();photoPicker.choose(0,-1,com.example.grocergo.service.ImageCategory.PRODUCT,id,1,true);}
     private AuthScreens authScreens;
     private RegistrationScreen registrationScreen;
     private SellerScreens sellerScreens;
@@ -182,6 +185,9 @@ public final class MainActivity extends Activity {
         driverScreens=new DriverScreens(ui,data,this);
         if(state!=null) {
             orderScreens.setOrderFilter(state.getInt("orderFilter"));
+            mediaOwner=state.getString("mediaOwner","");
+            sellerScreens.restoreProfileDraft(state.getStringArray("sellerProfileDraft"));
+            accountScreens.restoreProfileDraft(state.getStringArray("profileDraft"));
             accountScreens.setEditingAddress(state.getInt("address",accountScreens.editingAddress()));
             sellerScreens.setEditingListing(state.getInt("listing",-1));
         }
@@ -249,6 +255,8 @@ public final class MainActivity extends Activity {
         photoPicker.saveState(state);
         state.putBundle("complaintDraft",orderScreens.complaintDraft());
         state.putInt("orderFilter",orderScreens.orderFilter());
+        state.putString("mediaOwner",mediaOwner);state.putStringArray("sellerProfileDraft",sellerScreens.profileDraft());
+        state.putStringArray("profileDraft",accountScreens.profileDraft());
         state.putInt("address",accountScreens.editingAddress()); state.putInt("listing",sellerScreens.editingListing());
         state.putString("otpPhone",otpPhone);
         state.putBundle("registrationDraft",registrationDraft);
@@ -335,7 +343,7 @@ public final class MainActivity extends Activity {
         MarketViews.visible(header,showHeader);
         if(showHeader) {
             headerTitle.setText(page.title);
-            if(page!=Page.ACCOUNT) ui.header(headerLeft,R.drawable.ic_back,"Quay lại",this::back);
+            if(page!=Page.ACCOUNT && page!=Page.ADMIN_ORDERS) ui.header(headerLeft,R.drawable.ic_back,"Quay lại",this::back);
         }
     }
 
@@ -357,6 +365,7 @@ public final class MainActivity extends Activity {
             case TRACKING: orderScreens.showTracking(order()); break;
             case RECEIPT: orderScreens.showReceipt(order()); break;
             case ACCOUNT: accountScreens.showAccount(); break;
+            case PROFILE: accountScreens.showProfile(); break;
             case ADDRESSES: accountScreens.showAddresses(); break;
             case WALLET: accountScreens.showWallet(); break;
             case COMPLAINT: orderScreens.showComplaint(order()); break;
@@ -527,6 +536,7 @@ public final class MainActivity extends Activity {
         registrationDraft=null;otpPhone=phone;navigate(Page.OTP);
     }
     public void onlineApplied(String operation,Object result) {
+        if(operation.equals("saveCustomerProfile")){accountScreens.clearProfileDraft();page=Page.ACCOUNT;Toast.makeText(this,"Đã cập nhật hồ sơ",Toast.LENGTH_SHORT).show();}
         if(operation.equals("auth")||operation.equals("rejected")) {
             registrationDraft=null;
             getSharedPreferences("grocergo_server_v1",0).edit().putBoolean("goHome",true).apply();
@@ -590,6 +600,15 @@ public final class MainActivity extends Activity {
             Toast.makeText(this,batch.summaryMessage(),Toast.LENGTH_SHORT).show();
             return;
         }
+        if(request.category==ImageCategory.AVATAR || request.category==ImageCategory.COVER || request.category==ImageCategory.PRODUCT) {
+            if(!mediaOwner.equals(accounts.phone()))return;
+            String source=batch.savedPaths().get(0);
+            if(request.category==ImageCategory.PRODUCT && page==Page.SELLER_CATALOG)data.setListingPhoto(data.listing(request.lineIndex),source);
+            else if(page==Page.PROFILE && request.category==ImageCategory.AVATAR)accountScreens.setProfilePhoto(source);
+            else if(page==Page.SELLER_PROFILE)sellerScreens.setProfilePhoto(request.category,source);
+            else return;
+            refresh();return;
+        }
         Order target=orderData.findExact(request.orderNumber);
         if(target==null || !canAttachRequest(request,target)) {
             imageUploadService.deleteStoredImages(batch.savedPaths());
@@ -632,14 +651,18 @@ public final class MainActivity extends Activity {
         return content;
     }
 
+    // API 33+ uses the native OnBackInvokedDispatcher registered in onCreate.
+    @android.annotation.SuppressLint("GestureBackNavigation")
     @Override @SuppressWarnings("deprecation") public void onBackPressed() { back(); }
     // quay về màn hình nguồn theo từng luồng, như giỏ hàng hoặc ví
     public void back() {
+        if(page==Page.ADMIN_RULES && admin.confirmDiscard(this::back)) return;
         switch(page) {
             case SPLASH: finishSplash(); break;
             case WELCOME: if(!welcomeScreen.back(screen,introBack==Page.ACCOUNT)) endIntro(); break;
             case SHOP: if(shopScreen.hasCatalogSelection()) shop(); else finish(); break;
             case PRODUCT: case ACCOUNT: navigate(Page.SHOP); break;
+            case PROFILE: accountScreens.clearProfileDraft();navigate(Page.ACCOUNT);break;
             case CART: navigate(cartBack); break;
             case CHECKOUT: navigate(Page.CART); break;
             case ORDERS: navigate(ordersBack); break;

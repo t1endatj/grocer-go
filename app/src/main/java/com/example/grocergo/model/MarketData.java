@@ -54,6 +54,9 @@ public final class MarketData {
         public final int id, department, image, price, grams;
         public final String name, origin, storage, description, unit;
         public final String shop;
+        public String brand="",packSize="",photo="";
+        public String fishFamily="",fishMode="",fishSize="";
+        public int fishGrams,sourceId;
         public final String[] preparation;
         public final int[] fee;
         public final ProductDetails details;
@@ -83,8 +86,8 @@ public final class MarketData {
         public int estimatedTotal(int amount) { return priceFor(amount,price); }
 
         public Product atShop(String assignedShop,int assignedPrice) {
-            return new Product(id,name,department,image,assignedPrice,grams,unit,assignedShop,origin,storage,
-                description,preparation,fee,details);
+            Product copy=new Product(id,name,department,image,assignedPrice,grams,unit,assignedShop,origin,storage,description,preparation,fee,details);
+            copy.brand=brand;copy.packSize=packSize;copy.photo=photo;copy.fishFamily=fishFamily;copy.fishMode=fishMode;copy.fishSize=fishSize;copy.fishGrams=fishGrams;copy.sourceId=sourceId;return copy;
         }
 
         int priceFor(int amount,int unitPrice) {
@@ -92,6 +95,7 @@ public final class MarketData {
         }
 
         public String meatGroup() {
+            if(!fishFamily.isEmpty())return fishFamily;
             if(department!=2) return "";
             String key=" "+searchKey(name).replaceAll("[^a-z0-9]+"," ")+" ";
             if(key.contains(" ca bo ")) return "";
@@ -213,6 +217,20 @@ public final class MarketData {
         public String name, unit, shop;
         public int price, department, productId, areas;
         public boolean available;
+        public String brand="",packSize="",photo="";
+        public String fishFamily="",fishMode="",fishSize="";
+        public int fishGrams,sourceId;
+        public final Map<String,DailyStock> days=new LinkedHashMap<>();
+        public static final class DailyStock {
+            public final int price,quantity,lowStock,previousPrice;public final boolean available;public final long updatedAt;
+            public DailyStock(int price,boolean available,int quantity,int lowStock,int previousPrice,long updatedAt){this.price=price;this.available=available;this.quantity=quantity;this.lowStock=lowStock;this.previousPrice=previousPrice;this.updatedAt=updatedAt;}
+        }
+        public DailyStock offer(String day) {
+            DailyStock found=days.get(day);if(found!=null)return found;
+            return new DailyStock(price,days.isEmpty()&&available,-1,unit.equals("kg")?1000:1,price,0);
+        }
+        public int todayPrice(){return offer(com.example.grocergo.data.SaleDay.date(0)).price;}
+        public boolean sellingToday(){DailyStock d=offer(com.example.grocergo.data.SaleDay.date(0));return d.available&&d.quantity!=0;}
         public Listing(int id,int productId,String shop,int areas,String name,int price,int department,String unit,boolean available) {
             this.id=id; this.productId=productId; this.shop=shop; this.areas=areas;
             this.name=name; this.price=price; this.department=department; this.unit=unit; this.available=available;
@@ -236,10 +254,10 @@ public final class MarketData {
     public enum Stage {
         PLACED("Đã đặt","Đã đặt","Bạn có thể hủy khi đơn chưa bắt đầu phân sạp."),
         DISPATCHING("Đang phân đơn","Đang phân đơn","Đơn đang được chuyển đến các sạp."),
-        PREPARING("Soạn hàng","Các sạp đang soạn hàng","Từng sạp chuẩn bị món theo số lượng và ghi chú bạn gửi."),
+        PREPARING("Đang chuẩn bị","Các sạp đang soạn hàng","Từng sạp chuẩn bị món theo số lượng và ghi chú bạn gửi."),
         COLLECTING("Gom món","Tài xế đang gom món","Tài xế ghé các điểm lấy để gom hàng vào một chuyến."),
         DELIVERING("Đang giao","Đang giao đến bạn","Các món đã được lấy và đang trên đường giao."),
-        DELIVERED("Đã giao","Đã giao hàng","Các món trong đơn đã được bàn giao."),
+        DELIVERED("Hoàn tất","Đã giao hàng","Các món trong đơn đã được bàn giao."),
         CANCELLED("Đã hủy","Đơn đã hủy","Tất cả các món trong đơn đều hết hàng.");
         public final String label, title, detail;
         Stage(String label, String title, String detail) { this.label=label; this.title=title; this.detail=detail; }
@@ -295,6 +313,8 @@ public final class MarketData {
         public String complainantPhone="";
         public long dispatchAt, deliveryDeadline, deliveredAt;
         public long placedAt, cancelledAt, refundAt;
+        // Recorded transitions; zero means a legacy event time is unknown.
+        public long dispatchedAt, preparingAt, readyAt, deliveringAt;
         public boolean customerCancelled, adminCancelled, dispatchStarted, walletCharged;
         public String dispatchDriver="", dispatchDriverId="";
         public boolean lockedPrices;

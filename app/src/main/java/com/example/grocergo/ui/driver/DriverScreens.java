@@ -36,6 +36,7 @@ public final class DriverScreens {
     public void showProfile() {
         String[] values=data.driverProfile();
         ui.hero(get(app.screen(),R.id.hero),"Hồ sơ dùng thử",values[0],"Đã xác minh giấy tờ và ký quỹ mẫu.",R.drawable.ic_truck);
+        ui.button(get(app.screen(),R.id.items),"Đăng xuất",()->new android.app.AlertDialog.Builder(app).setTitle("Đăng xuất?").setNegativeButton("Ở lại",null).setPositiveButton("Đăng xuất",(d,w)->app.logout()).show(),true);
         ui.profileForm(get(app.screen(),R.id.items),new String[]{"Tên tài xế","Biển số","Phương tiện"},values,
             orders.driverRating(),updated -> {
                 data.saveDriverProfile(updated);
@@ -44,39 +45,32 @@ public final class DriverScreens {
     }
 
     public void showTrips() {
-        ui.hero(get(app.screen(),R.id.hero),"Tài xế","Nhận chuyến",
-            "Các chuyến mở nhận khi tất cả điểm lấy đã chuẩn bị xong.",R.drawable.ic_truck);
-        LinearLayout items=get(app.screen(),R.id.items);
-        ui.heading(items,"Chờ tài xế","",null);
-        boolean busy=orders.hasActiveTrip();
-        if(busy) ui.note(ui.card(items),"Hoàn tất chuyến đang giao trước khi nhận chuyến mới.");
-        boolean hasWaiting=false;
-        for(Order order:orders.history()) {
-            if(!order.allReady() || order.isClaimed() || order.isDelivered() || !orders.isAvailableToDriver(order)) continue;
-            hasWaiting=true;
-            tripCard(items,order,true,busy);
+        LinearLayout status=ui.card(get(app.screen(),R.id.hero));ui.title(status,"Chào "+data.accounts().partnerName());
+        android.widget.Switch online=new android.widget.Switch(app);online.setText(data.driverOnline()?"Online · Đang nhận chuyến":"Offline · Tạm ngừng nhận");online.setChecked(data.driverOnline());online.setMinHeight(ui.dp(48));status.addView(online);
+        online.setOnCheckedChangeListener((button,value)->{data.setDriverOnline(value);if(!com.example.grocergo.data.RemoteActions.enabled())app.refresh();});
+        int count=0,income=0;String today=new java.text.SimpleDateFormat("yyyyMMdd",java.util.Locale.ROOT).format(new java.util.Date());
+        for(Order order:orders.history())if(order.isDelivered()&&orders.isCurrentDriver(order)&&new java.text.SimpleDateFormat("yyyyMMdd",java.util.Locale.ROOT).format(new java.util.Date(order.deliveredAt)).equals(today)){count++;income+=order.currentQuote().delivery;}
+        ui.body(status,money(income)+" · "+count+" chuyến hôm nay");
+        LinearLayout items=get(app.screen(),R.id.items);boolean busy=orders.hasActiveTrip(),waiting=false;
+        if(busy)ui.note(ui.card(items),"Hoàn tất chuyến đang giao trước khi nhận chuyến mới.");
+        if(data.driverOnline())for(Order order:orders.history()) {
+            if(!order.allReady()||order.isClaimed()||order.isDelivered()||!orders.isAvailableToDriver(order))continue;
+            waiting=true;tripCard(items,order,true,busy);
         }
-        if(!hasWaiting) ui.note(ui.card(items),"Chưa có chuyến chờ nhận.");
-        boolean hasActive=false;
-        for(Order order:orders.history()) {
-            if(!order.isClaimed() || order.isDelivered() || !orders.isCurrentDriver(order)) continue;
-            if(!hasActive) ui.heading(items,"Đang thực hiện","",null);
-            hasActive=true;
-            tripCard(items,order,false,false);
-        }
-        LinearLayout tools=get(app.screen(),R.id.tools);
-        ui.link(tools,"Hồ sơ tài xế","Giấy tờ, phương tiện và ký quỹ mẫu",R.drawable.ic_user,() -> app.navigate(DRIVER_PROFILE));
-        ui.link(tools,"Lịch sử và thu nhập","Xem các chuyến đã bàn giao",R.drawable.ic_clock,() -> app.navigate(DRIVER_HISTORY));
-        ui.button(tools,"Đăng xuất",app::logout,true);
+        if(!waiting)ui.emptyState(items,R.drawable.ic_truck,data.driverOnline()?"Chưa có chuyến mới":"Bạn đang Offline",data.driverOnline()?"Chuyến sẵn sàng sẽ xuất hiện tại đây.":"Bật Online để nhận chuyến mới. Chuyến hiện tại vẫn có thể hoàn tất.","Làm mới",()->{com.example.grocergo.data.RemoteActions.refresh();app.refresh();});
+        for(Order order:orders.history())if(order.isClaimed()&&!order.isDelivered()&&orders.isCurrentDriver(order))tripCard(items,order,false,false);
+        LinearLayout tools=get(app.screen(),R.id.tools);LinearLayout links=ui.row(tools,8);
+        ui.smallAction(links,"Hồ sơ",()->app.navigate(DRIVER_PROFILE));ui.smallAction(links,"Lịch sử · Thu nhập",()->app.navigate(DRIVER_HISTORY));
     }
 
     private void tripCard(LinearLayout items,Order order,boolean waiting,boolean locked) {
         LinearLayout card=ui.card(items);
         ui.title(card,"Chuyến "+order.code());
-        ui.note(card,order.address().street);
+        for(Stop stop:order.stops())ui.note(card,"Lấy · "+stop.shop);
+        ui.body(card,"→ "+order.address().street);
         Quote quote=order.currentQuote();
         ui.note(card,quote.route()+" · "+order.window());
-        ui.price(card,"Tiền chuyến mẫu",quote.delivery,false);
+        ui.price(card,"Tiền công",quote.delivery,false);
         ui.button(card,waiting?(locked?"Đang có chuyến":"Nhận chuyến"):"Mở tuyến giao",() -> {
             if(waiting && !orders.claimTrip(order)) { app.refresh(); return; }
             app.openOrder(order.number(),DRIVER_ROUTE);

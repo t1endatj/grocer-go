@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.example.grocergo.ui.common.TabDock xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tab_dock" android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:minHeight="80dp" android:paddingTop="2dp"
+    android:layout_marginStart="12dp" android:layout_marginEnd="12dp" android:layout_marginBottom="8dp" android:padding="6dp"
     android:background="@drawable/bg_dock" android:elevation="5dp"
     android:clipChildren="false" android:clipToPadding="false">
     <View android:id="@+id/tab_indicator" android:layout_width="0dp" android:layout_height="0dp"

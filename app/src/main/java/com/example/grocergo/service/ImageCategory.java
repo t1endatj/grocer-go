@@ -6,7 +6,8 @@ package com.example.grocergo.service;
 public enum ImageCategory {
     SCALE("scale", 3, "Ảnh đồng hồ cân"),
     HANDOVER("handover", 3, "Ảnh bàn giao"),
-    COMPLAINT("complaint", 5, "Ảnh khiếu nại");
+    COMPLAINT("complaint", 5, "Ảnh khiếu nại"),
+    AVATAR("avatar",1,"Ảnh đại diện"), COVER("cover",1,"Ảnh bìa gian hàng"), PRODUCT("product",1,"Ảnh sản phẩm");
 
     private final String folderName;
     private final int maxCount;

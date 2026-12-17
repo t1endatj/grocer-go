@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Comparator;
 import java.util.Map;
+import java.util.Iterator;
 import java.util.Set;
 import static com.example.grocergo.util.Formatters.weight;
 import static com.example.grocergo.util.Formatters.searchKey;
@@ -36,6 +37,9 @@ public final class DemoStore {
     private String[] driverProfile = {"Nguyễn Minh An", "59-AB 248.60", "Xe máy"};
     int address, stock;
     private long deliveryDay;
+    private boolean driverOnline=true;
+    public boolean driverOnline(){return driverOnline;}
+    public void setDriverOnline(boolean online){if(RemoteActions.enabled()){RemoteActions.send("setDriverOnline",online);return;}driverOnline=online;save();}
     private String deliveryWindow="";
 
     public DemoStore(SharedPreferences preferences) {
@@ -112,7 +116,7 @@ public final class DemoStore {
 
     public List<DeliveryWindows.Slot> deliverySlots() {
         boolean fresh=cart.stream().anyMatch(line -> line.selected && !isDryDepartment(line.product().department));
-        return DeliveryWindows.slots(fresh,admin.areas);
+        return DeliveryWindows.slots(fresh,deliveryAreas(address(),fresh));
     }
 
     public boolean hasValidDelivery(long now) {
@@ -188,7 +192,7 @@ public final class DemoStore {
         Address delivery=address();
         for(Listing listing:listings) {
             if(!eligible(listing,delivery)) continue;
-            Product product=DemoOffers.snapshot(listing,shopName(listing),listing.price);
+            Product product=DemoOffers.snapshot(listing,shopName(listing),listing.todayPrice());
             productsByShop.computeIfAbsent(listing.shop,id -> new ArrayList<>()).add(product);
         }
         List<ShopStock> shops=new ArrayList<>();
@@ -212,7 +216,7 @@ public final class DemoStore {
     private Product quoteProduct(List<Listing> offers) {
         Listing first=offers.get(0);
         long total=0;
-        for(Listing listing:offers) total+=listing.price;
+        for(Listing listing:offers) total+=listing.todayPrice();
         int average=(int)((total+offers.size()/2)/offers.size());
         return DemoOffers.snapshot(first,shopName(first),average);
     }
@@ -224,23 +228,35 @@ public final class DemoStore {
 
     private boolean eligible(Listing listing,Address delivery) {
         AdminStore.Partner partner=admin.partner(listing.shop);
-        if(!listing.available || listing.price<=0 || partner==null || partner.driver
+        if(!listing.sellingToday() || listing.todayPrice()<=0 || partner==null || partner.driver
                 || partner.status!=AdminStore.PartnerStatus.APPROVED) return false;
-        AdminStore.Area area=deliveryArea(delivery);
-        if(area==null || !area.active) return false;
-        boolean dry=isDryDepartment(listing.department+1);
-        if(!dry && (listing.areas & DemoOffers.area(delivery))==0) return false;
-        int limit=dry?area.dryRadius:area.freshRadius;
+        boolean fresh=!isDryDepartment(listing.department+1);
         GeoPoint point=deliveryPoint(delivery);
-        return point.distanceTo(area.center)<=limit && point.distanceTo(DemoOffers.shopPoint(partner))<=limit;
+        for(AdminStore.Area area:deliveryAreas(delivery,fresh)) {
+            int limit=fresh?area.freshRadius:area.dryRadius;
+            if(point.distanceTo(DemoOffers.shopPoint(partner))<=limit
+                    && area.center.distanceTo(DemoOffers.shopPoint(partner))<=limit) return true;
+        }
+        return false;
     }
 
-    private AdminStore.Area deliveryArea(Address delivery) {
+    public boolean hasDeliveryCoverage() { return !deliveryAreas(address(),false).isEmpty(); }
+
+    // Coverage is geometric and only considers open areas, including newly created ones.
+    private List<AdminStore.Area> deliveryAreas(Address delivery,boolean fresh) {
+        List<AdminStore.Area> result=new ArrayList<>();
+        GeoPoint point=deliveryPoint(delivery);
+        for(AdminStore.Area area:admin.areas) {
+            if(area.active && area.center!=null && point.distanceTo(area.center)<=(fresh?area.freshRadius:area.dryRadius)) result.add(area);
+        }
+        return result;
+    }
+
+    private AdminStore.Area deliveryArea(Address delivery,boolean fresh) {
         GeoPoint point=deliveryPoint(delivery);
         AdminStore.Area closest=null;
         double nearest=Double.POSITIVE_INFINITY;
-        for(AdminStore.Area area:admin.areas) {
-            if(area.center==null) continue;
+        for(AdminStore.Area area:deliveryAreas(delivery,fresh)) {
             double distance=point.distanceTo(area.center);
             if(distance<nearest) {
                 closest=area;
@@ -285,7 +301,7 @@ public final class DemoStore {
             Line line=selected.get(i);
             Listing offer=assignments.get(i);
             String shop=offer==null?"":shopName(offer);
-            Product item=offer==null?line.product().atShop("",line.unitPrice):DemoOffers.snapshot(offer,shop,offer.price);
+            Product item=offer==null?line.product().atShop("",line.unitPrice):DemoOffers.snapshot(offer,shop,offer.todayPrice());
             lines.add(new Line(item,0,line.quantity,line.note,item.price));
             if(offer!=null) points.put(shop,DemoOffers.shopPoint(admin.partner(offer.shop)));
         }
@@ -303,7 +319,7 @@ public final class DemoStore {
             if(listing.productId!=line.productId || !eligible(listing,delivery)) continue;
             String shop=shopName(listing);
             if(shop.equals(excluded) || (allowed!=null && !allowed.contains(shop))) continue;
-            if(dry || listing.price*100L<=line.unitPrice*120L) candidates.add(listing);
+            if(dry || listing.todayPrice()*100L<=line.unitPrice*120L) candidates.add(listing);
         }
         if(candidates.isEmpty()) return null;
         if(!dry) {
@@ -403,11 +419,83 @@ public final class DemoStore {
     public void setListingAvailability(Listing listing,boolean available) {
         if(RemoteActions.enabled()) { RemoteActions.send("setListingAvailability",listing.id,available); return; }
         if(!listing.shop.equals(sellerId())) return;
-        listing.available=available;
+        Listing.DailyStock current=listing.offer(SaleDay.date(0));
+        saveDailyListing(listing,SaleDay.date(0),current.price,available,current.quantity,current.lowStock);
         refreshCartPrices();
         save();
     }
 
+    public boolean saveDailyListing(Listing listing,String day,int price,boolean available,int quantity,int lowStock) {
+        if(listing==null || !listing.shop.equals(sellerId()) || !day.equals(SaleDay.date(0))&&!day.equals(SaleDay.date(1)) || price<=0 || price>10000000 || quantity< -1 || quantity>1000000 || lowStock<0 || lowStock>1000000)return false;
+        if(RemoteActions.enabled()){RemoteActions.send("saveDailyListing",listing.id,day,price,available,quantity,lowStock);return true;}
+        String today=SaleDay.date(0);if(listing.days.isEmpty())listing.days.put(today,listing.offer(today));
+        Listing.DailyStock previous=listing.offer(day);
+        listing.days.put(day,new Listing.DailyStock(price,available,quantity,lowStock,previous.price,System.currentTimeMillis()));
+        listing.days.keySet().removeIf(key->key.compareTo(SaleDay.date(-7))<0);refreshCartPrices();save();return true;
+    }
+    public boolean saveListingFull(int id,String name,int price,int department,String unit,String brand,String pack,String day,int quantity,int low) {
+        if(RemoteActions.enabled()){RemoteActions.send("saveListingFull",id,name,price,department,unit,brand,pack,day,quantity,low);return true;}
+        Listing item=id<0?null:listing(id);if(id>=0&&item==null)return false;int next=nextListingId();
+        String today=SaleDay.date(0);Listing.DailyStock todayBefore=item==null?null:item.offer(today);
+        if(!saveListing(item,name,price,department,unit))return false;
+        if(item==null)item=listing(next);
+        if(!day.equals(today))item.days.put(today,todayBefore==null?new Listing.DailyStock(price,false,0,low,price,0):todayBefore);
+        return saveListingDetails(item,brand,pack)&&saveDailyListing(item,day,price,true,quantity,low);
+    }
+    public boolean saveListingDetails(Listing listing,String brand,String packSize) {
+        if(listing==null || !listing.shop.equals(sellerId()) || brand.length()>80 || packSize.length()>80)return false;
+        if(RemoteActions.enabled()){RemoteActions.send("saveListingDetails",listing.id,brand,packSize);return true;}
+        listing.brand=brand.trim();listing.packSize=packSize.trim();save();return true;
+    }
+    public int sellerCount(int productId) {int count=0;for(Listing l:listings)if(l.productId==productId&&eligible(l,address()))count++;return count;}
+    public long productUpdatedAt(int productId) {long time=0;for(Listing l:listings)if(l.productId==productId&&eligible(l,address()))time=Math.max(time,l.offer(SaleDay.date(0)).updatedAt);return time;}
+
+    public boolean configureFish(int id,String day,JSONObject config) {
+        Listing base=listing(id);if(base==null||base.department!=1||!base.name.startsWith("Cá "))return false;
+        if(!day.equals(SaleDay.date(0))&&!day.equals(SaleDay.date(1)))return false;
+        if(RemoteActions.enabled()){RemoteActions.send("configureFish",id,day,config);return true;}
+        boolean kg=config.optBoolean("kg"),large=config.optBoolean("large");JSONArray sizes=config.optJSONArray("sizes"),parts=config.optJSONArray("parts");
+        if(sizes==null||parts==null||sizes.length()>3||parts.length()>4)return false;
+        boolean hasWhole=false,hasPortion=false;for(int i=0;i<sizes.length();i++)hasWhole|=sizes.optInt(i)>0;for(int i=0;i<parts.length();i++)hasPortion|=parts.optInt(i)>0;
+        if(!kg&&!hasWhole&&(!large||!hasPortion))return false;
+        for(int i=0;i<sizes.length();i++){int grams=sizes.optInt(i);if(grams!=0&&(grams<100||grams>5000))return false;}
+        for(int i=0;i<parts.length();i++){int price=parts.optInt(i);if(price<0||price>10000000)return false;}
+        String family=base.fishFamily.isEmpty()?base.name:base.fishFamily;int source=base.sourceId>0?base.sourceId:base.productId;
+        base.fishFamily=family;base.fishMode="kg";base.sourceId=source;
+        java.util.Set<Integer> enabled=new java.util.HashSet<>();enabled.add(base.id);
+        Listing.DailyStock offer=base.offer(day);
+        saveDailyListing(base,day,offer.price,kg,offer.quantity,offer.lowStock);
+        String[] names={"Nhỏ","Vừa","Lớn"};
+        for(int i=0;i<sizes.length();i++) {
+            int grams=sizes.optInt(i);if(grams==0)continue;String name=family+" · Nguyên con "+names[i]+" (~"+grams+" g)";
+            Listing variant=fishVariant(base,name,family,"whole",names[i],grams,source,offer.price,day);enabled.add(variant.id);
+        }
+        String[] cuts={"Đầu","Khúc giữa","Đuôi","Phi lê"};
+        if(large)for(int i=0;i<parts.length();i++)if(parts.optInt(i)>0){Listing variant=fishVariant(base,family+" · "+cuts[i],family,"portion",cuts[i],0,source,parts.optInt(i),day);enabled.add(variant.id);}
+        for(Listing item:listings)if(item.shop.equals(base.shop)&&item.fishFamily.equals(family)&&!enabled.contains(item.id)){Listing.DailyStock previous=item.offer(day);saveDailyListing(item,day,previous.price,false,previous.quantity,previous.lowStock);}
+        save();return true;
+    }
+    private Listing fishVariant(Listing base,String name,String family,String mode,String size,int grams,int source,int price,String day) {
+        Listing item=null;for(Listing l:listings)if(l.shop.equals(base.shop)&&l.name.equals(name)){item=l;break;}
+        int next=nextListingId();if(item==null){saveListing(null,name,price,base.department,"kg");item=listing(next);}
+        item.fishFamily=family;item.fishMode=mode;item.fishSize=size;item.fishGrams=grams;item.sourceId=source;item.photo=base.photo;item.brand=base.brand;
+        if(!day.equals(SaleDay.date(0)) && item.days.isEmpty())item.days.put(SaleDay.date(0),new Listing.DailyStock(price,false,0,1,price,0));
+        saveDailyListing(item,day,price,true,-1,1000);return item;
+    }
+    public boolean setListingPhoto(Listing item,String source) {
+        if(item==null || !item.shop.equals(sellerId()))return false;
+        if(RemoteActions.enabled()){RemoteActions.send("setListingPhoto",item.id,source);return true;}item.photo=source;save();return true;
+    }
+    public String[] sellerFullProfile() {
+        String[] old=sellerProfile(),full=new String[]{old[0],old[1],"",accounts.phone(),"","","","",""};
+        System.arraycopy(old,0,full,0,Math.min(old.length,full.length));return full;
+    }
+    public boolean publishedImage(String source) {
+        if(sellerProfile.length>=9 && (source.equals(sellerProfile[7])||source.equals(sellerProfile[8])))return true;
+        for(Listing listing:listings)if(source.equals(listing.photo)){AdminStore.Partner owner=admin.partner(listing.shop);if(owner!=null&&owner.status==AdminStore.PartnerStatus.APPROVED)return true;}
+        for(AdminStore.Partner partner:admin.partners)if(!partner.driver&&partner.status==AdminStore.PartnerStatus.APPROVED&&partner.profile!=null&&partner.profile.length>=9&&(source.equals(partner.profile[7])||source.equals(partner.profile[8])))return true;
+        return false;
+    }
     public String[] sellerProfile() {
         AdminStore.Partner partner=profilePartner(false);
         if(partner==null) return sellerProfile.clone();
@@ -549,7 +637,7 @@ public final class DemoStore {
     public void save() {
         try {
             JSONObject state=new JSONObject();
-            state.put("address",address).put("stock",stock)
+            state.put("driverOnline",driverOnline).put("address",address).put("stock",stock)
                 .put("deliveryDay",deliveryDay).put("deliveryWindow",deliveryWindow);
             wallet.writeState(state);
             accounts.writeState(state);
@@ -560,10 +648,13 @@ public final class DemoStore {
             for(Address entry:addresses) addressList.put(writeAddress(entry));
             state.put("addresses",addressList);
             state.put("orders",orders.writeState());
+            orders.writePayouts(state);
             JSONArray inventory=new JSONArray();
             for(Listing entry:listings) inventory.put(new JSONObject().put("id",entry.id).put("name",entry.name)
                 .put("price",entry.price).put("department",entry.department).put("unit",entry.unit).put("stock",entry.available)
-                .put("productId",entry.productId).put("sellerId",entry.shop).put("areas",entry.areas));
+                .put("productId",entry.productId).put("sellerId",entry.shop).put("areas",entry.areas)
+                .put("brand",entry.brand).put("packSize",entry.packSize).put("photo",entry.photo).put("days",writeSaleDays(entry))
+                .put("fishFamily",entry.fishFamily).put("fishMode",entry.fishMode).put("fishSize",entry.fishSize).put("fishGrams",entry.fishGrams).put("sourceId",entry.sourceId));
             state.put("listings",inventory);
             preferences.edit().putString("java_demo_state",state.toString()).apply();
         } catch (JSONException error) { Log.w("GrocerGo","Could not save demo data",error); }
@@ -588,6 +679,7 @@ public final class DemoStore {
             if (!savedAddresses.isEmpty()) { addresses.clear(); addresses.addAll(savedAddresses); }
             address=bounded(state.optInt("address"),addresses.size());
             stock=bounded(state.optInt("stock"),STOCK.length);
+            driverOnline=state.optBoolean("driverOnline",true);
             deliveryDay=state.optLong("deliveryDay");
             deliveryWindow=state.optString("deliveryWindow");
             wallet.restoreState(state);
@@ -595,6 +687,7 @@ public final class DemoStore {
             sellerProfile=readStrings(state.optJSONArray("sellerProfile"),sellerProfile);
             driverProfile=readStrings(state.optJSONArray("driverProfile"),driverProfile);
             orders.restoreState(state.getJSONArray("orders"));
+            orders.restorePayouts(state);
             restoreInventory(state.optJSONArray("listings"));
             for(Line line:readLines(state.getJSONArray("cart"))) cart.add(cartLine(line,line.quantity));
         } catch (JSONException | IllegalArgumentException error) {
@@ -605,8 +698,9 @@ public final class DemoStore {
 
     private static String[] readStrings(JSONArray json,String[] fallback) {
         if(json==null || json.length()<fallback.length) return fallback;
-        String[] result=new String[fallback.length];
-        for(int i=0;i<result.length;i++) result[i]=json.optString(i,fallback[i]);
+        int count=fallback.length==2&&json.length()==9?9:fallback.length;
+        String[] result=new String[count];
+        for(int i=0;i<result.length;i++) result[i]=json.optString(i,i<fallback.length?fallback[i]:"");
         return result;
     }
     // đọc danh mục đã lưu và chuyển dữ liệu từ các bản cũ nếu cần
@@ -616,10 +710,14 @@ public final class DemoStore {
             listings.clear();
             for(int i=0;i<inventory.length();i++) {
                 JSONObject item=inventory.getJSONObject(i);
-                listings.add(new Listing(item.getInt("id"),item.getInt("productId"),item.getString("sellerId"),
+                Listing listing=new Listing(item.getInt("id"),item.getInt("productId"),item.getString("sellerId"),
                     item.optInt("areas",DemoOffers.BOTH),item.getString("name"),item.getInt("price"),
                     bounded(item.optInt("department"),Listing.DEPARTMENTS.length),item.getString("unit"),
-                    item.optBoolean("stock",true)));
+                    item.optBoolean("stock",true));
+                listing.fishFamily=item.optString("fishFamily");listing.fishMode=item.optString("fishMode");listing.fishSize=item.optString("fishSize");listing.fishGrams=item.optInt("fishGrams");listing.sourceId=item.optInt("sourceId");
+                listing.brand=item.optString("brand");listing.packSize=item.optString("packSize");listing.photo=item.optString("photo");
+                JSONObject days=item.optJSONObject("days");if(days!=null){Iterator<String> keys=days.keys();while(keys.hasNext()){String day=keys.next();JSONObject d=days.getJSONObject(day);listing.days.put(day,new Listing.DailyStock(d.getInt("price"),d.getBoolean("available"),d.optInt("quantity",-1),d.optInt("lowStock",1),d.optInt("previousPrice",d.getInt("price")),d.optLong("updatedAt")));}}
+                listings.add(listing);
             }
             // thêm món mẫu mới và giữ giá, trạng thái tồn kho đã chỉnh
             for(Listing item:DemoOffers.catalogAdditions()) {
@@ -658,6 +756,9 @@ public final class DemoStore {
         }
     }
 
+    private JSONObject writeSaleDays(Listing listing)throws JSONException {
+        JSONObject result=new JSONObject();for(Map.Entry<String,Listing.DailyStock> entry:listing.days.entrySet()){Listing.DailyStock d=entry.getValue();result.put(entry.getKey(),new JSONObject().put("price",d.price).put("available",d.available).put("quantity",d.quantity).put("lowStock",d.lowStock).put("previousPrice",d.previousPrice).put("updatedAt",d.updatedAt));}return result;
+    }
     private int nextListingId() {
         int next=1;
         for(Listing listing:listings) next=Math.max(next,Math.max(listing.id,listing.productId)+1);

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-    android:minHeight="78dp" android:paddingTop="8dp" android:paddingBottom="8dp"
+    android:minHeight="64dp" android:paddingTop="8dp" android:paddingBottom="8dp"
     android:orientation="vertical" android:gravity="center"
     android:background="?android:attr/selectableItemBackground" android:focusable="true">
     <FrameLayout android:id="@+id/tab_icon" android:layout_width="54dp" android:layout_height="34dp"

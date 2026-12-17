@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.json.JSONArray;
 import org.json.JSONException;
+import org.json.JSONObject;
 import com.example.grocergo.service.WalletComplaintService;
 import static com.example.grocergo.model.MarketData.*;
 
@@ -87,6 +88,7 @@ public final class DemoOrders {
     public void acceptStop(Order order,int stop) {
         if(RemoteActions.enabled()) { RemoteActions.send("acceptStop",order.number(),stop); return; }
         order.accept(stop);
+        if(order.preparingAt==0) order.preparingAt=System.currentTimeMillis();
         commitChange();
     }
 
@@ -96,6 +98,7 @@ public final class DemoOrders {
         for(Order order:orders) {
             if(order.stage()!=Stage.PLACED || now<order.dispatchAt || order.isOverdue(now)) continue;
             order.dispatch();
+            order.dispatchedAt=now;
             if(order.stage()==Stage.CANCELLED) order.cancelledAt=now;
             changed=true;
         }
@@ -195,6 +198,7 @@ public final class DemoOrders {
     public boolean prepareStop(Order order,int stop) {
         if(RemoteActions.enabled()) { RemoteActions.send("prepareStop",order.number(),stop); return true; }
         if(!order.markReady(stop)) return false;
+        if(order.allReady() && order.readyAt==0) order.readyAt=System.currentTimeMillis();
         commitChange();
         return true;
     }
@@ -232,6 +236,7 @@ public final class DemoOrders {
         if(RemoteActions.enabled()) { RemoteActions.send("pickupStop",order.number(),stop); return; }
         if(!isCurrentDriver(order)) return;
         order.pickup(stop);
+        if(order.stage()==Stage.DELIVERING && order.deliveringAt==0) order.deliveringAt=System.currentTimeMillis();
         commitChange();
     }
 
@@ -290,6 +295,18 @@ public final class DemoOrders {
         return line>=0 && line<order.lineCount() && !order.isCancelledLine(line) && order.actual(line)>0;
     }
 
+    public static final class PayoutReceipt {
+        public final String shop,reference;public final long time;public final int amount;
+        PayoutReceipt(String shop,String reference,long time,int amount){this.shop=shop;this.reference=reference;this.time=time;this.amount=amount;}
+    }
+    private final List<PayoutReceipt> payoutReceipts=new ArrayList<>();
+    public List<PayoutReceipt> payoutHistory(){return java.util.Collections.unmodifiableList(payoutReceipts);}
+    void writePayouts(JSONObject state)throws JSONException {
+        JSONArray list=new JSONArray();for(PayoutReceipt receipt:payoutReceipts)list.put(new JSONObject().put("shop",receipt.shop).put("reference",receipt.reference).put("time",receipt.time).put("amount",receipt.amount));state.put("payoutReceipts",list);
+    }
+    void restorePayouts(JSONObject state) {
+        payoutReceipts.clear();JSONArray list=state.optJSONArray("payoutReceipts");if(list!=null)for(int i=0;i<list.length();i++){JSONObject r=list.optJSONObject(i);if(r!=null)payoutReceipts.add(new PayoutReceipt(r.optString("shop"),r.optString("reference"),r.optLong("time"),r.optInt("amount")));}
+    }
     public static final class Payout {
         private final List<Order> pending=new ArrayList<>();
         private final List<Order> refunds=new ArrayList<>();
@@ -333,6 +350,7 @@ public final class DemoOrders {
         if(!accounts.isAdmin()) return false;
         Payout summary=payouts().get(shop);
         if(summary==null || !summary.canPay()) return false;
+        payoutReceipts.add(0,new PayoutReceipt(shop,"PAY-"+java.util.UUID.randomUUID().toString().substring(0,8).toUpperCase(java.util.Locale.ROOT),System.currentTimeMillis(),summary.balance()));
         for(Order order:summary.pending) order.paidShops.add(shop);
         for(Order order:summary.refunds) order.refundSettled=true;
         commitChange();

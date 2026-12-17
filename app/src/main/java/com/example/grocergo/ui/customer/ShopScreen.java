@@ -112,6 +112,7 @@ public final class ShopScreen {
             search.setText("");
         });
         get(app.screen(),R.id.banner_action).setOnClickListener(v -> selectDepartment(PRODUCE));
+        ui.note(get(app.screen(),R.id.shelf_heading),"Mở bán hôm nay · "+com.example.grocergo.data.SaleDay.date(0));
         bindCategories();
         DailyShops.bind(ui,get(app.screen(),R.id.daily_shop_cards),data.marketStockByShop(),app::detail);
         drawProducts(true);
@@ -235,7 +236,9 @@ public final class ShopScreen {
         items.removeAllViews();
         strip.removeAllViews();
         if(products.isEmpty()) {
-            ui.emptyState(items,R.drawable.ic_search,"Không có món phù hợp",
+            if(!data.hasDeliveryCoverage()) ui.emptyState(items,R.drawable.ic_pin,"Địa chỉ này chưa hỗ trợ giao hàng",
+                "Chọn địa chỉ trong khu vực đang mở.","Đổi địa chỉ",app::addresses);
+            else ui.emptyState(items,R.drawable.ic_search,"Không có món phù hợp",
                 "Thử đổi từ khóa hoặc chọn danh mục khác.","Xóa bộ lọc",app::shop);
         } else if(!shelf) {
             showProductGrid(items,products);
@@ -286,12 +289,14 @@ public final class ShopScreen {
     private View productTile(LinearLayout parent,Product item) {
         View tile=ui.inflate(R.layout.view_product,parent);
         ui.productThumbnail(get(tile,R.id.photo),item.image);
+        com.example.grocergo.ui.common.OrderPhotos.bindThumbnail(get(tile,R.id.photo),item.photo);
         String group=item.meatGroup();
         boolean grouped=!group.isEmpty();
         String name=grouped?group:item.name;
         text(tile,R.id.label,name);
         String origin=item.origin.equals("Theo gian hàng")?"":item.origin;
         String note=grouped?"Chọn phần thịt":origin;
+        note=(item.brand.isEmpty()?"":item.brand+" · ")+(item.packSize.isEmpty()?note:item.packSize);
         text(tile,R.id.note,note);
         visible(get(tile,R.id.note),!note.isEmpty());
         text(tile,R.id.amount,grouped?"Xem giá từng phần":money(item.price)+" / "+item.priceUnit());
@@ -303,7 +308,7 @@ public final class ShopScreen {
         return tile;
     }
 
-    private int defaultAmount(Product item) { return item.byWeight()?0:1; }
+    private int defaultAmount(Product item) { return item.fishMode.equals("whole")?item.fishGrams:item.byWeight()?0:1; }
 
     private List<Product> variants(Product item) {
         List<Product> parts=new ArrayList<>();
@@ -318,6 +323,13 @@ public final class ShopScreen {
     private void choosePart(LinearLayout target,Product item,java.util.function.Consumer<Product> choose) {
         List<Product> parts=variants(item);
         if(parts.isEmpty()) return;
+        if(!item.fishFamily.isEmpty()) {
+            List<String> modes=new ArrayList<>();for(Product p:parts)if(!modes.contains(p.fishMode))modes.add(p.fishMode);
+            String[] modeLabels=new String[modes.size()];for(int i=0;i<modes.size();i++)modeLabels[i]=modes.get(i).equals("whole")?"Theo con":modes.get(i).equals("portion")?"Theo phần":"Theo kg";
+            ui.choices(target,modeLabels,modes.indexOf(item.fishMode),index->{for(Product p:parts)if(p.fishMode.equals(modes.get(index))){choose.accept(p);break;}});
+            parts.removeIf(p->!p.fishMode.equals(item.fishMode));
+        }
+        final List<Product> choices=parts;
         String[] labels=new String[parts.size()];
         int selected=0;
         for(int i=0;i<parts.size();i++) {
@@ -326,8 +338,8 @@ public final class ShopScreen {
             labels[i]=part.name+" · "+money(part.price)+" / "+part.priceUnit();
         }
         int current=selected;
-        ui.link(target,"Phần thịt",item.name,R.drawable.ic_list,() ->
-            ui.pick(item.meatGroup(),labels,current,index -> choose.accept(parts.get(index))));
+        ui.link(target,item.fishFamily.isEmpty()?"Phần thịt":"Chọn cỡ / phần",item.name,R.drawable.ic_list,() ->
+            ui.pick(item.meatGroup(),labels,current,index -> choose.accept(choices.get(index))));
     }
 
     private void quickAdd(Product item) {
@@ -352,12 +364,13 @@ public final class ShopScreen {
         Button add=get(panel,R.id.quick_add);
         int[] amount={defaultAmount(item)};
         updateAddButton(add,item,amount[0],max);
-        if(max>0) PurchaseAmount.bind(ui,options,item,amount[0],() -> max,value -> {
+        if(max>0) bindAmount(options,item,amount[0],() -> max,value -> {
             amount[0]=value;
             updateAddButton(add,item,value,max);
         });
+        bindFishPreparation(options,item,note);
         add.setOnClickListener(v -> {
-            if(app.addToCart(item.id,amount[0],note.getText().toString())) {
+            if(app.addToCart(item.id,amount[0],purchaseNote(item,amount[0],note.getText().toString()))) {
                 dialog.dismiss();
                 app.updateCustomerTabs();
             }
@@ -388,7 +401,7 @@ public final class ShopScreen {
             productQuantity=value;
             updateAddButton(add,item,value,max);
         });
-        if(item.price>0) ui.watch(ui.lineNoteField(options,productNote),value -> productNote=value);
+        if(item.price>0) {EditText notes=ui.lineNoteField(options,productNote);ui.watch(notes,value -> productNote=value);bindFishPreparation(options,item,notes); }
         LinearLayout description=ui.card(get(app.screen(),R.id.tools));
         ui.title(description,"Mô tả");
         ui.note(description,item.description);
@@ -396,6 +409,7 @@ public final class ShopScreen {
 
     private void bindProductOverview(Product p) {
         MarketViews.<ImageView>get(app.screen(),R.id.detail_photo).setImageResource(p.image);
+        com.example.grocergo.ui.common.OrderPhotos.bindThumbnail(get(app.screen(),R.id.detail_photo),p.photo);
         LinearLayout heading=get(app.screen(),R.id.hero);
         View details=ui.inflate(R.layout.view_product_heading,heading);
         text(details,R.id.label,p.name);
@@ -410,15 +424,28 @@ public final class ShopScreen {
         LinearLayout facts=get(app.screen(),R.id.items);
         ui.heading(facts,"Thông tin sản phẩm","",null);
         LinearLayout info=ui.card(facts);
+        ui.title(info,"Thông tin cơ bản");
         productFact(info,R.drawable.ic_list,"Danh mục",departments[p.department]);
         productFact(info,R.drawable.ic_pin,"Xuất xứ",p.origin);
+        productFact(info,R.drawable.ic_shop,"Thương hiệu",p.brand);
+        productFact(info,R.drawable.ic_cart,"Đóng gói",p.packSize);
+        ui.note(heading,data.sellerCount(p.id)+" sạp đang bán hôm nay");
+        long updated=data.productUpdatedAt(p.id);if(updated>0)ui.note(heading,"Cập nhật · "+new java.text.SimpleDateFormat("HH:mm dd/MM",Locale.ROOT).format(new java.util.Date(updated)));
         productFact(info,R.drawable.ic_cart,"Quy cách bán",p.byWeight()?"Theo cân · "+p.priceUnit():"Theo "+p.unit);
+        ui.title(info,"Bảo quản");
         productFact(info,R.drawable.ic_clock,"Bảo quản",p.storage);
         if(p.details==null) return;
         productFact(info,R.drawable.ic_clock,"Dùng tốt nhất",p.details.shelfLife);
         productFact(info,R.drawable.ic_leaf,"Mùa vụ",p.details.season);
-        productFact(info,R.drawable.ic_list,"Chọn và sơ chế",p.details.shoppingTip);
-        productFact(info,R.drawable.ic_leaf,"Gợi ý món ăn",p.details.servingIdea);
+        if(!p.details.shoppingTip.isEmpty() || !p.details.servingIdea.isEmpty()) ui.title(info,"Hướng dẫn");
+        if(!p.details.shoppingTip.isEmpty()) {
+            ui.body(info,"Chọn và sơ chế");
+            ui.note(info,p.details.shoppingTip);
+        }
+        if(!p.details.servingIdea.isEmpty()) {
+            ui.body(info,"Gợi ý món ăn");
+            for(String idea:p.details.servingIdea.split(",")) ui.badge(info,idea.trim());
+        }
         if(p.details.nutrition!=null) showNutrition(facts,p.details.nutrition);
     }
 
@@ -445,7 +472,7 @@ public final class ShopScreen {
         Button add=get(footer,R.id.detail_add);
         updateAddButton(add,item,productQuantity,max);
         add.setOnClickListener(v -> {
-            if(app.addToCart(item.id,productQuantity,productNote)) productNote="";
+            if(app.addToCart(item.id,productQuantity,purchaseNote(item,productQuantity,productNote))) productNote="";
             app.refresh();
         });
         View cart=get(footer,R.id.detail_cart);
@@ -457,15 +484,36 @@ public final class ShopScreen {
     private void updateAddButton(Button button,Product item,int amount,int max) {
         boolean valid=amount>0 && amount<=max;
         button.setEnabled(valid);
-        if(valid) button.setText("Thêm vào giỏ · "+money(item.estimatedTotal(amount)));
+        if(valid) button.setText("Thêm vào giỏ · "+(item.fishMode.isEmpty()?"":"~")+money(item.estimatedTotal(amount)));
         else if(max==0) button.setText(item.price==0?"Chưa giao được":"Đã đạt giới hạn");
         else button.setText("Nhập khối lượng");
     }
 
+    private void bindAmount(LinearLayout target,Product item,int initial,java.util.function.IntSupplier maximum,java.util.function.IntConsumer changed) {
+        if(!item.fishMode.equals("whole")){PurchaseAmount.bind(ui,target,item,initial,maximum,changed);return;}
+        int limit=maximum.getAsInt()/item.fishGrams;if(limit<1){ui.note(target,"Không đủ số lượng cho một con ở cỡ này.");return;}
+        ui.title(target,"Số con · cỡ "+item.fishSize+" (~"+item.fishGrams+" g/con)");
+        Product counter=new Product(item.id,item.name,item.department,item.image,item.estimatedTotal(item.fishGrams),1,"con",item.shop,item.origin,item.storage,item.description,new String[]{"Để nguyên"},new int[]{0});
+        ui.quantity(target,counter,Math.max(1,initial/item.fishGrams),limit,count->changed.accept(count*item.fishGrams));
+        ui.note(target,"Giá ước tính, quyết toán theo cân thực tế.");
+    }
+    private String purchaseNote(Product item,int grams,String note) {
+        return (item.fishMode.equals("whole")?grams/item.fishGrams+" con, cỡ "+item.fishSize+" · ":"")+note;
+    }
+    private void bindFishPreparation(LinearLayout target,Product item,EditText note) {
+        if(item.fishFamily.isEmpty())return;
+        ui.title(target,"Sơ chế");String[] labels={"Làm sạch","Đánh vảy","Cắt khúc"};
+        boolean[] selected=new boolean[labels.length];for(int i=0;i<labels.length;i++)selected[i]=note.getText().toString().contains(labels[i]);
+        for(int i=0;i<labels.length;i++){final int index=i;android.widget.CheckBox choice=new android.widget.CheckBox(app);choice.setText(labels[i]);choice.setChecked(selected[i]);choice.setMinHeight(ui.dp(48));target.addView(choice);
+            choice.setOnCheckedChangeListener((v,checked)->{selected[index]=checked;List<String> prep=new ArrayList<>();for(int j=0;j<labels.length;j++)if(selected[j])prep.add(labels[j]);String free=note.getText().toString().split(" · Sơ chế:",2)[0];note.setText(free+(prep.isEmpty()?"":" · Sơ chế: "+String.join(", ",prep)));});}
+    }
+
     private void productFact(LinearLayout info,int icon,String label,String value) {
         if(value.isEmpty()) return;
+        ui.divider(info);
         View row=ui.inflate(R.layout.view_product_fact,info);
-        MarketViews.<ImageView>get(row,R.id.glyph).setImageResource(icon);
+        // Plain labels avoid repeated decorative icons and leave room for long values.
+        get(row,R.id.glyph).setVisibility(View.GONE);
         text(row,R.id.label,label);
         text(row,R.id.amount,value);
         info.addView(row);
