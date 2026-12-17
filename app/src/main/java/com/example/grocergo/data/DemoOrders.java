@@ -8,6 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.json.JSONArray;
 import org.json.JSONException;
 import com.example.grocergo.service.WalletComplaintService;
@@ -15,14 +16,33 @@ import static com.example.grocergo.model.MarketData.*;
 
 // xử lý vòng đời đơn mẫu và lưu các thay đổi của đơn
 public final class DemoOrders {
+    /** Listener phục vụ đồng bộ trạng thái đơn theo thời gian thực (UC05 / Firestore SnapshotListener). */
+    public interface OrderListener {
+        void onOrdersChanged();
+    }
+
     private final List<Order> orders=new ArrayList<>();
     private final List<Order> history=Collections.unmodifiableList(orders);
+    private final List<OrderListener> listeners=new CopyOnWriteArrayList<>();
     private final DemoAccounts accounts;
     private final Runnable persist;
 
     DemoOrders(DemoAccounts accounts,Runnable persist) {
         this.accounts=accounts;
         this.persist=persist;
+    }
+
+    public void addListener(OrderListener listener) {
+        if(listener!=null && !listeners.contains(listener)) listeners.add(listener);
+    }
+
+    public void removeListener(OrderListener listener) {
+        listeners.remove(listener);
+    }
+
+    private void commitChange() {
+        persist.run();
+        for(OrderListener listener:listeners) listener.onOrdersChanged();
     }
 
     public List<Order> history() { return history; }
@@ -61,11 +81,12 @@ public final class DemoOrders {
 
     void add(Order order) {
         orders.add(0,order);
+        for(OrderListener listener:listeners) listener.onOrdersChanged();
     }
 
     public void acceptStop(Order order,int stop) {
         order.accept(stop);
-        persist.run();
+        commitChange();
     }
 
     public boolean dispatchDue(long now) {
@@ -76,7 +97,7 @@ public final class DemoOrders {
             if(order.stage()==Stage.CANCELLED) order.cancelledAt=now;
             changed=true;
         }
-        if(changed) persist.run();
+        if(changed) commitChange();
         return changed;
     }
 
@@ -93,7 +114,7 @@ public final class DemoOrders {
     public boolean cancelOrder(Order order) {
         if(!canCancelOrder(order) || !order.cancel()) return false;
         order.cancelledAt=System.currentTimeMillis();
-        persist.run();
+        commitChange();
         return true;
     }
 
@@ -104,23 +125,23 @@ public final class DemoOrders {
     public boolean cancelOverdue(Order order,long now) {
         if(!accounts.isAdmin() || !orders.contains(order) || !order.cancelOverdue(now)) return false;
         order.cancelledAt=now;
-        persist.run();
+        commitChange();
         return true;
     }
 
     public void fillSampleMeasurements(Order order,int stop) {
         order.fillSampleMeasurements(stop);
-        persist.run();
+        commitChange();
     }
 
     public void updateWeight(Order order,int stop,int line,int grams) {
         order.weigh(stop,line,grams);
-        persist.run();
+        commitChange();
     }
 
     public void updateActualPrice(Order order,int stop,int line,int amount) {
         order.setActualPrice(stop,line,amount);
-        persist.run();
+        commitChange();
     }
 
     /**
@@ -148,7 +169,7 @@ public final class DemoOrders {
             default:
                 return Collections.emptyList();
         }
-        persist.run();
+        commitChange();
         return replaced;
     }
 
@@ -164,7 +185,7 @@ public final class DemoOrders {
 
     public boolean prepareStop(Order order,int stop) {
         if(!order.markReady(stop)) return false;
-        persist.run();
+        commitChange();
         return true;
     }
 
@@ -177,7 +198,7 @@ public final class DemoOrders {
         order.claimed=true;
         order.dispatchDriver=driver.name;
         order.dispatchDriverId=driver.id;
-        persist.run();
+        commitChange();
         return true;
     }
 
@@ -199,11 +220,11 @@ public final class DemoOrders {
     public void pickupStop(Order order,int stop) {
         if(!isCurrentDriver(order)) return;
         order.pickup(stop);
-        persist.run();
+        commitChange();
     }
 
     public void finishTrip(Order order) {
-        if(isCurrentDriver(order) && order.finishDelivery(System.currentTimeMillis())) persist.run();
+        if(isCurrentDriver(order) && order.finishDelivery(System.currentTimeMillis())) commitChange();
     }
 
     boolean startSampleComplaintWindow(long now) {
@@ -232,7 +253,7 @@ public final class DemoOrders {
         order.complaint=description.trim();
         order.complaintLine=line;
         order.complainantPhone=accounts.phone();
-        persist.run();
+        commitChange();
         return true;
     }
 
@@ -242,11 +263,11 @@ public final class DemoOrders {
         if(approve) {
             if(!isRefundableLine(order,line) || (order.complaintLine>=0 && order.complaintLine!=line)) return false;
             order.refundLine=line;
-            order.refundAmount=order.actual(line);
+            order.refundAmount=WalletComplaintService.calculateFullRefundAmount(order.actual(line));
             order.refundAt=System.currentTimeMillis();
         }
         order.complaintStatus=approve?ComplaintStatus.APPROVED:ComplaintStatus.REJECTED;
-        persist.run();
+        commitChange();
         return true;
     }
 
@@ -298,7 +319,7 @@ public final class DemoOrders {
         if(summary==null || !summary.canPay()) return false;
         for(Order order:summary.pending) order.paidShops.add(shop);
         for(Order order:summary.refunds) order.refundSettled=true;
-        persist.run();
+        commitChange();
         return true;
     }
 
@@ -306,7 +327,7 @@ public final class DemoOrders {
     public boolean submitReview(Order order,int[] scores,String[] comments) {
         if(!order.delivered || order.isReviewed() || scores.length!=order.stops.size()+1
                 || comments.length!=scores.length) return false;
-        for(int score:scores) if(score<1 || score>5) return false;
+        for(int score:scores) if(!WalletComplaintService.isValidStarScore(score)) return false;
         order.driverRating=scores[0];
         order.driverReview=comments[0];
         for(int i=0;i<order.stops.size();i++) {
@@ -314,12 +335,12 @@ public final class DemoOrders {
             stop.rating=scores[i+1];
             stop.review=comments[i+1];
         }
-        persist.run();
+        commitChange();
         return true;
     }
 
     public double sellerRating(String shop) {
-        int stars=20, count=5;
+        int stars=0, count=0;
         for(Order order:orders) {
             if(!order.delivered) continue;
             for(Stop stop:order.stops) {
@@ -328,7 +349,7 @@ public final class DemoOrders {
                 count++;
             }
         }
-        return (double) stars/count;
+        return WalletComplaintService.calculateShopRating(stars,count);
     }
 
     public double driverRating() {
@@ -339,7 +360,7 @@ public final class DemoOrders {
             stars+=order.driverRating;
             count++;
         }
-        return count==0?0:(double) stars/count;
+        return WalletComplaintService.calculateDriverRating(stars,count);
     }
 
     JSONArray writeState() throws JSONException {
