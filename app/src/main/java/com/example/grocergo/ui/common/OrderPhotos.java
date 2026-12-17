@@ -44,6 +44,7 @@ public final class OrderPhotos {
     private final boolean[] legacyScaleProofs;
     private final List<String> handoverPhotos = new ArrayList<>();
     private final List<String> complaintPhotos = new ArrayList<>();
+    private final List<String> reviewPhotos = new ArrayList<>();
     // Cờ chỉ đọc tương thích dữ liệu JSON cũ (complaintPhoto: true), không tạo đường dẫn giả
     private boolean legacyComplaintFlag;
 
@@ -185,6 +186,27 @@ public final class OrderPhotos {
         return added;
     }
 
+    // --- Nhóm 4: Ảnh đánh giá đơn hàng của khách hàng ---
+
+    public List<String> reviewPhotos() {
+        return Collections.unmodifiableList(reviewPhotos);
+    }
+
+    public boolean hasReviewPhoto() {
+        return !reviewPhotos.isEmpty();
+    }
+
+    public List<String> replaceReviewPhotos(List<String> newPaths) {
+        List<String> previous = new ArrayList<>(reviewPhotos);
+        reviewPhotos.clear();
+        appendDistinctLimited(reviewPhotos, newPaths, ImageCategory.REVIEW.maxCount());
+        return removedEntries(previous, reviewPhotos);
+    }
+
+    public List<String> addReviewPhotos(List<String> newPaths) {
+        return appendDistinctLimited(reviewPhotos, newPaths, ImageCategory.REVIEW.maxCount());
+    }
+
     // --- Tiện ích chung theo ImageCategory ---
 
     public List<String> photosFor(ImageCategory category, int lineIndex) {
@@ -193,6 +215,7 @@ public final class OrderPhotos {
             case SCALE: return scalePhotos(lineIndex);
             case HANDOVER: return handoverPhotos();
             case COMPLAINT: return complaintPhotos();
+            case REVIEW: return reviewPhotos();
             default: return Collections.emptyList();
         }
     }
@@ -210,6 +233,7 @@ public final class OrderPhotos {
         }
         for (String path : handoverPhotos) if (!path.isEmpty()) all.add(path);
         for (String path : complaintPhotos) if (!path.isEmpty()) all.add(path);
+        for (String path : reviewPhotos) if (!path.isEmpty()) all.add(path);
         return all;
     }
 

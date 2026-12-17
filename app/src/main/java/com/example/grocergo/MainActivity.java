@@ -173,7 +173,10 @@ public final class MainActivity extends Activity {
         if(state!=null) shopScreen.restoreState(state);
         cartScreen=new CartScreen(ui,data,this);
         orderScreens=new OrderScreens(ui,data,this);
-        if(state!=null) orderScreens.restoreComplaintDraft(state.getBundle("complaintDraft"));
+        if(state!=null) {
+            orderScreens.restoreComplaintDraft(state.getBundle("complaintDraft"));
+            orderScreens.restoreReviewDraft(state.getBundle("reviewDraft"));
+        }
         accountScreens=new AccountScreens(ui,data,this);
         authScreens=new AuthScreens(this,ui,accounts);
         registrationScreen=new RegistrationScreen(this,ui,accounts);
@@ -238,6 +241,7 @@ public final class MainActivity extends Activity {
         state.putInt("order",orderId); state.putInt("stop",stopIndex);
         photoPicker.saveState(state);
         state.putBundle("complaintDraft",orderScreens.complaintDraft());
+        state.putBundle("reviewDraft",orderScreens.reviewDraft());
         state.putInt("orderFilter",orderScreens.orderFilter());
         state.putInt("address",accountScreens.editingAddress()); state.putInt("listing",sellerScreens.editingListing());
         state.putString("otpPhone",otpPhone);
@@ -476,6 +480,7 @@ public final class MainActivity extends Activity {
         otpPhone="";
         registrationDraft=null;
         orderScreens.restoreComplaintDraft(null);
+        orderScreens.restoreReviewDraft(null);
         navigate(Page.LOGIN);
     }
     public boolean addToCart(int id,int quantity,String note) {
@@ -521,6 +526,15 @@ public final class MainActivity extends Activity {
             return;
         }
         photoPicker.chooseComplaintPhotos(current.number(),remaining,replaceExisting);
+    }
+    public void chooseReviewPhotos(boolean replaceExisting) {
+        Order current=order();
+        int remaining=current.photos().remainingSlots(ImageCategory.REVIEW,-1,replaceExisting);
+        if(remaining<=0) {
+            Toast.makeText(this,"Đánh giá đã đạt tối đa "+ImageCategory.REVIEW.maxCount()+" ảnh đính kèm.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        photoPicker.chooseReviewPhotos(current.number(),remaining,replaceExisting);
     }
     public void reportOutOfStock(Order order,int stop,int line) {
         List<String> clearedPhotos=data.reportOutOfStock(order,stop,line);
@@ -573,6 +587,8 @@ public final class MainActivity extends Activity {
                 return page==Page.DRIVER_HANDOFF && target.stage()==Stage.DELIVERING;
             case COMPLAINT:
                 return page==Page.COMPLAINT && orderData.canSubmitComplaint(target,System.currentTimeMillis());
+            case REVIEW:
+                return page==Page.REVIEW && target.isDelivered() && !target.isReviewed();
             default:
                 return false;
         }

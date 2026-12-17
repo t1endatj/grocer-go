@@ -35,5 +35,11 @@ service firebase.storage {
       allow read: if signedIn();
       allow write: if signedIn() && isValidImage() && userRole() in ['CUSTOMER', 'ADMIN'];
     }
+
+    // Ảnh đính kèm đánh giá đơn hàng (UC06): chỉ Khách hàng hoặc Admin được tải lên
+    match /review/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && isValidImage() && userRole() in ['CUSTOMER', 'ADMIN'];
+    }
   }
 }

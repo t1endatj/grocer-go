@@ -108,6 +108,7 @@ public final class DemoOrderJson {
             .put("refundLine",order.refundLine).put("refundAmount",order.refundAmount).put("paidShops",new JSONArray(order.paidShops))
             .put("complaintPhoto",order.hasComplaintPhoto())
             .put("complaintPhotos",writeStringArray(order.complaintPhotos()))
+            .put("reviewPhotos",writeStringArray(order.reviewPhotos()))
             .put("complaintLine",order.complaintLine)
             .put("complainantPhone",order.complainantPhone).put("refundSettled",order.refundSettled)
             .put("driverRating",order.driverRating).put("driverReview",order.driverReview).put("shopReviews",reviews);
@@ -203,6 +204,8 @@ public final class DemoOrderJson {
             }
         }
         if(!complaintPhotos.isEmpty()) order.photos.replaceComplaintPhotos(complaintPhotos);
+        List<String> reviewPhotos=readStringArray(entry.optJSONArray("reviewPhotos"));
+        if(!reviewPhotos.isEmpty()) order.photos.replaceReviewPhotos(reviewPhotos);
         order.complaintLine=entry.optInt("complaintLine",-1);
         order.complainantPhone=entry.optString("complainantPhone");
         order.driverRating=entry.optInt("driverRating");

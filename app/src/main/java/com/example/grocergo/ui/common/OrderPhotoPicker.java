@@ -137,6 +137,10 @@ public final class OrderPhotoPicker {
         choose(orderNumber, -1, ImageCategory.COMPLAINT, -1, remainingSlots, replaceExisting);
     }
 
+    public void chooseReviewPhotos(int orderNumber, int remainingSlots, boolean replaceExisting) {
+        choose(orderNumber, -1, ImageCategory.REVIEW, -1, remainingSlots, replaceExisting);
+    }
+
     /**
      * Hiển thị hộp thoại chọn nguồn ảnh (chụp ảnh hoặc thư viện thiết bị).
      */

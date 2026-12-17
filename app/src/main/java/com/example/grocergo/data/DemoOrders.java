@@ -166,6 +166,11 @@ public final class DemoOrders {
                     ? order.photos.replaceComplaintPhotos(paths)
                     : addAndReturnEmpty(order.photos.addComplaintPhotos(paths));
                 break;
+            case REVIEW:
+                replaced=replaceExisting
+                    ? order.photos.replaceReviewPhotos(paths)
+                    : addAndReturnEmpty(order.photos.addReviewPhotos(paths));
+                break;
             default:
                 return Collections.emptyList();
         }

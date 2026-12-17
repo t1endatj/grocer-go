@@ -46,6 +46,10 @@ public class OrderPhotosJsonTest {
 
         assertEquals(0, photos.remainingSlots(ImageCategory.HANDOVER, -1, false));
         assertEquals(ImageCategory.HANDOVER.maxCount(), photos.remainingSlots(ImageCategory.HANDOVER, -1, true));
+
+        photos.addReviewPhotos(Arrays.asList("/r1.jpg", "/r2.jpg", "/r3.jpg", "/r4.jpg"));
+        assertEquals(3, photos.reviewPhotos().size());
+        assertTrue(photos.hasReviewPhoto());
     }
 
     @Test
@@ -96,6 +100,7 @@ public class OrderPhotosJsonTest {
         order.photos().replaceScalePhotos(1, Collections.singletonList("/local/scale/l1_1.jpg"));
         order.photos().replaceHandoverPhotos(Arrays.asList("/local/handover/h1.jpg", "/local/handover/h2.jpg"));
         order.photos().replaceComplaintPhotos(Arrays.asList("/local/complaint/c1.jpg", "/local/complaint/c2.jpg", "/local/complaint/c3.jpg"));
+        order.photos().replaceReviewPhotos(Arrays.asList("/local/review/r1.jpg", "/local/review/r2.jpg"));
 
         JSONObject json = DemoOrderJson.writeOrder(order);
 
@@ -110,6 +115,7 @@ public class OrderPhotosJsonTest {
         assertEquals(Arrays.asList("/local/handover/h1.jpg", "/local/handover/h2.jpg"), restored.handoverPhotos());
         assertEquals(Arrays.asList("/local/complaint/c1.jpg", "/local/complaint/c2.jpg", "/local/complaint/c3.jpg"),
             restored.complaintPhotos());
+        assertEquals(Arrays.asList("/local/review/r1.jpg", "/local/review/r2.jpg"), restored.reviewPhotos());
         assertFalse(restored.photos().hasLegacyComplaintFlagOnly());
     }
 

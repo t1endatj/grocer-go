@@ -46,6 +46,7 @@ public final class OrderScreens {
     private final MainActivity app;
     private int orderFilter;
     private Bundle complaintDraft;
+    private Bundle reviewDraft;
 
     public OrderScreens(MarketViews ui,DemoStore data,MainActivity app) {
         this.ui=ui;
@@ -403,6 +404,8 @@ public final class OrderScreens {
 
     public Bundle complaintDraft() { return complaintDraft; }
     public void restoreComplaintDraft(Bundle draft) { complaintDraft=draft; }
+    public Bundle reviewDraft() { return reviewDraft; }
+    public void restoreReviewDraft(Bundle draft) { reviewDraft=draft; }
     public void setComplaintPhoto(Order order,String source) { draftFor(order).putString("photo",source); }
 
     private Bundle draftFor(Order order) {
@@ -484,6 +487,14 @@ public final class OrderScreens {
         update.run();
     }
 
+    private Bundle reviewDraftFor(Order order) {
+        if(reviewDraft==null || reviewDraft.getInt("order")!=order.number()) {
+            reviewDraft=new Bundle();
+            reviewDraft.putInt("order",order.number());
+        }
+        return reviewDraft;
+    }
+
     public void showReview(Order order) {
         LinearLayout list=get(app.screen(),R.id.items);
         if(!order.isDelivered()) {
@@ -495,21 +506,52 @@ public final class OrderScreens {
         if(order.isReviewed()) {
             showSavedReview(list,"Tài xế",order.driverRating(),order.driverReview());
             for(Stop stop:order.stops()) showSavedReview(list,stop.shop,stop.rating(),stop.review());
+            if(!order.reviewPhotos().isEmpty()) {
+                LinearLayout photoCard=ui.card(list);
+                ui.title(photoCard,"Ảnh đánh giá");
+                OrderPhotos.showList(ui,photoCard,order.reviewPhotos(),"Ảnh đánh giá");
+            }
             return;
         }
+        Bundle draft=reviewDraftFor(order);
         List<Stop> stops=order.stops();
         int[] scores=new int[stops.size()+1];
         Field[] comments=new Field[scores.length];
         Button save=ui.button(app.actionFooter(),"Gửi đánh giá",() -> {
             String[] remarks=new String[comments.length];
             for(int i=0;i<comments.length;i++) remarks[i]=comments[i].value();
-            if(orders.submitReview(order,scores,remarks)) app.refresh();
+            if(orders.submitReview(order,scores,remarks)) {
+                reviewDraft=null;
+                app.refresh();
+            }
         });
         save.setEnabled(false);
-        comments[0]=reviewFields(list,"Tài xế",value -> setReviewScore(scores,0,value,save));
+        scores[0]=draft.getInt("score_0",0);
+        comments[0]=reviewFields(list,"Tài xế",scores[0],draft.getString("comment_0",""),
+            value -> { draft.putInt("score_0",value); setReviewScore(scores,0,value,save); },
+            text -> draft.putString("comment_0",text));
         for(int i=0;i<stops.size();i++) {
             int index=i+1;
-            comments[index]=reviewFields(list,stops.get(i).shop,value -> setReviewScore(scores,index,value,save));
+            String scoreKey="score_"+index;
+            String commentKey="comment_"+index;
+            scores[index]=draft.getInt(scoreKey,0);
+            comments[index]=reviewFields(list,stops.get(i).shop,scores[index],draft.getString(commentKey,""),
+                value -> { draft.putInt(scoreKey,value); setReviewScore(scores,index,value,save); },
+                text -> draft.putString(commentKey,text));
+        }
+        setReviewScore(scores,0,scores[0],save);
+
+        List<String> attachedPhotos=order.reviewPhotos();
+        LinearLayout photoCard=ui.card(list);
+        ui.title(photoCard,"Ảnh đánh giá (tùy chọn · "+attachedPhotos.size()+"/"+com.example.grocergo.service.ImageCategory.REVIEW.maxCount()+")");
+        OrderPhotos.showList(ui,photoCard,attachedPhotos,"Ảnh đánh giá");
+        if(attachedPhotos.isEmpty()) {
+            ui.button(photoCard,"Chụp hoặc chọn ảnh",() -> app.chooseReviewPhotos(false),true);
+        } else {
+            if(attachedPhotos.size()<com.example.grocergo.service.ImageCategory.REVIEW.maxCount()) {
+                ui.button(photoCard,"Thêm ảnh",() -> app.chooseReviewPhotos(false),true);
+            }
+            ui.button(photoCard,"Thay ảnh",() -> app.chooseReviewPhotos(true),true);
         }
     }
 
@@ -522,17 +564,19 @@ public final class OrderScreens {
 
     private void setReviewScore(int[] scores,int index,int value,Button save) {
         scores[index]=value;
-        for(int score:scores) if(score==0) return;
+        for(int score:scores) if(score==0) { save.setEnabled(false); return; }
         save.setEnabled(true);
     }
 
-    private Field reviewFields(LinearLayout list,String title,IntConsumer choose) {
+    private Field reviewFields(LinearLayout list,String title,int initialScore,String initialComment,
+            IntConsumer choose,java.util.function.Consumer<String> onCommentChange) {
         LinearLayout card=ui.card(list);
         ui.title(card,title);
         LinearLayout row=ui.row(card,5);
         ImageButton[] stars=new ImageButton[5];
         for(int i=0;i<stars.length;i++) {
             int score=i+1;
+            boolean initialFilled=score<=initialScore;
             stars[i]=ui.icon(row,R.drawable.ic_star,score+" sao cho "+title,() -> {
                 choose.accept(score);
                 for(int j=0;j<stars.length;j++) {
@@ -542,10 +586,15 @@ public final class OrderScreens {
                     ui.tint(stars[j],filled?Color.WHITE:ui.color(R.color.ink));
                 }
             });
+            stars[i].setSelected(score==initialScore);
+            stars[i].setBackgroundResource(initialFilled?R.drawable.bg_forest_pill:R.drawable.bg_light_pill);
+            ui.tint(stars[i],initialFilled?Color.WHITE:ui.color(R.color.ink));
             LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(0,ui.dp(48),1);
             size.setMarginEnd(ui.dp(3));
             row.addView(stars[i],size);
         }
-        return ui.field(card,"Nhận xét (tùy chọn)","",InputType.TYPE_CLASS_TEXT,140,false);
+        Field comment=ui.field(card,"Nhận xét (tùy chọn)",initialComment,InputType.TYPE_CLASS_TEXT,140,false);
+        ui.watch(comment.entry,onCommentChange);
+        return comment;
     }
 }

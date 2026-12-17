@@ -357,6 +357,8 @@ public final class MarketData {
             return list.isEmpty()?"":list.get(0);
         }
         public List<String> complaintPhotos() { return photos.complaintPhotos(); }
+        public boolean hasReviewPhoto() { return photos.hasReviewPhoto(); }
+        public List<String> reviewPhotos() { return photos.reviewPhotos(); }
         public int refundAmount() { return refundAmount; }
         public int commission(int goods) { return (int)(goods*(long)fees.commissionPercent/100); }
         public int shopRefund(String shop) {
