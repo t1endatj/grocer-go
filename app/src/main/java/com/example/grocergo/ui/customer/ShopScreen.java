@@ -31,8 +31,9 @@ import static com.example.grocergo.ui.common.MarketViews.*;
 // hiển thị danh mục mua hàng, chi tiết món và bảng thêm nhanh
 public final class ShopScreen {
     private static final int[] CATEGORIES={PRODUCE,MEAT,DRY_GOODS,SEASONING};
-    private static final int[] CATEGORY_PHOTOS={
-        R.drawable.market_tomato,R.drawable.market_fish,R.drawable.market_rice,R.drawable.market_cooking_oil
+    private static final int[] DEPARTMENT_IMAGES={
+        R.drawable.ic_list,R.drawable.market_tomato,R.drawable.market_fish,R.drawable.market_rice,
+        R.drawable.ic_shop,R.drawable.market_cooking_oil
     };
     private static final int SHELF_LIMIT=8;
     private static final String[] NUTRITION_LABELS={"Năng lượng","Tinh bột","Đạm","Chất béo"};
@@ -104,8 +105,7 @@ public final class ShopScreen {
             return true;
         });
         ui.watch(search,value -> { query=value; drawProducts(false); });
-        get(app.screen(),R.id.search_filter).setOnClickListener(v ->
-            ui.pick("Danh mục",departments,department,this::selectDepartment));
+        get(app.screen(),R.id.search_filter).setOnClickListener(v -> showDepartmentFilter(search));
         get(app.screen(),R.id.department_chip).setOnClickListener(v -> selectDepartment(0));
         get(app.screen(),R.id.query_chip).setOnClickListener(v -> {
             if(search.hasFocus()) dismissSearch(search);
@@ -129,14 +129,43 @@ public final class ShopScreen {
         drawProducts(true);
     }
 
+    // chọn danh mục trong bảng lọc và áp dụng ngay khi chạm
+    private void showDepartmentFilter(EditText search) {
+        if(search.hasFocus()) dismissSearch(search);
+        View panel=ui.inflate(R.layout.view_department_filter,null);
+        LinearLayout options=get(panel,R.id.items);
+        Dialog dialog=ui.showBottomSheet(panel,"Lọc danh mục");
+        get(panel,R.id.close).setOnClickListener(v -> dialog.dismiss());
+        for(int index=0;index<departments.length;index++) {
+            int category=index;
+            View option=ui.inflate(R.layout.view_department_choice,options);
+            boolean selected=category==department;
+            option.setSelected(selected);
+            get(option,R.id.choice_check).setVisibility(selected?View.VISIBLE:View.INVISIBLE);
+            bindDepartment(option,category);
+            option.setOnClickListener(v -> {
+                dialog.dismiss();
+                selectDepartment(category);
+            });
+            ui.append(options,option,index==0?0:6);
+        }
+    }
+
+    private void bindDepartment(View item,int category) {
+        ImageView image=get(item,R.id.photo);
+        int resource=DEPARTMENT_IMAGES[category];
+        if(resource==R.drawable.ic_list || resource==R.drawable.ic_shop) image.setImageResource(resource);
+        else ui.productThumbnail(image,resource);
+        text(item,R.id.label,departments[category]);
+        item.setContentDescription(departments[category]);
+    }
+
     private void bindCategories() {
         LinearLayout row=get(app.screen(),R.id.categories);
         for(int i=0;i<CATEGORIES.length;i++) {
             int category=CATEGORIES[i];
             View item=ui.inflate(R.layout.view_category,row);
-            ui.productThumbnail(get(item,R.id.photo),CATEGORY_PHOTOS[i]);
-            text(item,R.id.label,departments[category]);
-            item.setContentDescription(departments[category]);
+            bindDepartment(item,category);
             LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.MATCH_PARENT,1);
             if(i<CATEGORIES.length-1) slot.setMarginEnd(ui.dp(12));
             row.addView(item,slot);

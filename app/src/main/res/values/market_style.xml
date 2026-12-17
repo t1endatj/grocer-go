@@ -57,6 +57,21 @@
 <style name="MarketFloatingButton" parent="MarketButton">
     <item name="android:elevation">3dp</item>
 </style>
+<style name="MarketOrderFilterTab" parent="@android:style/Widget.Material.Light.CompoundButton.RadioButton">
+    <item name="android:layout_width">wrap_content</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:layout_weight">1</item>
+    <item name="android:button">@null</item>
+    <item name="android:minHeight">48dp</item>
+    <item name="android:paddingStart">8dp</item>
+    <item name="android:paddingEnd">8dp</item>
+    <item name="android:gravity">center</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:textSize">13sp</item>
+    <item name="android:textColor">@color/order_filter_text</item>
+    <item name="android:background">@drawable/bg_order_filter_tab</item>
+</style>
 <style name="MarketFilterChip" parent="MarketSecondary">
     <item name="android:minHeight">48dp</item>
     <item name="android:minWidth">0dp</item>

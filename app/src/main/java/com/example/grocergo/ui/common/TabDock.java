@@ -1,6 +1,7 @@
 package com.example.grocergo.ui.common;
 
 import android.content.Context;
+import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -35,6 +36,7 @@ public final class TabDock extends FrameLayout {
         TextView label=get(tab,R.id.label);
         label.setText(title);
         label.setTextColor(color);
+        if(selected) label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         ImageView image=get(tab,R.id.glyph);
         image.setImageResource(icon);
         image.setColorFilter(color);

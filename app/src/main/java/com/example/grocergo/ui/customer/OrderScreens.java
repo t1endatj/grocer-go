@@ -12,6 +12,7 @@ import android.widget.CheckBox;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.RadioGroup;
 import android.widget.TextView;
 import com.example.grocergo.data.DemoStore;
 import com.example.grocergo.data.DemoOrders;
@@ -58,25 +59,47 @@ public final class OrderScreens {
     public void setOrderFilter(int index) { orderFilter=index; }
 
     public void showOrders() {
-        ui.choices(get(app.screen(),R.id.filters),new String[]{"Tất cả","Đang xử lý","Đã giao","Đã hủy"},orderFilter,index -> {
-            orderFilter=index; app.refresh();
-        });
+        RadioGroup filters=get(app.screen(),R.id.filters);
         LinearLayout items=get(app.screen(),R.id.items);
+        filters.check(filters.getChildAt(orderFilter).getId());
+        filters.setOnCheckedChangeListener((group,id) -> {
+            if(id==View.NO_ID) return;
+            orderFilter=group.indexOfChild(group.findViewById(id));
+            showOrderHistory(items,filters);
+        });
+        showOrderHistory(items,filters);
+    }
+
+    // đổi phần kết quả khi lọc, giữ thanh lọc ở vị trí hiện tại
+    private void showOrderHistory(LinearLayout items,RadioGroup filters) {
+        items.removeAllViews();
         for(Order order:orders.customerHistory()) {
-            boolean cancelled=order.stage()==Stage.CANCELLED;
+            Stage stage=order.stage();
+            boolean cancelled=stage==Stage.CANCELLED;
             if(orderFilter==1 && (order.isDelivered() || cancelled)) continue;
             if(orderFilter==2 && !order.isDelivered()) continue;
             if(orderFilter==3 && !cancelled) continue;
-            int activeLines=0;
-            for(Stop stop:order.stops()) activeLines+=stop.lineIndexes().size();
-            String summary=cancelled?"Hủy · Không thu tiền":
-                TRACKING_STEPS[trackingStep(order,order.stage())]+" · "+activeLines+" dòng món · "+money(order.total());
-            ui.link(items,"Đơn "+order.code(),summary,R.drawable.ic_order,() -> app.openOrder(order.number(),TRACKING));
+            addOrderHistoryCard(items,order,stage);
         }
         if(items.getChildCount()==0) {
-            ui.note(ui.card(items),"Chưa có đơn phù hợp.");
-            ui.button(items,"Đi chợ",app::shop);
+            if(orderFilter==0) ui.emptyState(items,R.drawable.ic_order,"Chưa có đơn hàng",
+                "Bạn có thể xem lại đơn sau khi đặt món.","Đi chợ",app::shop);
+            else ui.emptyState(items,R.drawable.ic_order,"Chưa có đơn ở trạng thái này",
+                "Chọn một trạng thái khác hoặc xem toàn bộ đơn.","Xem tất cả",
+                () -> filters.check(R.id.filter_all_orders));
         }
+    }
+
+    private void addOrderHistoryCard(LinearLayout items,Order order,Stage stage) {
+        boolean cancelled=stage==Stage.CANCELLED;
+        int activeLines=0;
+        for(Stop stop:order.stops()) activeLines+=stop.lineIndexes().size();
+        View card=ui.inflate(R.layout.view_order_history,items);
+        text(card,R.id.label,"Đơn "+order.code());
+        text(card,R.id.note,cancelled?"Không thu tiền":activeLines+" dòng món · "+money(order.total()));
+        text(card,R.id.order_status,cancelled?"Đã hủy":TRACKING_STEPS[trackingStep(order,stage)]);
+        card.setOnClickListener(v -> app.openOrder(order.number(),TRACKING));
+        ui.append(items,card,items.getChildCount()==0?0:12);
     }
 
     public void showTracking(Order order) {
