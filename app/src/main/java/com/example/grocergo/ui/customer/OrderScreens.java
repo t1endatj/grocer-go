@@ -130,6 +130,11 @@ public final class OrderScreens {
                 } else if(i<current) {
                     glyph.setImageResource(R.drawable.ic_check);
                     ui.tint(glyph,ui.color(R.color.forest));
+                    label.setTextColor(ui.color(R.color.forest));
+                } else {
+                    ui.tint(glyph,ui.color(R.color.muted));
+                    label.setTextColor(ui.color(R.color.muted));
+                    tab.setAlpha(0.45f);
                 }
                 tab.setContentDescription(TRACKING_STEPS[i]+(i==current?", hiện tại":i<current?", đã qua":", sắp tới"));
                 tab.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
