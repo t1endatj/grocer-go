@@ -41,6 +41,7 @@ public final class DemoWallet {
     public static int[] amounts() { return AMOUNTS.clone(); }
 
     public boolean topUp(int amount) {
+        if(RemoteActions.enabled()) { RemoteActions.send("topUp",amount); return true; }
         if(!accounts.isSignedIn() || accounts.role()!=DemoAccounts.Role.CUSTOMER || !isPreset(amount)) return false;
         String customer=accounts.phone();
         int total=topUpTotals.getOrDefault(customer,0);

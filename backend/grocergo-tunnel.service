@@ -1,0 +1,15 @@
+[Unit]
+Description=GrocerGo API Cloudflare tunnel
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=phuc
+ExecStart=/usr/local/bin/cloudflared --no-autoupdate --config /home/phuc/projects/grocer-go/backend/cloudflared.yml tunnel run
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

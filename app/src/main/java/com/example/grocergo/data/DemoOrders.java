@@ -85,11 +85,13 @@ public final class DemoOrders {
     }
 
     public void acceptStop(Order order,int stop) {
+        if(RemoteActions.enabled()) { RemoteActions.send("acceptStop",order.number(),stop); return; }
         order.accept(stop);
         commitChange();
     }
 
     public boolean dispatchDue(long now) {
+        if(RemoteActions.enabled()) return false;
         boolean changed=false;
         for(Order order:orders) {
             if(order.stage()!=Stage.PLACED || now<order.dispatchAt || order.isOverdue(now)) continue;
@@ -102,6 +104,7 @@ public final class DemoOrders {
     }
 
     public long nextDispatchAt() {
+        if(RemoteActions.enabled()) return Long.MAX_VALUE;
         long next=Long.MAX_VALUE;
         long now=System.currentTimeMillis();
         for(Order order:orders) {
@@ -112,6 +115,7 @@ public final class DemoOrders {
 
     // chỉ cho chủ đơn hủy khi đơn chưa bắt đầu phân sạp
     public boolean cancelOrder(Order order) {
+        if(RemoteActions.enabled()) { RemoteActions.send("cancelOrder",order.number()); return true; }
         if(!canCancelOrder(order) || !order.cancel()) return false;
         order.cancelledAt=System.currentTimeMillis();
         commitChange();
@@ -123,6 +127,7 @@ public final class DemoOrders {
     }
 
     public boolean cancelOverdue(Order order,long now) {
+        if(RemoteActions.enabled()) { RemoteActions.send("cancelOverdue",order.number()); return true; }
         if(!accounts.isAdmin() || !orders.contains(order) || !order.cancelOverdue(now)) return false;
         order.cancelledAt=now;
         commitChange();
@@ -130,16 +135,19 @@ public final class DemoOrders {
     }
 
     public void fillSampleMeasurements(Order order,int stop) {
+        if(RemoteActions.enabled()) { RemoteActions.send("fillSampleMeasurements",order.number(),stop); return; }
         order.fillSampleMeasurements(stop);
         commitChange();
     }
 
     public void updateWeight(Order order,int stop,int line,int grams) {
+        if(RemoteActions.enabled()) RemoteActions.draft("updateWeight",order.number(),stop,line,grams);
         order.weigh(stop,line,grams);
         commitChange();
     }
 
     public void updateActualPrice(Order order,int stop,int line,int amount) {
+        if(RemoteActions.enabled()) RemoteActions.draft("updateActualPrice",order.number(),stop,line,amount);
         order.setActualPrice(stop,line,amount);
         commitChange();
     }
@@ -148,6 +156,7 @@ public final class DemoOrders {
      * Gắn danh sách đường dẫn ảnh đã lưu vào đúng nhóm ảnh của đơn và trả về các đường dẫn cũ bị thay thế.
      */
     public List<String> attachPhotos(Order order,ImageCategory category,int lineIndex,List<String> paths,boolean replaceExisting) {
+        if(RemoteActions.enabled()) { RemoteActions.send("attachPhotos",order.number(),category.name(),lineIndex,new JSONArray(paths),replaceExisting); return Collections.emptyList(); }
         if(order==null || category==null || paths==null || paths.isEmpty()) return Collections.emptyList();
         List<String> replaced;
         switch(category) {
@@ -184,6 +193,7 @@ public final class DemoOrders {
     }
 
     public boolean prepareStop(Order order,int stop) {
+        if(RemoteActions.enabled()) { RemoteActions.send("prepareStop",order.number(),stop); return true; }
         if(!order.markReady(stop)) return false;
         commitChange();
         return true;
@@ -191,6 +201,7 @@ public final class DemoOrders {
 
     // chặn nhận trùng chuyến và chặn tài xế đang có chuyến chưa hoàn tất
     public synchronized boolean claimTrip(Order order) {
+        if(RemoteActions.enabled()) { RemoteActions.send("claimTrip",order.number()); return true; }
         AdminStore.Partner driver=accounts.partner();
         if(driver==null || !driver.driver || driver.status!=AdminStore.PartnerStatus.APPROVED
                 || !orders.contains(order) || order.isClaimed() || !order.allReady() || order.isDelivered()
@@ -218,12 +229,14 @@ public final class DemoOrders {
     }
 
     public void pickupStop(Order order,int stop) {
+        if(RemoteActions.enabled()) { RemoteActions.send("pickupStop",order.number(),stop); return; }
         if(!isCurrentDriver(order)) return;
         order.pickup(stop);
         commitChange();
     }
 
     public void finishTrip(Order order) {
+        if(RemoteActions.enabled()) { RemoteActions.send("finishTrip",order.number()); return; }
         if(isCurrentDriver(order) && order.finishDelivery(System.currentTimeMillis())) commitChange();
     }
 
@@ -244,6 +257,7 @@ public final class DemoOrders {
     }
 
     public boolean submitComplaint(Order order,int line,String description,String photo,long now) {
+        if(RemoteActions.enabled()) { RemoteActions.send("submitComplaint",order.number(),line,description); return true; }
         if(!canSubmitComplaint(order,now) || !isRefundableLine(order,line)
                 || description.trim().isEmpty()) return false;
         if(photo!=null && !photo.trim().isEmpty() && order.complaintPhotos().isEmpty()) {
@@ -258,6 +272,7 @@ public final class DemoOrders {
     }
 
     public boolean resolveComplaint(Order order,int line,boolean approve) {
+        if(RemoteActions.enabled()) { RemoteActions.send("resolveComplaint",order.number(),line,approve); return true; }
         if(!accounts.isAdmin() || !orders.contains(order) || !order.isDelivered() || order.complaint.isEmpty()
                 || order.complaintStatus!=ComplaintStatus.PENDING) return false;
         if(approve) {
@@ -314,6 +329,7 @@ public final class DemoOrders {
     }
 
     public boolean recordPayout(String shop) {
+        if(RemoteActions.enabled()) { RemoteActions.send("recordPayout",shop); return true; }
         if(!accounts.isAdmin()) return false;
         Payout summary=payouts().get(shop);
         if(summary==null || !summary.canPay()) return false;
@@ -325,6 +341,7 @@ public final class DemoOrders {
 
     // chỉ lưu đánh giá một lần khi đơn đã giao và điểm từng bên hợp lệ
     public boolean submitReview(Order order,int[] scores,String[] comments) {
+        if(RemoteActions.enabled()) { RemoteActions.send("submitReview",order.number(),scores,comments); return true; }
         if(!order.delivered || order.isReviewed() || scores.length!=order.stops.size()+1
                 || comments.length!=scores.length) return false;
         for(int score:scores) if(!WalletComplaintService.isValidStarScore(score)) return false;

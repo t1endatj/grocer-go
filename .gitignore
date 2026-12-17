@@ -22,3 +22,11 @@ keystore.properties
 .DS_Store
 Thumbs.db
 local.properties
+backend/target/
+backend/runtime/
+backend/.env
+backend/backups/
+__pycache__/
+*.log
+.venv/
+node_modules/

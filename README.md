@@ -1,5 +1,10 @@
 # GrocerGo — Ứng dụng Đi Chợ Hộ
 
+> Bản `1.1-server` dùng PostgreSQL tự host và API tại
+> `https://grocer.caohoangphuc.id.vn`, xác thực OTP demo `123456`.
+> Xem [hướng dẫn backend và kiểm thử](backend/README.md). Các tài liệu Firebase
+> bên dưới thuộc thiết kế ban đầu; Firebase không được sử dụng trong bản server này.
+
 **GrocerGo** là ứng dụng di động trên nền tảng Android kết nối các tiểu thương tại chợ truyền thống và siêu thị với người tiêu dùng bận rộn có nhu cầu mua thực phẩm tươi sống, nguyên liệu chưa chế biến.
 
 Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên **GrocerGo** chỉ cần **chọn sản phẩm theo nhu cầu** (thịt, cá, rau củ, gia vị, đồ khô...). Hệ thống tự động phân bổ từng món về các gian hàng phù hợp trong khu vực, gom tối đa 3 điểm lấy vào **1 đơn – 1 chuyến giao tận bếp**, tính phí giao hàng theo quãng đường thực tế và quyết toán minh bạch theo số cân thực tế.

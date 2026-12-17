@@ -87,12 +87,14 @@ public final class DemoStore {
     }
 
     public void selectCartLine(Line line,boolean selected) {
+        if(RemoteActions.enabled()) { RemoteActions.send("selectCartLine",cart.indexOf(line),selected); return; }
         if(!cart.contains(line) || line.selected==selected) return;
         line.selected=selected;
         save();
     }
 
     public void selectAllCartLines(boolean selected) {
+        if(RemoteActions.enabled()) { RemoteActions.send("selectAllCartLines",selected); return; }
         for(Line line:cart) line.selected=selected && estimatedPrice(line.productId)>0;
         save();
     }
@@ -126,19 +128,23 @@ public final class DemoStore {
     }
 
     public void chooseDelivery(long day,String window) {
+        if(RemoteActions.enabled()) { RemoteActions.send("chooseDelivery",day,window); return; }
         deliveryDay=day;
         deliveryWindow=window;
         save();
     }
 
     public void selectAddress(int index) {
+        if(RemoteActions.enabled()) { RemoteActions.send("selectAddress",index); return; }
         address=index;
         refreshCartPrices();
         save();
     }
-    public void selectStockOption(int index) { stock=index; save(); }
+    public void selectStockOption(int index) {
+        if(RemoteActions.enabled()) { RemoteActions.send("selectStockOption",index); return; } stock=index; save(); }
 
     public void saveDeliveryAddress(int index,String name,String street,GeoPoint point) {
+        if(RemoteActions.enabled()) { RemoteActions.send("saveDeliveryAddress",index,name,street,point.lat,point.lon); return; }
         Address entry=new Address(name,street,28,point);
         if(index<0) {
             addresses.add(entry);
@@ -321,6 +327,7 @@ public final class DemoStore {
     }
 
     public List<String> reportOutOfStock(Order order,int stop,int line) {
+        if(RemoteActions.enabled()) { RemoteActions.send("reportOutOfStock",order.number(),stop,line); return Collections.emptyList(); }
         if(!order.canReportStock(stop,line)) return Collections.emptyList();
         Set<String> remaining=new LinkedHashSet<>();
         for(Stop entry:order.stops()) if(entry.lines.size()>1 || !entry.lines.contains(line)) remaining.add(entry.shop);
@@ -364,6 +371,7 @@ public final class DemoStore {
     }
 
     public boolean saveListing(Listing listing,String name,int price,int department,String unit) {
+        if(RemoteActions.enabled()) { RemoteActions.send("saveListing",listing==null?-1:listing.id,name,price,department,unit); return true; }
         String owner=sellerId();
         if(listing!=null && !listing.shop.equals(owner)) return false;
         String key=searchKey(name);
@@ -393,6 +401,7 @@ public final class DemoStore {
     }
 
     public void setListingAvailability(Listing listing,boolean available) {
+        if(RemoteActions.enabled()) { RemoteActions.send("setListingAvailability",listing.id,available); return; }
         if(!listing.shop.equals(sellerId())) return;
         listing.available=available;
         refreshCartPrices();
@@ -414,6 +423,7 @@ public final class DemoStore {
     }
 
     public void saveSellerProfile(String[] values) {
+        if(RemoteActions.enabled()) { RemoteActions.send("saveSellerProfile",(Object)values); return; }
         AdminStore.Partner partner=profilePartner(false);
         if(partner==null) {
             sellerProfile=values.clone();
@@ -424,6 +434,7 @@ public final class DemoStore {
     }
 
     public void saveDriverProfile(String[] values) {
+        if(RemoteActions.enabled()) { RemoteActions.send("saveDriverProfile",(Object)values); return; }
         AdminStore.Partner partner=profilePartner(true);
         if(partner==null) {
             driverProfile=values.clone();
@@ -445,12 +456,14 @@ public final class DemoStore {
     }
 
     public boolean add(int id, int quantity, String note) {
+        if(RemoteActions.enabled()) { RemoteActions.send("add",id,quantity,note); return true; }
         boolean added=mergeCart(id,quantity,note.trim());
         if(added) save();
         return added;
     }
 
     public int addAll(List<Line> lines) {
+        if(RemoteActions.enabled()) { JSONArray items=new JSONArray(); for(Line line:lines)items.put(new JSONArray().put(line.productId).put(line.quantity).put(line.note)); RemoteActions.send("addAll",items); return lines.size(); }
         int added=0;
         for(Line line:lines) {
             if(mergeCart(line.productId,line.quantity,line.preparationNote())) added++;
@@ -490,18 +503,21 @@ public final class DemoStore {
     public boolean setCartQuantity(Line line,int quantity) {
         if(quantity<1 || quantity>line.quantity+cartRoom(line.productId)
                 || quantity==line.quantity || !cart.contains(line)) return false;
+        if(RemoteActions.enabled()) RemoteActions.draft("setCartQuantity",cart.indexOf(line),quantity);
         line.quantity=quantity;
         save();
         return true;
     }
 
     public void setCartNote(Line line,String note) {
+        if(RemoteActions.enabled()) RemoteActions.draft("setCartNote",cart.indexOf(line),note);
         if(line.note.equals(note) || !cart.contains(line)) return;
         line.note=note;
         save();
     }
 
     public boolean removeCartLine(Line line) {
+        if(RemoteActions.enabled()) { RemoteActions.send("removeCartLine",cart.indexOf(line)); return true; }
         if(!cart.remove(line)) return false;
         save();
         return true;
@@ -509,6 +525,7 @@ public final class DemoStore {
 
     // chốt các dòng đã chọn và giữ lại các dòng chưa chọn trong giỏ
     public Order placeOrder() {
+        if(RemoteActions.enabled()) { RemoteActions.send("placeOrder"); return checkoutPreview(); }
         refreshCartPrices();
         long now=System.currentTimeMillis();
         List<Line> selected=selectedCartLines();

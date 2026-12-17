@@ -1,0 +1,6 @@
+tunnel: 782ea5ee-afde-495c-8e30-939676524935
+credentials-file: /home/phuc/.cloudflared/782ea5ee-afde-495c-8e30-939676524935.json
+ingress:
+  - hostname: grocer.caohoangphuc.id.vn
+    service: http://127.0.0.1:18087
+  - service: http_status:404

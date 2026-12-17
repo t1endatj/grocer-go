@@ -150,6 +150,7 @@ public final class AdminStore {
             }
             state.put("partners",partnerStates).put("registered",registered).put("profiles",profiles)
                 .put("alerts",alertStates).put("areas",areaList);
+            if(RemoteActions.enabled()) { RemoteActions.admin(state); return; }
             preferences.edit().putString(KEY,state.toString()).apply();
         } catch(JSONException error) {
             Log.w("GrocerGo","Could not save admin demo data",error);

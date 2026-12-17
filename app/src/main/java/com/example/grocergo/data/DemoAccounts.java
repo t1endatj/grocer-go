@@ -34,6 +34,7 @@ public final class DemoAccounts {
     public String customerName() { return customerNames.getOrDefault(phone,""); }
 
     public boolean saveCustomerName(String value) {
+        if(RemoteActions.enabled()) { RemoteActions.send("saveCustomerName",value); return true; }
         String name=value.trim();
         if(!isSignedIn() || role()!=Role.CUSTOMER || name.isEmpty() || name.length()>48) return false;
         customerNames.put(phone,name);
@@ -112,7 +113,6 @@ public final class DemoAccounts {
         phone=state.optString("phone");
         JSONArray saved=state.optJSONArray("customers");
         if(saved!=null) for(int i=0;i<saved.length();i++) customers.add(saved.getString(i));
-        if(isSignedIn() && role()==Role.CUSTOMER) customers.add(phone);
         JSONObject names=state.optJSONObject("customerNames");
         if(names!=null) {
             Iterator<String> keys=names.keys();

@@ -331,6 +331,7 @@ public final class OrderPhotos {
 
     private static Bitmap decodeRemoteThumbnail(String urlString) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(urlString).openConnection();
+        com.example.grocergo.data.RemoteActions.authorize(connection);
         connection.setConnectTimeout(8000);
         connection.setReadTimeout(12000);
         connection.setInstanceFollowRedirects(true);

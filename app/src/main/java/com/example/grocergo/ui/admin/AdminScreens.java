@@ -92,6 +92,9 @@ public final class AdminScreens {
             overview.setPositiveButton("Gán tài xế",(dialog,button) -> ui.pick("Tài xế đã duyệt",labels,
                 drivers.indexOf(state.partner(order.dispatchDriverId)),index -> {
                     Partner selected=drivers.get(index);
+                    if(com.example.grocergo.data.RemoteActions.enabled()) {
+                        com.example.grocergo.data.RemoteActions.send("assignDriver",order.number(),selected.id);return;
+                    }
                     order.dispatchDriver=selected.name;
                     order.dispatchDriverId=selected.id;
                     app.changed();

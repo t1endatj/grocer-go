@@ -134,6 +134,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         preferences=getSharedPreferences("grocergo_demo",MODE_PRIVATE);
+        com.example.grocergo.data.RemoteActions.prepare(this,preferences);
         data=new DemoStore(preferences);
         accounts=data.accounts();
         orderData=data.orders();
@@ -158,7 +159,7 @@ public final class MainActivity extends Activity {
         root.setSaveFromParentEnabled(false);
         prepareInsets(root);
         ui=new MarketViews(this);
-        imageUploadService=new ImageUploadService(this,new LocalImageStorageProvider(this));
+        imageUploadService=new ImageUploadService(this,new com.example.grocergo.service.ServerImageStorageProvider());
         photoPicker=new OrderPhotoPicker(this,ui,imageUploadService);
         if(state!=null) photoPicker.restoreState(state);
         imageUploadService.cleanupUnreferencedAsync(orderData.referencedPhotoPaths(),ORPHAN_PHOTO_MIN_AGE_MS);
@@ -188,6 +189,11 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::back);
         }
+        if(getSharedPreferences("grocergo_server_v1",0).getBoolean("goHome",false)) {
+            getSharedPreferences("grocergo_server_v1",0).edit().remove("goHome").apply();
+            page=homePage();
+        }
+        com.example.grocergo.data.RemoteActions.attach(this);
         render(0);
     }
 
@@ -254,11 +260,13 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
+        com.example.grocergo.data.RemoteActions.resume(this);
         orderData.addListener(orderListener);
         dispatchPending.run();
     }
 
     @Override protected void onStop() {
+        com.example.grocergo.data.RemoteActions.pause(this);
         orderData.removeListener(orderListener);
         orderTimer.removeCallbacks(dispatchPending);
         super.onStop();
@@ -427,6 +435,10 @@ public final class MainActivity extends Activity {
     public void adminLogin() { otpPhone=AdminStore.SAMPLE_PHONE; navigate(Page.LOGIN); }
     public void requestOtp(String phone) {
         if(!DemoAccounts.validPhone(phone)) return;
+        if(com.example.grocergo.data.RemoteActions.enabled()) {
+            com.example.grocergo.data.RemoteActions.lookup(phone);
+            return;
+        }
         if(!accounts.hasAccount(phone)) {
             startRegistration(phone);
             return;
@@ -453,6 +465,10 @@ public final class MainActivity extends Activity {
     }
     public void finishLogin(String code) {
         if(page!=Page.OTP) return;
+        if(com.example.grocergo.data.RemoteActions.enabled()) {
+            com.example.grocergo.data.RemoteActions.authenticate(otpPhone,code,registrationDraft);
+            return;
+        }
         boolean signedIn=registrationDraft==null?accounts.login(otpPhone,code):registerPendingAccount(code);
         if(!signedIn) return;
         registrationDraft=null;
@@ -476,6 +492,9 @@ public final class MainActivity extends Activity {
     }
     public void checkApproval() { navigate(homePage()); }
     public void logout() {
+        if(com.example.grocergo.data.RemoteActions.enabled()) {
+            com.example.grocergo.data.RemoteActions.logout(); return;
+        }
         accounts.logout();
         otpPhone="";
         registrationDraft=null;
@@ -484,6 +503,7 @@ public final class MainActivity extends Activity {
     }
     public boolean addToCart(int id,int quantity,String note) {
         boolean added=data.add(id,quantity,note);
+        if(com.example.grocergo.data.RemoteActions.enabled()) return added;
         Toast.makeText(this,added?"Đã thêm "+data.marketProduct(id).name+" vào giỏ":"Món hết hàng hoặc vượt giới hạn giỏ",Toast.LENGTH_SHORT).show();
         return added;
     }
@@ -496,6 +516,27 @@ public final class MainActivity extends Activity {
         scheduleDispatch();
     }
     public ImageUploadService imageUploadService() { return imageUploadService; }
+    public boolean onlineSafeToRefresh() {
+        return page==Page.SHOP || page==Page.ORDERS || page==Page.TRACKING || page==Page.RECEIPT
+            || page==Page.SELLER || page==Page.SELLER_DETAIL || page==Page.SELLER_CATALOG
+            || page==Page.WALLET || page==Page.DRIVER || page==Page.DRIVER_ROUTE
+            || page==Page.ADMIN_ORDERS || page==Page.ADMIN_PARTNERS || page==Page.APPROVAL;
+    }
+    public void onlineOtpReady(String phone,boolean exists) {
+        if(!exists) { startRegistration(phone);return; }
+        registrationDraft=null;otpPhone=phone;navigate(Page.OTP);
+    }
+    public void onlineApplied(String operation,Object result) {
+        if(operation.equals("auth")||operation.equals("rejected")) {
+            registrationDraft=null;
+            getSharedPreferences("grocergo_server_v1",0).edit().putBoolean("goHome",true).apply();
+        }
+        if(operation.equals("placeOrder")&&result instanceof Number) {
+            orderId=((Number)result).intValue();stopIndex=0;page=Page.TRACKING;
+        }
+        if(operation.equals("logout")) { page=Page.LOGIN;otpPhone="";registrationDraft=null; }
+        recreate();
+    }
     public void chooseDeliveryPhoto() { chooseHandoverPhotos(false); }
     public void chooseHandoverPhotos(boolean replaceExisting) {
         Order current=order();
