@@ -62,7 +62,6 @@ public final class AdminScreens {
         ui.link(tools,"Cảnh báo","Giá bất thường và dấu hiệu gian lận",R.drawable.ic_order,() -> app.navigate(ADMIN_ALERTS));
         ui.link(tools,"Khiếu nại và hoàn tiền","Xử lý yêu cầu trên đơn đã giao",R.drawable.ic_chat,() -> app.navigate(ADMIN_COMPLAINTS));
         ui.link(tools,"Đối soát và chi trả","Tiền hàng, hoa hồng và khấu trừ hoàn",R.drawable.ic_card,() -> app.navigate(ADMIN_PAYOUTS));
-        ui.button(tools,"Đăng xuất",app::logout,true);
         LinearLayout items=app.slot(R.id.items);
         ui.heading(items,"Đơn đã đặt trên Android","",null);
         for(Order order:orders.history()) {
@@ -290,20 +289,22 @@ public final class AdminScreens {
         if(order.complaintLine>=0 && order.complaintLine<order.lineCount()) {
             ui.body(card,order.line(order.complaintLine).product().name+" · "+order.assignedShop(order.complaintLine));
         }
-        evidencePhoto(card,"Ảnh của khách",order.complaintPhoto(),"Chưa có ảnh của khách.");
+        evidencePhotos(card,"Ảnh của khách",order.complaintPhotos(),
+            order.hasComplaintPhoto()?"Có ảnh mẫu.":"Chưa có ảnh của khách.");
         for(int i=0;i<order.lineCount();i++) {
             if(order.isCancelledLine(i) || (order.complaintLine>=0 && order.complaintLine!=i)) continue;
             String title="Ảnh cân · "+order.line(i).product().name;
-            String note=order.line(i).fixedWeight()?"Món bán theo số lượng.":"Chưa có ảnh cân.";
-            evidencePhoto(card,title,order.scalePhoto(i),note);
+            String note=order.line(i).fixedWeight()?"Món bán theo số lượng.":
+                order.hasScalePhoto(i)?"Có ảnh cân mẫu.":"Chưa có ảnh cân.";
+            evidencePhotos(card,title,order.scalePhotos(i),note);
         }
-        evidencePhoto(card,"Ảnh bàn giao",order.deliveryPhoto(),"Chưa có ảnh bàn giao.");
+        evidencePhotos(card,"Ảnh bàn giao",order.handoverPhotos(),"Chưa có ảnh bàn giao.");
     }
 
-    private void evidencePhoto(LinearLayout card,String title,String source,String emptyMessage) {
+    private void evidencePhotos(LinearLayout card,String title,List<String> sources,String emptyMessage) {
         ui.title(card,title);
-        if(source.isEmpty()) ui.note(card,emptyMessage);
-        else OrderPhotos.show(ui,card,source,title);
+        if(sources==null || sources.isEmpty()) ui.note(card,emptyMessage);
+        else OrderPhotos.showList(ui,card,sources,title);
     }
 
     private void chooseRefundLine(Order order) {

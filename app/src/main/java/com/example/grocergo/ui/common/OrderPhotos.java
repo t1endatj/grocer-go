@@ -13,9 +13,12 @@ import android.widget.TextView;
 import com.example.grocergo.ui.common.MarketViews;
 import com.example.grocergo.R;
 import com.example.grocergo.service.ImageCategory;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -298,10 +301,13 @@ public final class OrderPhotos {
         }
     }
 
-    // Hỗ trợ cả đường dẫn file nội bộ do ImageUploadService lưu lẫn content:// URI dữ liệu cũ
+    // Hỗ trợ cả đường dẫn file nội bộ, URL từ xa (https://...) lẫn content:// URI dữ liệu cũ
     private static Bitmap readPreview(Context context, String source) {
         try {
             String trimmed = source.trim();
+            if (isHttpUrl(trimmed)) {
+                return decodeRemoteThumbnail(trimmed);
+            }
             if (isLocalFilePath(trimmed)) {
                 String path = trimmed.startsWith("file://") ? trimmed.substring("file://".length()) : trimmed;
                 File file = new File(path);
@@ -314,8 +320,45 @@ public final class OrderPhotos {
         }
     }
 
+    private static boolean isHttpUrl(String source) {
+        String lower = source.toLowerCase(java.util.Locale.ROOT);
+        return lower.startsWith("https://") || lower.startsWith("http://");
+    }
+
     private static boolean isLocalFilePath(String source) {
         return source.startsWith("/") || source.startsWith("file://") || !source.contains("://");
+    }
+
+    private static Bitmap decodeRemoteThumbnail(String urlString) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL(urlString).openConnection();
+        connection.setConnectTimeout(8000);
+        connection.setReadTimeout(12000);
+        connection.setInstanceFollowRedirects(true);
+        try {
+            if (connection.getResponseCode() < 200 || connection.getResponseCode() >= 300) return null;
+            byte[] bytes;
+            try (InputStream input = connection.getInputStream();
+                 ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
+                byte[] chunk = new byte[8192];
+                int read;
+                int total = 0;
+                while ((read = input.read(chunk)) != -1) {
+                    total += read;
+                    if (total > 4 * 1024 * 1024) return null;
+                    buffer.write(chunk, 0, read);
+                }
+                bytes = buffer.toByteArray();
+            }
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+            if (options.outWidth <= 0 || options.outHeight <= 0) return null;
+            options.inJustDecodeBounds = false;
+            options.inSampleSize = sampleSize(options.outWidth, options.outHeight);
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+        } finally {
+            connection.disconnect();
+        }
     }
 
     private static Bitmap decodeFileThumbnail(File file) throws IOException {

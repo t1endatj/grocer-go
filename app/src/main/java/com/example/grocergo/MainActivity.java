@@ -97,9 +97,21 @@ public final class MainActivity extends Activity {
     private ImageUploadService imageUploadService;
     private OrderPhotoPicker photoPicker;
     private final Handler orderTimer=new Handler(Looper.getMainLooper());
+    private boolean refreshingFromOrderListener;
     private final Runnable dispatchPending=() -> {
         if(orderData.dispatchDue(System.currentTimeMillis()) && showsOrderQueue()) refresh();
         scheduleDispatch();
+    };
+    private final DemoOrders.OrderListener orderListener=() -> {
+        if(refreshingFromOrderListener || isFinishing() || isDestroyed()) return;
+        if(showsOrderQueue()) {
+            orderTimer.post(() -> {
+                if(isFinishing() || isDestroyed() || !showsOrderQueue()) return;
+                refreshingFromOrderListener=true;
+                try { refresh(); }
+                finally { refreshingFromOrderListener=false; }
+            });
+        }
     };
     private String otpPhone="";
     private Bundle registrationDraft;
@@ -238,10 +250,12 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
+        orderData.addListener(orderListener);
         dispatchPending.run();
     }
 
     @Override protected void onStop() {
+        orderData.removeListener(orderListener);
         orderTimer.removeCallbacks(dispatchPending);
         super.onStop();
     }
