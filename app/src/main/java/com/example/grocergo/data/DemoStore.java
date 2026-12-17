@@ -166,6 +166,30 @@ public final class DemoStore {
         return products;
     }
 
+    public static final class ShopStock {
+        public final String name;
+        public final List<Product> products;
+
+        private ShopStock(List<Product> products) {
+            name=products.get(0).shop;
+            this.products=Collections.unmodifiableList(products);
+        }
+    }
+
+    // giữ danh mục từng sạp dựa trên tồn kho và địa chỉ đang chọn
+    public List<ShopStock> marketStockByShop() {
+        Map<String,List<Product>> productsByShop=new LinkedHashMap<>();
+        Address delivery=address();
+        for(Listing listing:listings) {
+            if(!eligible(listing,delivery)) continue;
+            Product product=DemoOffers.snapshot(listing,shopName(listing),listing.price);
+            productsByShop.computeIfAbsent(listing.shop,id -> new ArrayList<>()).add(product);
+        }
+        List<ShopStock> shops=new ArrayList<>();
+        for(List<Product> products:productsByShop.values()) shops.add(new ShopStock(products));
+        return shops;
+    }
+
     // giữ thông tin mô tả món khi vùng giao hiện tại không còn gian hàng bán
     public Product marketProduct(int id) {
         Listing fallback=null;

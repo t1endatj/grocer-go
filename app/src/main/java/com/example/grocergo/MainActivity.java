@@ -209,10 +209,13 @@ public final class MainActivity extends Activity {
 
     private void pageColors() {
         boolean dark=page==Page.SPLASH;
+        boolean welcome=page==Page.WELCOME;
+        boolean shop=page==Page.SHOP;
         if(dark) root.setBackgroundColor(getColor(R.color.market_dark));
-        else root.setBackgroundResource(page==Page.WELCOME?R.drawable.bg_welcome:R.drawable.bg_page);
+        else root.setBackgroundResource(welcome?R.drawable.bg_welcome:
+            shop?R.drawable.bg_shop_page:R.drawable.bg_page);
         if(Build.VERSION.SDK_INT>=29) {
-            getWindow().setNavigationBarContrastEnforced(!dark && page!=Page.WELCOME);
+            getWindow().setNavigationBarContrastEnforced(!dark && !welcome);
         }
         if(Build.VERSION.SDK_INT>=30) {
             WindowInsetsController controller=getWindow().getInsetsController();
@@ -220,9 +223,10 @@ public final class MainActivity extends Activity {
                 |WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
             if(controller!=null) controller.setSystemBarsAppearance(dark?0:light,light);
         } else {
-            int status=dark?R.color.market_dark:page==Page.WELCOME?R.color.market_ivory:R.color.canvas;
+            int status=dark?R.color.market_dark:welcome?R.color.market_ivory:
+                shop?R.color.shop_sage:R.color.page_sage;
             int navigation=dark || Build.VERSION.SDK_INT<26?R.color.market_dark:
-                page==Page.WELCOME?R.color.market_tint:R.color.canvas;
+                welcome?R.color.market_tint:R.color.page_mint;
             getWindow().setStatusBarColor(getColor(status));
             getWindow().setNavigationBarColor(getColor(navigation));
             int light=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR

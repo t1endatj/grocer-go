@@ -31,9 +31,8 @@ import static com.example.grocergo.ui.common.MarketViews.*;
 // hiển thị danh mục mua hàng, chi tiết món và bảng thêm nhanh
 public final class ShopScreen {
     private static final int[] CATEGORIES={PRODUCE,MEAT,DRY_GOODS,SEASONING};
-    private static final int[] CATEGORY_ICONS={
-        R.drawable.ic_category_produce,R.drawable.ic_category_meat,
-        R.drawable.ic_category_dry,R.drawable.ic_category_seasoning
+    private static final int[] CATEGORY_PHOTOS={
+        R.drawable.market_tomato,R.drawable.market_fish,R.drawable.market_rice,R.drawable.market_cooking_oil
     };
     private static final int SHELF_LIMIT=8;
     private static final String[] NUTRITION_LABELS={"Năng lượng","Tinh bột","Đạm","Chất béo"};
@@ -114,6 +113,7 @@ public final class ShopScreen {
         });
         get(app.screen(),R.id.banner_action).setOnClickListener(v -> selectDepartment(PRODUCE));
         bindCategories();
+        DailyShops.bind(ui,get(app.screen(),R.id.daily_shop_cards),data.marketStockByShop(),app::detail);
         drawProducts(true);
     }
 
@@ -134,7 +134,7 @@ public final class ShopScreen {
         for(int i=0;i<CATEGORIES.length;i++) {
             int category=CATEGORIES[i];
             View item=ui.inflate(R.layout.view_category,row);
-            MarketViews.<ImageView>get(item,R.id.photo).setImageResource(CATEGORY_ICONS[i]);
+            ui.productThumbnail(get(item,R.id.photo),CATEGORY_PHOTOS[i]);
             text(item,R.id.label,departments[category]);
             item.setContentDescription(departments[category]);
             LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.MATCH_PARENT,1);
@@ -167,6 +167,8 @@ public final class ShopScreen {
         bindShopHeading(query,home,shelf);
         updateFilterChips(!query.isEmpty());
         showProductResults(filterProducts(query),shelf);
+        LinearLayout dailyCards=get(app.screen(),R.id.daily_shop_cards);
+        visible(get(app.screen(),R.id.daily_shops),shelf && dailyCards.getChildCount()>0);
         if(animateResults) {
             results.setAlpha(.8f);
             results.setTranslationY(ui.dp(5));

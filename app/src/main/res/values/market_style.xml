@@ -19,6 +19,9 @@
 <color name="market_dark">#1B4332</color>
 <color name="market_tint">#E8F5E9</color>
 <color name="market_ivory">#F7FAF5</color>
+<color name="shop_sage">#91AE9B</color>
+<color name="page_sage">#ADC3B1</color>
+<color name="page_mint">#E4EDE4</color>
 <style name="MarketHeadline"><item name="android:fontFamily">sans-serif-medium</item><item name="android:textColor">@color/ink</item><item name="android:textSize">24sp</item></style>
 <style name="MarketSection"><item name="android:fontFamily">sans-serif-medium</item><item name="android:textColor">@color/ink</item><item name="android:textSize">18sp</item></style>
 <style name="MarketBody"><item name="android:textColor">@color/ink</item><item name="android:textSize">14sp</item></style>
