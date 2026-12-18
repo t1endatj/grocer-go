@@ -104,10 +104,10 @@ public final class SellerScreens {
     ui.link(
         tools,
         "Tiền hàng và chi trả",
-        "Xem doanh thu và hoa hồng mẫu",
+        "Xem doanh thu, hoa hồng và biên nhận",
         R.drawable.ic_card,
         () -> app.navigate(SELLER_EARNINGS));
-    ui.button(tools, "Đăng xuất", app::logout, true);
+    ui.logoutAction(app.actionFooter(), "Đăng xuất", app::logout);
   }
 
   public void showStop(Order order, int index, boolean weighing) {

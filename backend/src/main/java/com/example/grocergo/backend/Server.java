@@ -227,7 +227,20 @@ public final class Server {
         state.put(k, own);
       }
       state.put("customers", phone.isEmpty() ? new JSONArray() : new JSONArray().put(phone));
+      // Return only the current driver's editable profile; the persisted global fallback belongs to
+      // T01.
+      state.put(
+          "driverProfile",
+          store.accounts().role() == Role.DRIVER
+              ? new JSONArray(Arrays.asList(store.driverFullProfile()))
+              : new JSONArray(List.of("", "", "", "")));
       JSONObject adminView = new JSONObject(prefs.getString(ADMIN, "{}"));
+      JSONObject profiles = adminView.optJSONObject("profiles");
+      if (profiles != null && store.accounts().role() != Role.ADMIN) {
+        for (AdminStore.Partner partner : store.admin().partners)
+          if (partner.driver && !phone.equals(store.admin().contactPhone(partner.id)))
+            profiles.remove(partner.id);
+      }
       if (store.accounts().role() != Role.ADMIN) {
         // Evidence and payment receipts belong to operational staff, not the public catalog.
         for (String key : List.of("alerts", "alertDetails", "alertRecords")) adminView.remove(key);
@@ -504,9 +517,21 @@ public final class Server {
           store.saveSellerProfile(profile);
           return true;
         case "saveDriverProfile":
-          role(Role.DRIVER);
-          store.saveDriverProfile(strings(a.getJSONArray(0), 3));
-          return true;
+          {
+            role(Role.DRIVER);
+            JSONArray input = a.getJSONArray(0);
+            require(input.length() == 3 || input.length() == 4, 400, "Hồ sơ tài xế không hợp lệ.");
+            String[] values = strings(input, input.length());
+            for (int i = 0; i < 3; i++)
+              require(!values[i].isEmpty(), 400, "Vui lòng điền đủ thông tin tài xế.");
+            if (values.length == 3) {
+              values = Arrays.copyOf(values, 4);
+              values[3] = store.driverFullProfile()[3];
+            }
+            if (!values[3].isEmpty()) verifyMedia(values[3], ImageCategory.AVATAR);
+            store.saveDriverProfile(values);
+            return true;
+          }
         case "acceptStop":
           o = order(a);
           sellerStop(o, a.getInt(1));
@@ -941,6 +966,7 @@ public final class Server {
                 .put("health", "/health"));
         return;
       }
+      if (CatalogAssets.serve(x, path, method)) return;
       if (path.equals("/v1/geocode") && method.equals("GET")) {
         limit(x, "geocode", 10);
         Map<String, String> params = new HashMap<>();

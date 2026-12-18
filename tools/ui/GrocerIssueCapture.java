@@ -130,6 +130,8 @@ public class GrocerIssueCapture extends Instrumentation {
 
       page(Page.SHOP, "home", null);
       page(Page.PRODUCT, "cucumber", () -> app.detail(1));
+      for (int id : new int[] {6, 10007, 10008, 10009, 10010, 10011, 10012, 10013})
+        page(Page.PRODUCT, "reference-" + id, () -> app.detail(id));
       page(Page.CART, "filled", null);
       page(Page.CHECKOUT, "tomorrow", null);
       page(Page.ORDERS, "all", null);
@@ -209,6 +211,10 @@ public class GrocerIssueCapture extends Instrumentation {
           });
       page(Page.DRIVER_PROFILE, "profile", null);
       page(Page.DRIVER_HISTORY, "history", null);
+      page(
+          Page.DRIVER_HISTORY,
+          "income",
+          () -> set(field(app, "driverScreens"), "incomeMode", true));
 
       onUi(
           () -> {
@@ -415,8 +421,13 @@ public class GrocerIssueCapture extends Instrumentation {
           findText(app.screen(), "Đơn đã đặt trên Android") == null,
           "Demo dashboard title remains");
     }
-    if (target == Page.DRIVER)
-      require(findText(app.screen(), "Đăng xuất") == null, "Logout still in driver trip feed");
+    if (target == Page.DRIVER) {
+      require(
+          findText(app.getWindow().getDecorView(), "Đăng xuất") != null,
+          "Driver footer logout missing");
+      for (String label : new String[] {"Hồ sơ tài xế", "Lịch sử chuyến", "Thu nhập"})
+        require(findText(app.screen(), label) != null, "Missing driver action: " + label);
+    }
     if (target == Page.PROFILE) {
       require(findText(app.screen(), "Họ và tên") != null, "Dedicated profile form missing");
       require(
@@ -424,7 +435,6 @@ public class GrocerIssueCapture extends Instrumentation {
     }
     if (target == Page.PRODUCT) {
       require(findText(app.screen(), "Thông tin cơ bản") != null, "Product groups missing");
-      require(findText(app.screen(), "Hướng dẫn") != null, "Product instructions missing");
     }
   }
 

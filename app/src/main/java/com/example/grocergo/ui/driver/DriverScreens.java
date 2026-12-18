@@ -24,6 +24,25 @@ public final class DriverScreens {
   private final DemoStore data;
   private final DemoOrders orders;
   private final MainActivity app;
+  private String[] profileDraft;
+  private boolean incomeMode;
+
+  public String[] profileDraft() {
+    return profileDraft;
+  }
+
+  public void restoreProfileDraft(String[] values) {
+    profileDraft = values;
+  }
+
+  public void setProfilePhoto(String source) {
+    if (profileDraft == null) profileDraft = data.driverFullProfile();
+    profileDraft[3] = source;
+  }
+
+  public void clearProfileDraft() {
+    profileDraft = null;
+  }
 
   public DriverScreens(MarketViews ui, DemoStore data, MainActivity app) {
     this.ui = ui;
@@ -33,32 +52,48 @@ public final class DriverScreens {
   }
 
   public void showProfile() {
-    String[] values = data.driverProfile();
-    ui.hero(
-        get(app.screen(), R.id.hero),
-        "Hồ sơ dùng thử",
-        values[0],
-        "Đã xác minh giấy tờ và ký quỹ mẫu.",
-        R.drawable.ic_truck);
+    if (profileDraft == null) profileDraft = data.driverFullProfile();
+    String[] saved = data.driverFullProfile();
+    LinearLayout card = ui.card(get(app.screen(), R.id.items));
+    ui.title(card, "Thông tin tài xế");
+    ui.avatarHeader(card, profileDraft[3], () -> app.chooseProfileAsset(ImageCategory.AVATAR));
+    ui.note(card, "Hồ sơ đã được quản trị viên duyệt");
+    String[] labels = {"Tên tài xế", "Biển số", "Phương tiện"};
+    MarketViews.Field[] fields = new MarketViews.Field[3];
+    for (int i = 0; i < 3; i++)
+      fields[i] =
+          ui.field(
+              card, labels[i], profileDraft[i], android.text.InputType.TYPE_CLASS_TEXT, 100, false);
+    Button save =
+        ui.button(
+            app.actionFooter(),
+            "Lưu thay đổi",
+            () -> {
+              data.saveDriverProfile(profileDraft.clone());
+              if (!com.example.grocergo.data.RemoteActions.enabled()) {
+                profileDraft = null;
+                app.navigate(DRIVER);
+              }
+            });
+    Runnable validate =
+        () -> {
+          boolean valid = true;
+          for (int i = 0; i < 3; i++) {
+            profileDraft[i] = fields[i].value();
+            valid &= !profileDraft[i].isEmpty();
+          }
+          save.setEnabled(valid && !java.util.Arrays.equals(saved, profileDraft));
+        };
+    for (MarketViews.Field field : fields) ui.watch(field.entry, value -> validate.run());
     ui.button(
-        get(app.screen(), R.id.items),
-        "Đăng xuất",
-        () ->
-            new android.app.AlertDialog.Builder(app)
-                .setTitle("Đăng xuất?")
-                .setNegativeButton("Ở lại", null)
-                .setPositiveButton("Đăng xuất", (d, w) -> app.logout())
-                .show(),
+        card,
+        "Hủy",
+        () -> {
+          profileDraft = null;
+          app.navigate(DRIVER);
+        },
         true);
-    ui.profileForm(
-        get(app.screen(), R.id.items),
-        new String[] {"Tên tài xế", "Biển số", "Phương tiện"},
-        values,
-        orders.driverRating(),
-        updated -> {
-          data.saveDriverProfile(updated);
-          app.back();
-        });
+    validate.run();
   }
 
   public void showTrips() {
@@ -81,7 +116,7 @@ public final class DriverScreens {
           });
     }
     LinearLayout status = ui.card(get(app.screen(), R.id.hero));
-    ui.title(status, "Chào " + data.accounts().partnerName());
+    ui.title(status, "Chào " + data.driverProfile()[0]);
     android.widget.Switch online = new android.widget.Switch(app);
     online.setText(data.driverOnline() ? "Online · Đang nhận chuyến" : "Offline · Tạm ngừng nhận");
     online.setChecked(data.driverOnline());
@@ -135,9 +170,32 @@ public final class DriverScreens {
       if (order.isClaimed() && !order.isDelivered() && orders.isCurrentDriver(order))
         tripCard(items, order, false, false);
     LinearLayout tools = get(app.screen(), R.id.tools);
-    LinearLayout links = ui.row(tools, 8);
-    ui.smallAction(links, "Hồ sơ", () -> app.navigate(DRIVER_PROFILE));
-    ui.smallAction(links, "Lịch sử · Thu nhập", () -> app.navigate(DRIVER_HISTORY));
+    ui.heading(tools, "Quản lý tài xế", "", null);
+    ui.link(
+        tools,
+        "Hồ sơ tài xế",
+        "Ảnh đại diện, phương tiện và biển số",
+        R.drawable.ic_user,
+        () -> app.navigate(DRIVER_PROFILE));
+    ui.link(
+        tools,
+        "Lịch sử chuyến",
+        "Xem lại các chuyến đã hoàn tất",
+        R.drawable.ic_clock,
+        () -> {
+          incomeMode = false;
+          app.navigate(DRIVER_HISTORY);
+        });
+    ui.link(
+        tools,
+        "Thu nhập",
+        "Tổng hợp tiền công từ chuyến đã giao",
+        R.drawable.ic_card,
+        () -> {
+          incomeMode = true;
+          app.navigate(DRIVER_HISTORY);
+        });
+    ui.logoutAction(app.actionFooter(), "Đăng xuất", app::logout);
   }
 
   private void tripCard(LinearLayout items, Order order, boolean waiting, boolean locked) {
@@ -273,6 +331,15 @@ public final class DriverScreens {
   }
 
   public void showHistory() {
+    LinearLayout tools = get(app.screen(), R.id.tools);
+    ui.choices(
+        tools,
+        new String[] {"Lịch sử", "Thu nhập"},
+        incomeMode ? 1 : 0,
+        index -> {
+          incomeMode = index == 1;
+          app.refresh();
+        });
     int count = 0, sum = 0;
     LinearLayout items = get(app.screen(), R.id.items);
     for (Order order : orders.history()) {
@@ -282,13 +349,18 @@ public final class DriverScreens {
       ui.link(
           items,
           "Chuyến " + order.code(),
-          order.address().name + " · Đã giao",
+          incomeMode
+              ? money(order.currentQuote().delivery)
+                  + " · "
+                  + new java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.ROOT)
+                      .format(new java.util.Date(order.deliveredAt))
+              : order.address().name + " · Đã giao",
           R.drawable.ic_truck,
           () -> app.openOrder(order.number(), DRIVER_ROUTE));
     }
     ui.hero(
         get(app.screen(), R.id.hero),
-        "Thu nhập chuyến mẫu",
+        "Thu nhập từ chuyến đã giao",
         money(sum),
         count + " chuyến đã giao",
         R.drawable.ic_truck);

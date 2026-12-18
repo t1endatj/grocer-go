@@ -25,7 +25,7 @@ public final class MarketData {
     "Tất cả", "Rau quả", "Thịt & Cá", "Đồ khô", "Khác", "Gia vị"
   };
   public static final String[] SLOTS = {"08:30 – 09:30", "10:30 – 11:45", "16:00 – 17:30"};
-  public static final String[] PAYMENT = {"Ví đi chợ", "Thẻ Visa •••• 2486"};
+  public static final String[] PAYMENT = {"Ví đi chợ"};
   public static final String[] STOCK = {"Tìm sạp khác", "Bỏ món hết hàng"};
 
   public static String[] departments() {
@@ -75,6 +75,7 @@ public final class MarketData {
     public final String name, origin, storage, description, unit;
     public final String shop;
     public String brand = "", packSize = "", photo = "";
+    public String infoSource = "", photoSource = "", photoCredit = "";
     public String fishFamily = "", fishMode = "", fishSize = "";
     public int fishGrams, sourceId;
     public final String[] preparation;
@@ -216,6 +217,9 @@ public final class MarketData {
       copy.brand = brand;
       copy.packSize = packSize;
       copy.photo = photo;
+      copy.infoSource = infoSource;
+      copy.photoSource = photoSource;
+      copy.photoCredit = photoCredit;
       copy.fishFamily = fishFamily;
       copy.fishMode = fishMode;
       copy.fishSize = fishSize;
@@ -841,7 +845,7 @@ public final class MarketData {
     }
 
     public String paymentLabel() {
-      return PAYMENT[payment];
+      return payment == 0 ? PAYMENT[0] : "Phương thức cũ (chưa tích hợp thanh toán)";
     }
 
     public String complaint() {

@@ -239,6 +239,88 @@ public final class MarketViews {
     return button;
   }
 
+  // Shared account header keeps the photo and action aligned at every font size.
+  public void avatarHeader(LinearLayout target, String source, Runnable change) {
+    LinearLayout row = row(target, 12);
+    row.setGravity(Gravity.CENTER_VERTICAL);
+    ImageView avatar = new ImageView(target.getContext());
+    avatar.setImageResource(R.drawable.ic_user);
+    avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+    android.graphics.drawable.GradientDrawable circle =
+        new android.graphics.drawable.GradientDrawable();
+    circle.setColor(0xffe8f2eb);
+    circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+    avatar.setBackground(circle);
+    avatar.setClipToOutline(true);
+    avatar.setContentDescription("Ảnh đại diện");
+    row.addView(avatar, new LinearLayout.LayoutParams(dp(76), dp(76)));
+    OrderPhotos.bindThumbnail(avatar, source);
+    LinearLayout actions = new LinearLayout(target.getContext());
+    actions.setOrientation(LinearLayout.VERTICAL);
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+    lp.setMarginStart(dp(16));
+    row.addView(actions, lp);
+    body(actions, "Ảnh đại diện");
+    Button button = button(actions, "Đổi ảnh", change, true);
+    button.setLayoutParams(new LinearLayout.LayoutParams(-2, dp(48)));
+  }
+
+  public void actionTile(
+      LinearLayout row, String label, String description, int icon, Runnable action) {
+    LinearLayout card = card(row);
+    LinearLayout.LayoutParams slot = new LinearLayout.LayoutParams(0, -2, 1);
+    slot.setMargins(dp(4), dp(4), dp(4), dp(4));
+    card.setLayoutParams(slot);
+    card.setMinimumHeight(dp(128));
+    ImageView image = new ImageView(row.getContext());
+    image.setImageResource(icon);
+    image.setColorFilter(color(R.color.forest));
+    card.addView(image, new LinearLayout.LayoutParams(dp(28), dp(28)));
+    body(card, label).setTypeface(null, Typeface.BOLD);
+    note(card, description);
+    card.setFocusable(true);
+    card.setClickable(true);
+    card.setContentDescription(label + ". " + description);
+    card.setOnClickListener(v -> action.run());
+  }
+
+  public void logoutAction(LinearLayout target, String label, Runnable logout) {
+    Button button =
+        button(
+            target,
+            label,
+            () ->
+                new android.app.AlertDialog.Builder(target.getContext())
+                    .setTitle("Đăng xuất?")
+                    .setMessage("Bạn có thể đăng nhập lại để tiếp tục công việc.")
+                    .setNegativeButton("Ở lại", null)
+                    .setPositiveButton("Đăng xuất", (d, w) -> logout.run())
+                    .show());
+    button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffb3261e));
+    button.setTextColor(Color.WHITE);
+    button.setMinHeight(dp(52));
+  }
+
+  public void sourceLink(LinearLayout target, String label, String url) {
+    if (url == null || !url.startsWith("https://")) return;
+    smallAction(
+        target,
+        label,
+        () -> {
+          try {
+            target
+                .getContext()
+                .startActivity(
+                    new android.content.Intent(
+                        android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+          } catch (android.content.ActivityNotFoundException error) {
+            android.widget.Toast.makeText(
+                    target.getContext(), url, android.widget.Toast.LENGTH_LONG)
+                .show();
+          }
+        });
+  }
+
   public void smallAction(LinearLayout row, String label, Runnable action) {
     TextView link = (TextView) inflate(R.layout.view_text_button, row);
     link.setText(label);

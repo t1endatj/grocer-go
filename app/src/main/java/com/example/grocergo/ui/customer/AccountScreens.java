@@ -125,15 +125,10 @@ public final class AccountScreens {
     String[] saved = accounts.customerProfile();
     LinearLayout card = ui.card(app.slot(R.id.items));
     ui.title(card, "Thông tin cá nhân");
-    android.widget.ImageView avatar = new android.widget.ImageView(app);
-    avatar.setImageResource(R.drawable.ic_user);
-    card.addView(avatar, new LinearLayout.LayoutParams(ui.dp(80), ui.dp(80)));
-    com.example.grocergo.ui.common.OrderPhotos.bindThumbnail(avatar, profileDraft[4]);
-    ui.button(
+    ui.avatarHeader(
         card,
-        "Đổi ảnh đại diện",
-        () -> app.chooseProfileAsset(com.example.grocergo.service.ImageCategory.AVATAR),
-        true);
+        profileDraft[4],
+        () -> app.chooseProfileAsset(com.example.grocergo.service.ImageCategory.AVATAR));
     Field name =
         ui.field(
             card,

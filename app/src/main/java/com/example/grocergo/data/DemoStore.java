@@ -62,6 +62,7 @@ public final class DemoStore {
     wallet = new DemoWallet(accounts, orders, this::save);
     defaults();
     restore();
+    ReferenceCatalog.upgradeDefaults(listings);
     if (orders.startSampleComplaintWindow(System.currentTimeMillis())) save();
   }
 
@@ -255,11 +256,21 @@ public final class DemoStore {
   }
 
   public static final class ShopStock {
-    public final String name;
+    public final String name, photo, source, credit;
+    public final int image;
+    public final boolean reference;
     public final List<Product> products;
 
-    private ShopStock(List<Product> products) {
+    private ShopStock(String id, List<Product> products, String[] profile) {
       name = products.get(0).shop;
+      String own = profile != null && profile.length > 8 ? profile[8] : "";
+      if (own.isEmpty() && profile != null && profile.length > 7) own = profile[7];
+      ReferenceShops.Entry fallback = ReferenceShops.find(id);
+      reference = own.isEmpty() && fallback != null;
+      photo = reference ? ReferenceCatalog.IMAGE_BASE + fallback.asset : own;
+      image = reference ? fallback.image : com.example.grocergo.R.drawable.ic_shop;
+      source = reference ? fallback.source : "";
+      credit = reference ? fallback.credit : "";
       this.products = Collections.unmodifiableList(products);
     }
   }
@@ -274,7 +285,12 @@ public final class DemoStore {
       productsByShop.computeIfAbsent(listing.shop, id -> new ArrayList<>()).add(product);
     }
     List<ShopStock> shops = new ArrayList<>();
-    for (List<Product> products : productsByShop.values()) shops.add(new ShopStock(products));
+    for (Map.Entry<String, List<Product>> entry : productsByShop.entrySet()) {
+      AdminStore.Partner partner = admin.partner(entry.getKey());
+      String[] profile = partner == null ? null : partner.profile;
+      if (entry.getKey().equals("S01") && profile == null) profile = sellerProfile;
+      shops.add(new ShopStock(entry.getKey(), entry.getValue(), profile));
+    }
     return shops;
   }
 
@@ -802,6 +818,12 @@ public final class DemoStore {
         : new String[] {partner.name, detail[0], "Xe máy"};
   }
 
+  public String[] driverFullProfile() {
+    String[] current = driverProfile(), full = java.util.Arrays.copyOf(current, 4);
+    if (full[3] == null) full[3] = "";
+    return full;
+  }
+
   public void saveSellerProfile(String[] values) {
     if (RemoteActions.enabled()) {
       RemoteActions.send("saveSellerProfile", (Object) values);
@@ -1043,7 +1065,10 @@ public final class DemoStore {
 
   private static String[] readStrings(JSONArray json, String[] fallback) {
     if (json == null || json.length() < fallback.length) return fallback;
-    int count = fallback.length == 2 && json.length() == 9 ? 9 : fallback.length;
+    int count =
+        fallback.length == 2 && json.length() == 9
+            ? 9
+            : fallback.length == 3 && json.length() == 4 ? 4 : fallback.length;
     String[] result = new String[count];
     for (int i = 0; i < result.length; i++)
       result[i] = json.optString(i, i < fallback.length ? fallback[i] : "");

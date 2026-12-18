@@ -261,27 +261,43 @@ final class DemoOffers {
         template(item.sourceId > 0 ? item.sourceId : item.productId, item.department);
     int basis = gramsPerUnit(item);
     if (basis == 0) basis = item.productId == 6 ? 1000 : 1;
+    ReferenceCatalog.Entry reference = ReferenceCatalog.find(item);
+    boolean knownTemplate = template.id == (item.sourceId > 0 ? item.sourceId : item.productId);
     Product product =
         new Product(
             item.productId,
             item.name,
             item.department + 1,
-            template.image,
+            reference != null
+                ? reference.image
+                : knownTemplate ? template.image : R.drawable.ic_shop,
             price,
             basis,
             item.unit,
             shop,
-            item.productId == template.id ? template.origin : "Theo gian hàng",
+            reference != null || item.department == 0
+                ? ""
+                : item.productId == template.id ? template.origin : "",
             template.storage,
-            item.productId == template.id
-                ? template.description
-                : "Thực phẩm do gian hàng cung cấp.",
+            reference != null
+                ? reference.description
+                : item.productId == template.id
+                    ? template.description
+                    : "Thông tin sản phẩm do gian hàng cung cấp.",
             AS_IS,
             NO_PREP_FEE,
             productDetails(item.productId));
     product.brand = item.brand;
     product.packSize = item.packSize;
     product.photo = item.photo;
+    if (reference != null) {
+      product.infoSource = reference.source;
+      if (item.photo.equals(reference.photo()) || item.photo.isEmpty()) {
+        product.photo = reference.photo();
+        product.photoSource = reference.source;
+        product.photoCredit = "Ảnh bao bì sản phẩm từ trang nguồn";
+      }
+    }
     product.fishFamily = item.fishFamily;
     product.fishMode = item.fishMode;
     product.fishSize = item.fishSize;
@@ -327,7 +343,13 @@ final class DemoOffers {
       return sample(
           id, "", MEAT, CUT_IMAGES[cut], 0, "kg", "Thịt tươi, bảo quản lạnh trước khi chế biến.");
     }
-    if (department + 1 == SEASONING) return FISH_SAUCE;
-    return product(department + 1 == PRODUCE ? 1 : department + 1 == MEAT ? 3 : 6);
+    return sample(
+        -1,
+        "",
+        department + 1,
+        R.drawable.ic_shop,
+        0,
+        "gói",
+        "Thông tin sản phẩm do gian hàng cung cấp.");
   }
 }

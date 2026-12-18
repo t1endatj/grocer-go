@@ -79,7 +79,7 @@ public final class MainActivity extends Activity {
     DRIVER_ROUTE(R.layout.screen_hero_tools_items, "Tuyến giao"),
     DRIVER_HANDOFF(R.layout.screen_hero_items, "Bàn giao"),
     DRIVER_PROFILE(R.layout.screen_hero_items, "Hồ sơ tài xế"),
-    DRIVER_HISTORY(R.layout.screen_hero_items, "Lịch sử và thu nhập"),
+    DRIVER_HISTORY(R.layout.screen_hero_tools_items, "Lịch sử và thu nhập"),
     ADMIN_ORDERS(R.layout.screen_hero_tools_items, "Tổng quan"),
     ADMIN_PARTNERS(R.layout.screen_hero_tools_items, "Duyệt đối tác"),
     ADMIN_AREAS(R.layout.screen_hero_tools_items, "Khu vực và khung giờ"),
@@ -238,6 +238,7 @@ public final class MainActivity extends Activity {
       orderScreens.setOrderFilter(state.getInt("orderFilter"));
       mediaOwner = state.getString("mediaOwner", "");
       sellerScreens.restoreProfileDraft(state.getStringArray("sellerProfileDraft"));
+      driverScreens.restoreProfileDraft(state.getStringArray("driverProfileDraft"));
       accountScreens.restoreProfileDraft(state.getStringArray("profileDraft"));
       accountScreens.setEditingAddress(state.getInt("address", accountScreens.editingAddress()));
       sellerScreens.setEditingListing(state.getInt("listing", -1));
@@ -323,6 +324,7 @@ public final class MainActivity extends Activity {
     state.putInt("orderFilter", orderScreens.orderFilter());
     state.putString("mediaOwner", mediaOwner);
     state.putStringArray("sellerProfileDraft", sellerScreens.profileDraft());
+    state.putStringArray("driverProfileDraft", driverScreens.profileDraft());
     state.putStringArray("profileDraft", accountScreens.profileDraft());
     state.putInt("address", accountScreens.editingAddress());
     state.putInt("listing", sellerScreens.editingListing());
@@ -820,6 +822,11 @@ public final class MainActivity extends Activity {
     if (operation.equals("admin.update")) {
       Toast.makeText(this, "Đã lưu thay đổi", Toast.LENGTH_SHORT).show();
     }
+    if (operation.equals("saveDriverProfile")) {
+      driverScreens.clearProfileDraft();
+      page = Page.DRIVER;
+      Toast.makeText(this, "Đã cập nhật hồ sơ", Toast.LENGTH_SHORT).show();
+    }
     if (operation.equals("saveCustomerProfile")) {
       accountScreens.clearProfileDraft();
       page = Page.ACCOUNT;
@@ -938,6 +945,8 @@ public final class MainActivity extends Activity {
         data.setListingPhoto(data.listing(request.lineIndex), source);
       else if (page == Page.PROFILE && request.category == ImageCategory.AVATAR)
         accountScreens.setProfilePhoto(source);
+      else if (page == Page.DRIVER_PROFILE && request.category == ImageCategory.AVATAR)
+        driverScreens.setProfilePhoto(source);
       else if (page == Page.SELLER_PROFILE) sellerScreens.setProfilePhoto(request.category, source);
       else return;
       refresh();

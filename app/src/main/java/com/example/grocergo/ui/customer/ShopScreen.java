@@ -538,6 +538,7 @@ public final class ShopScreen {
     productFact(info, R.drawable.ic_cart, "Đóng gói", p.packSize);
     ui.note(heading, data.sellerCount(p.id) + " sạp đang bán hôm nay");
     long updated = data.productUpdatedAt(p.id);
+    if (updated == 0) ui.note(heading, "Giá khởi tạo · sạp chưa cập nhật hôm nay");
     if (updated > 0)
       ui.note(
           heading,
@@ -551,6 +552,8 @@ public final class ShopScreen {
         p.byWeight() ? "Theo cân · " + p.priceUnit() : "Theo " + p.unit);
     ui.title(info, "Bảo quản");
     productFact(info, R.drawable.ic_clock, "Bảo quản", p.storage);
+    if (!p.infoSource.isEmpty()) ui.sourceLink(info, "Nguồn thông tin và ảnh bao bì", p.infoSource);
+    if (!p.photoCredit.isEmpty()) ui.note(info, p.photoCredit);
     if (p.details == null) return;
     productFact(info, R.drawable.ic_clock, "Dùng tốt nhất", p.details.shelfLife);
     productFact(info, R.drawable.ic_leaf, "Mùa vụ", p.details.season);

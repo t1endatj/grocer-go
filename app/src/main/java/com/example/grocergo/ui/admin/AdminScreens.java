@@ -82,21 +82,32 @@ public final class AdminScreens {
         (int) state.partners.stream().filter(p -> p.status == PartnerStatus.PENDING).count();
     int alerts = (int) state.alerts.stream().filter(x -> !x.reviewed).count();
     int[] badges = {pending, 0, 0, alerts, awaiting, 0};
-    for (int i = 0; i < 6; i += 3) {
-      LinearLayout grid = ui.row(tools, 6);
-      for (int j = i; j < i + 3; j++) {
+    int[] icons = {
+      R.drawable.ic_user,
+      R.drawable.ic_pin,
+      R.drawable.ic_truck,
+      R.drawable.ic_bell,
+      R.drawable.ic_chat,
+      R.drawable.ic_card
+    };
+    String[] descriptions = {
+      "Duyệt và quản lý hồ sơ",
+      "Vùng giao và khung giờ",
+      "Phí giao và phân đơn",
+      "Giá và bằng chứng ảnh cân",
+      "Đối chiếu yêu cầu của khách",
+      "Chi trả tiền hàng cho sạp"
+    };
+    for (int i = 0; i < 6; i += 2) {
+      LinearLayout grid = ui.row(tools, 0);
+      for (int j = i; j < i + 2; j++) {
         final int index = j;
-        Button button =
-            ui.button(
-                grid,
-                names[j] + (badges[j] > 0 ? " (" + badges[j] + ")" : ""),
-                () -> app.navigate(pages[index]),
-                true);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.dp(64), 1);
-        lp.setMargins(ui.dp(3), 0, ui.dp(3), 0);
-        button.setLayoutParams(lp);
-        button.setTextSize(12);
-        button.setPadding(0, 0, 0, 0);
+        ui.actionTile(
+            grid,
+            names[j] + (badges[j] > 0 ? " (" + badges[j] + ")" : ""),
+            descriptions[j],
+            icons[j],
+            () -> app.navigate(pages[index]));
       }
     }
     LinearLayout items = app.slot(R.id.items);
@@ -118,17 +129,18 @@ public final class AdminScreens {
       card.setOnClickListener(v -> inspectOrder(order));
       card.setFocusable(true);
     }
-    // One logout action, below all tools and orders (#68).
-    ui.button(
-        items,
-        "Đăng xuất quản trị",
-        () ->
-            new AlertDialog.Builder(app)
-                .setTitle("Đăng xuất quản trị?")
-                .setNegativeButton("Ở lại", null)
-                .setPositiveButton("Đăng xuất", (d, w) -> app.logout())
-                .show(),
-        true);
+    if (orders.history().isEmpty())
+      ui.emptyState(
+          items,
+          R.drawable.ic_order,
+          "Chưa có đơn hàng",
+          "Đơn mới sẽ hiển thị tại đây.",
+          "Làm mới",
+          () -> {
+            com.example.grocergo.data.RemoteActions.refresh();
+            app.refresh();
+          });
+    ui.logoutAction(app.actionFooter(), "Đăng xuất quản trị", app::logout);
   }
 
   private void metric(LinearLayout row, String label, String value) {
@@ -137,8 +149,12 @@ public final class AdminScreens {
         new LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1);
     lp.setMargins(ui.dp(3), 0, ui.dp(3), 0);
     card.setLayoutParams(lp);
+    card.setMinimumHeight(ui.dp(96));
     ui.note(card, label);
-    ui.title(card, value);
+    android.widget.TextView amount = ui.body(card, value);
+    amount.setTextSize(24);
+    amount.setTypeface(null, android.graphics.Typeface.BOLD);
+    amount.setTextColor(ui.color(R.color.forest));
   }
 
   private void inspectOrder(Order order) {

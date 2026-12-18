@@ -304,7 +304,9 @@ public final class AdminStore {
         }
         JSONArray profile = profiles == null ? null : profiles.optJSONArray(partner.id);
         int fieldCount = profile == null ? 0 : profile.length();
-        if (partner.driver ? fieldCount != 3 : fieldCount != 2 && fieldCount != 9) continue;
+        if (partner.driver
+            ? fieldCount != 3 && fieldCount != 4
+            : fieldCount != 2 && fieldCount != 9) continue;
         partner.profile = new String[fieldCount];
         for (int i = 0; i < fieldCount; i++) partner.profile[i] = profile.getString(i);
       }

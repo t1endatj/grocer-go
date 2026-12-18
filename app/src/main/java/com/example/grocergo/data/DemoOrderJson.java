@@ -46,6 +46,9 @@ public final class DemoOrderJson {
               .put("brand", item.brand)
               .put("packSize", item.packSize)
               .put("photo", item.photo)
+              .put("infoSource", item.infoSource)
+              .put("photoSource", item.photoSource)
+              .put("photoCredit", item.photoCredit)
               .put("fishFamily", item.fishFamily)
               .put("fishMode", item.fishMode)
               .put("fishSize", item.fishSize)
@@ -108,6 +111,9 @@ public final class DemoOrderJson {
     result.brand = saved.optString("brand");
     result.packSize = saved.optString("packSize");
     result.photo = saved.optString("photo");
+    result.infoSource = saved.optString("infoSource");
+    result.photoSource = saved.optString("photoSource");
+    result.photoCredit = saved.optString("photoCredit");
     result.fishFamily = saved.optString("fishFamily");
     result.fishMode = saved.optString("fishMode");
     result.fishSize = saved.optString("fishSize");
