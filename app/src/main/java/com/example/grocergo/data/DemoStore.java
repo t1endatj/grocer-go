@@ -472,9 +472,10 @@ public final class DemoStore {
             stop,
             line,
             replacement == null ? "" : shopName(replacement),
-            replacement == null ? 0 : replacement.price,
+            replacement == null ? 0 : replacement.todayPrice(),
             replacement == null ? null : DemoOffers.shopPoint(admin.partner(replacement.shop)));
     if (order.stage() == Stage.CANCELLED) order.cancelledAt = System.currentTimeMillis();
+    else if (order.allReady() && order.readyAt == 0) order.readyAt = System.currentTimeMillis();
     save();
     return clearedPhotos;
   }

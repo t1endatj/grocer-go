@@ -54,11 +54,14 @@ public final class DemoOrders {
     return history;
   }
 
-  // lọc đơn theo tài khoản khách hiện tại và giữ đơn mẫu dùng chung
+  // lọc đơn theo tài khoản khách hiện tại; chỉ hiện đơn mẫu chưa tính ví cho tài khoản khách mẫu
   public List<Order> customerHistory() {
+    String phone = accounts.phone();
+    boolean demoCustomer = phone.isEmpty() || "0900000000".equals(phone);
     List<Order> result = new ArrayList<>();
     for (Order order : orders) {
-      if (!order.walletCharged || order.customerPhone.equals(accounts.phone())) result.add(order);
+      if ((demoCustomer && !order.walletCharged)
+          || (order.walletCharged && order.customerPhone.equals(phone))) result.add(order);
     }
     return result;
   }
@@ -98,11 +101,22 @@ public final class DemoOrders {
     for (OrderListener listener : listeners) listener.onOrdersChanged();
   }
 
+  private boolean canActForShop(String shop) {
+    if (accounts.isAdmin()) return true;
+    AdminStore.Partner partner = accounts.partner();
+    return partner != null
+        && !partner.driver
+        && partner.status == AdminStore.PartnerStatus.APPROVED
+        && partner.name.equals(shop);
+  }
+
   public void acceptStop(Order order, int stop) {
     if (RemoteActions.enabled()) {
       RemoteActions.send("acceptStop", order.number(), stop);
       return;
     }
+    if (stop < 0 || stop >= order.stops().size() || !canActForShop(order.stops().get(stop).shop))
+      return;
     order.accept(stop);
     if (order.preparingAt == 0) order.preparingAt = System.currentTimeMillis();
     commitChange();
@@ -248,6 +262,8 @@ public final class DemoOrders {
       RemoteActions.send("prepareStop", order.number(), stop);
       return true;
     }
+    if (stop < 0 || stop >= order.stops().size() || !canActForShop(order.stops().get(stop).shop))
+      return false;
     if (!order.markReady(stop)) return false;
     if (order.allReady() && order.readyAt == 0) order.readyAt = System.currentTimeMillis();
     commitChange();

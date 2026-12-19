@@ -71,22 +71,43 @@ public final class DeliveryWindows {
     }
   }
 
-  // lấy ca sáng từ cấu hình cho giỏ có đồ tươi và dùng ca cố định cho giỏ đồ khô
-  static List<Slot> slots(boolean fresh, List<AdminStore.Area> areas) {
+  private static final String[][] DRY_SLOTS = {
+    {"09:00", "11:00", "08:00"},
+    {"11:00", "13:00", "10:00"},
+    {"13:00", "15:00", "12:00"},
+    {"15:00", "17:00", "14:00"},
+    {"17:00", "19:00", "16:00"},
+    {"19:00", "21:00", "18:00"}
+  };
+
+  // lấy ca sáng từ cấu hình cho giỏ có đồ tươi và dùng 6 ca cố định (cách ≥ 60 phút) cho giỏ đồ khô
+  public static List<Slot> slots(boolean fresh, List<AdminStore.Area> areas) {
     List<Slot> choices = new ArrayList<>();
-    {
-      for (AdminStore.Area area : areas) {
-        int start = minutes(area.start), end = minutes(area.end), cutoff = minutes(area.cutoff);
-        if (area.active
-            && start >= 0
-            && end > start
-            && (!fresh || end <= 720)
-            && cutoff >= 0
-            && cutoff < start
-            && choices.stream()
-                .noneMatch(slot -> slot.label.equals(area.start + " – " + area.end))) {
-          choices.add(new Slot(area.start, area.end, cutoff));
-        }
+    boolean hasActive = false;
+    for (AdminStore.Area area : areas) {
+      if (area.active) {
+        hasActive = true;
+        break;
+      }
+    }
+    if (!hasActive) return choices;
+    if (!fresh) {
+      for (String[] slot : DRY_SLOTS) {
+        choices.add(new Slot(slot[0], slot[1], minutes(slot[2])));
+      }
+      return choices;
+    }
+    for (AdminStore.Area area : areas) {
+      int start = minutes(area.start), end = minutes(area.end), cutoff = minutes(area.cutoff);
+      if (area.active
+          && start >= 0
+          && end > start
+          && end <= 720
+          && cutoff >= 0
+          && cutoff < start
+          && choices.stream()
+              .noneMatch(slot -> slot.label.equals(area.start + " – " + area.end))) {
+        choices.add(new Slot(area.start, area.end, cutoff));
       }
     }
     return choices;

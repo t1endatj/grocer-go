@@ -427,11 +427,11 @@ public final class MarketData {
     }
 
     public int minWeight() {
-      return product.byWeight() ? (grams() * 90 + 99) / 100 : grams();
+      return product.byWeight() ? (int) ((grams() * 9L + 9) / 10) : grams();
     }
 
     public int maxWeight() {
-      return product.byWeight() ? grams() * 110 / 100 : grams();
+      return product.byWeight() ? (int) (grams() * 11L / 10) : grams();
     }
 
     int sampleWeight() {
@@ -443,7 +443,9 @@ public final class MarketData {
     }
 
     public boolean validWeight(int grams) {
-      return grams >= minWeight() && grams <= maxWeight();
+      return fixedWeight()
+          ? grams == grams()
+          : com.example.grocergo.service.SubOrderService.isWithinWeightTolerance(grams(), grams);
     }
 
     public String describe(int actual) {
@@ -874,7 +876,7 @@ public final class MarketData {
     }
 
     public int commission(int goods) {
-      return (int) (goods * (long) fees.commissionPercent / 100);
+      return (int) ((goods * (long) fees.commissionPercent + 50) / 100);
     }
 
     public int shopRefund(String shop) {
@@ -1216,6 +1218,7 @@ public final class MarketData {
       Map<String, GeoPoint> points) {
     int goods = 0, prep = 0;
     for (Line line : lines) {
+      if (line.product().isAwaitingShop()) continue;
       goods += line.itemPrice();
       prep += line.prepFee();
     }

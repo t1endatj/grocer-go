@@ -14,7 +14,7 @@ public final class SettlementService {
     }
 
     public static int calculateNetPayout(int grossAmount, int commissionPercent) {
-        int commission = (int) ((grossAmount * (long) commissionPercent) / 100);
+        int commission = (int) ((grossAmount * (long) commissionPercent + 50) / 100);
         return Math.max(0, grossAmount - commission);
     }
 }
