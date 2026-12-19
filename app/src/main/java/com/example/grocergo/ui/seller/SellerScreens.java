@@ -166,6 +166,9 @@ public final class SellerScreens {
       case PICKED:
         ui.note(ui.card(tools), "Tài xế đã nhận đủ các món của sạp.");
         break;
+      case CANCELLED:
+        ui.note(ui.card(tools), "Đơn con này đã hủy.");
+        break;
     }
   }
 

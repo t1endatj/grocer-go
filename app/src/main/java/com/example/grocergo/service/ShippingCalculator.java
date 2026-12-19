@@ -38,7 +38,6 @@ public final class ShippingCalculator {
     }
 
     public static int feeAtDistance(int distance,int stops,FeePolicy fees) {
-        int extra = Math.max(0, distance - fees.includedTenths);
-        return stops == 0 ? 0 : fees.base + (int) ((extra * (long) fees.perKm + 5) / 10) + (stops - 1) * fees.perStop;
+        return Money.shippingFee(distance, stops, fees.base, fees.includedTenths, fees.perKm, fees.perStop);
     }
 }

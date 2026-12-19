@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
+import com.example.grocergo.BuildConfig;
 import com.example.grocergo.MainActivity;
 import java.io.*;
 import java.net.*;
@@ -17,7 +18,9 @@ import org.json.*;
 
 /** All writes are commands confirmed by the server. A local snapshot is read-only cache. */
 public final class RemoteActions {
-  public static final String BASE = "https://grocer.caohoangphuc.id.vn";
+  public static final String BASE = BuildConfig.API_BASE_URL;
+  /** Chu kỳ HTTP polling đồng bộ trạng thái từ PostgreSQL REST API (thay cho snapshot listener). */
+  public static final long POLL_INTERVAL_SECONDS = 4L;
   private static final Handler MAIN = new Handler(Looper.getMainLooper());
   private static final ScheduledExecutorService IO = Executors.newSingleThreadScheduledExecutor();
   private static SharedPreferences online, local;
@@ -91,7 +94,8 @@ public final class RemoteActions {
     if (inFlight) busy(true);
     if (!scheduled) {
       scheduled = true;
-      IO.scheduleWithFixedDelay(RemoteActions::poll, 4, 4, TimeUnit.SECONDS);
+      IO.scheduleWithFixedDelay(
+          RemoteActions::poll, POLL_INTERVAL_SECONDS, POLL_INTERVAL_SECONDS, TimeUnit.SECONDS);
     }
     if (!token.isEmpty() && !online.getString("pending", "").isEmpty() && !inFlight) {
       try {
@@ -322,6 +326,7 @@ public final class RemoteActions {
                   online.edit().remove("pending").apply();
                   busy(false);
                   if (silent) {
+                    DeliveryWindows.syncServerTime(finalResponse.optLong("serverTime"));
                     displayed = finalResponse;
                     online.edit().putString("snapshot", finalResponse.toString()).apply();
                     copySnapshot(finalResponse);
@@ -380,6 +385,7 @@ public final class RemoteActions {
                   MAIN.post(
                       () -> {
                         polling = false;
+                        DeliveryWindows.syncServerTime(response.optLong("serverTime"));
                         if (session.equals(token)) connection("");
                         if (!inFlight
                             && session.equals(token)
@@ -413,6 +419,7 @@ public final class RemoteActions {
   }
 
   private static void apply(JSONObject response, String op) {
+    DeliveryWindows.syncServerTime(response.optLong("serverTime"));
     displayed = response;
     online.edit().putString("snapshot", response.toString()).apply();
     copySnapshot(response);

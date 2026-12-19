@@ -138,7 +138,7 @@ public final class CartScreen {
             Line line=preview.line(i);
             ui.food(items,line);
             if(line.product().isAwaitingShop())
-                ui.note(items,"Chưa ghép được sạp trong giới hạn 3 điểm lấy. Tiền món sẽ được trả nếu bị bỏ.");
+                ui.note(items,"Chưa ghép được sạp trong giới hạn 3 điểm lấy. Món này không bị tạm giữ tiền.");
         }
 
         Quote quote=preview.currentQuote();
@@ -146,7 +146,7 @@ public final class CartScreen {
         ui.price(footer,"Tổng ước tính",quote.total(),true);
         ui.price(footer,"Khoản tạm giữ mẫu",quote.hold(),false);
         boolean hasItems=data.canCheckout();
-        boolean validDelivery=data.hasValidDelivery(System.currentTimeMillis());
+        boolean validDelivery=data.hasValidDelivery(DeliveryWindows.now());
         boolean enoughBalance=data.walletBalance()>=quote.hold();
         if(!hasItems) ui.note(footer,"Quay lại giỏ và kiểm tra các món đã chọn.");
         else if(!validDelivery) ui.note(footer,"Chọn ngày và khung giờ giao còn mở.");
@@ -169,7 +169,7 @@ public final class CartScreen {
                 app.refresh();
             }));
         ui.button(delivery,"Quản lý địa chỉ",app::addresses,true);
-        long now=System.currentTimeMillis();
+        long now=DeliveryWindows.now();
         long current=data.deliveryDay(now);
         ui.link(delivery,"Ngày giao",DeliveryWindows.label(current),R.drawable.ic_clock,() -> {
             String[] dates=new String[3];
@@ -206,9 +206,9 @@ public final class CartScreen {
         AlertDialog dialog=new AlertDialog.Builder(app).setTitle("Khung giờ · "+DeliveryWindows.label(day))
             .setView(scroll).setNegativeButton("Đóng",null).create();
         for(DeliveryWindows.Slot slot:slots) {
-            boolean available=slot.available(day,System.currentTimeMillis());
+            boolean available=slot.available(day,DeliveryWindows.now());
             Button button=ui.button(list,slot.label+(available?"":" · Đã đóng"),() -> {
-                if(!slot.available(day,System.currentTimeMillis())) return;
+                if(!slot.available(day,DeliveryWindows.now())) return;
                 data.chooseDelivery(day,slot.label);
                 dialog.dismiss();
                 app.refresh();

@@ -23,6 +23,20 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
+    buildTypes {
+        debug {
+            def debugApiBaseUrl = (project.findProperty('API_BASE_URL') ?: 'http://10.0.2.2:18088').toString().replaceAll('/+$', '')
+            buildConfigField "String", "API_BASE_URL", "\"${debugApiBaseUrl}\""
+        }
+        release {
+            buildConfigField "String", "API_BASE_URL", "\"https://grocer.caohoangphuc.id.vn\""
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
     testOptions {
         unitTests.returnDefaultValues = true
     }

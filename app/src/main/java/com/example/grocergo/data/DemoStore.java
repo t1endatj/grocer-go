@@ -10,7 +10,6 @@ import android.util.Log;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -419,13 +418,28 @@ public final class DemoStore {
 
   private Listing chooseOffer(
       Line line, Address delivery, Set<String> preferred, Set<String> allowed, String excluded) {
+    return chooseOffer(line, delivery, preferred, allowed, excluded, 0);
+  }
+
+  private Listing chooseOffer(
+      Line line,
+      Address delivery,
+      Set<String> preferred,
+      Set<String> allowed,
+      String excluded,
+      int maxLineTotal) {
     boolean dry = isDryDepartment(line.product().department);
     List<Listing> candidates = new ArrayList<>();
     for (Listing listing : listings) {
       if (listing.productId != line.productId || !eligible(listing, delivery)) continue;
       String shop = shopName(listing);
       if (shop.equals(excluded) || (allowed != null && !allowed.contains(shop))) continue;
-      if (dry || listing.todayPrice() * 100L <= line.unitPrice * 120L) candidates.add(listing);
+      // Áp trần giá 120% cho cả đồ tươi và đồ khô khi phân/chuyển sạp (NEW-06)
+      if (listing.todayPrice() * 100L > line.unitPrice * 120L) continue;
+      // Khi chuyển sạp, thành tiền mới không được vượt phần tạm giữ của dòng (NEW-02)
+      if (maxLineTotal > 0 && line.priceAt(line.grams(), listing.todayPrice()) > maxLineTotal)
+        continue;
+      candidates.add(listing);
     }
     if (candidates.isEmpty()) return null;
     if (!dry) {
@@ -439,14 +453,41 @@ public final class DemoStore {
         && candidates.stream().anyMatch(listing -> preferred.contains(shopName(listing)))
         && (!dry || !excluded.isEmpty()))
       candidates.removeIf(listing -> !preferred.contains(shopName(listing)));
-    candidates.sort(Comparator.comparingDouble(listing -> distance(listing, delivery)));
+    candidates.sort(
+        (a, b) -> {
+          double da = distance(a, delivery), db = distance(b, delivery);
+          if (Math.abs(da - db) >= 1e-6) return Double.compare(da, db);
+          int rc =
+              Integer.compare(
+                  orders.sellerReviewCount(shopName(b)), orders.sellerReviewCount(shopName(a)));
+          if (rc != 0) return rc;
+          return Integer.compare(a.id, b.id);
+        });
     Listing nearest = candidates.get(0);
     if (dry) return nearest;
     double nearestDistance = distance(nearest, delivery);
     for (Listing listing : candidates) {
-      if (distance(listing, delivery) - nearestDistance >= 0.5) break;
-      if (orders.sellerRating(shopName(listing)) > orders.sellerRating(shopName(nearest)))
+      double dist = distance(listing, delivery);
+      if (dist - nearestDistance >= 0.5) break;
+      double rating = orders.sellerRating(shopName(listing));
+      double bestRating = orders.sellerRating(shopName(nearest));
+      if (Double.compare(rating, bestRating) != 0) {
+        if (rating > bestRating) nearest = listing;
+        continue;
+      }
+      // Cùng mức sao: gần hơn thắng; nếu vẫn hòa khoảng cách thì nhiều lượt đánh giá hơn, rồi id (NEW-05)
+      double bestDist = distance(nearest, delivery);
+      if (Math.abs(dist - bestDist) >= 1e-6) {
+        if (dist < bestDist) nearest = listing;
+        continue;
+      }
+      int reviews = orders.sellerReviewCount(shopName(listing));
+      int bestReviews = orders.sellerReviewCount(shopName(nearest));
+      if (reviews != bestReviews) {
+        if (reviews > bestReviews) nearest = listing;
+      } else if (listing.id < nearest.id) {
         nearest = listing;
+      }
     }
     return nearest;
   }
@@ -456,25 +497,39 @@ public final class DemoStore {
       RemoteActions.send("reportOutOfStock", order.number(), stop, line);
       return Collections.emptyList();
     }
-    if (!order.canReportStock(stop, line)) return Collections.emptyList();
+    if (order == null
+        || stop < 0
+        || stop >= order.stops().size()
+        || !orders.canActForShop(order.stops().get(stop).shop)
+        || !order.canReportStock(stop, line)) return Collections.emptyList();
     Set<String> remaining = new LinkedHashSet<>();
     for (Stop entry : order.stops())
-      if (entry.lines.size() > 1 || !entry.lines.contains(line)) remaining.add(entry.shop);
+      if (!entry.isCancelled() && (entry.lines.size() > 1 || !entry.lines.contains(line)))
+        remaining.add(entry.shop);
+    int lineHoldLimit = order.lineHold(line);
     Listing replacement =
         chooseOffer(
             order.line(line),
             order.address(),
             remaining,
             remaining.size() >= 3 ? remaining : null,
-            order.assignedShop(line));
+            order.assignedShop(line),
+            lineHoldLimit);
+    if (replacement != null
+        && lineHoldLimit > 0
+        && order.line(line).priceAt(order.line(line).grams(), replacement.todayPrice())
+            > lineHoldLimit) {
+      replacement = null;
+    }
     List<String> clearedPhotos =
         order.reportStock(
             stop,
             line,
             replacement == null ? "" : shopName(replacement),
-            replacement == null ? 0 : replacement.price,
+            replacement == null ? 0 : replacement.todayPrice(),
             replacement == null ? null : DemoOffers.shopPoint(admin.partner(replacement.shop)));
     if (order.stage() == Stage.CANCELLED) order.cancelledAt = System.currentTimeMillis();
+    else if (order.allReady() && order.readyAt == 0) order.readyAt = System.currentTimeMillis();
     save();
     return clearedPhotos;
   }
@@ -953,8 +1008,11 @@ public final class DemoStore {
       RemoteActions.send("placeOrder");
       return checkoutPreview();
     }
+    return placeOrder(DeliveryWindows.now());
+  }
+
+  public Order placeOrder(long now) {
     refreshCartPrices();
-    long now = System.currentTimeMillis();
     List<Line> selected = selectedCartLines();
     DeliveryWindows.Slot slot = selectedSlot(now);
     if (!canCheckout() || slot == null) return null;

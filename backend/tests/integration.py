@@ -156,4 +156,89 @@ class API(unittest.TestCase):
         def checkout(client):return client.call('POST','/v1/commands',{'op':'placeOrder','args':[],'requestId':str(uuid.uuid4())})[0]
         with concurrent.futures.ThreadPoolExecutor() as pool: results=list(pool.map(checkout,[c,other]))
         self.assertEqual(sorted(results),[200,409])
+    def _record_evidence(self,lines):
+        log_path=os.environ.get('EVIDENCE_LOG',os.path.join(os.path.dirname(__file__),'..','..','docs','qa-evidence','integration-concurrency.log'))
+        os.makedirs(os.path.dirname(os.path.abspath(log_path)),exist_ok=True)
+        with open(log_path,'a',encoding='utf-8') as f:
+            for line in lines: f.write(line+'\n')
+    def _prepare_ready_order(self,customer):
+        number=customer.checkout()
+        time.sleep(16)
+        customer.refresh();o=customer.order(number)
+        shops={'Sạp Rau Cô Lan':'0900000002','Sạp Cá Anh Tư':'0900000003','Sạp Gà Bà Năm':'0900000004','Tiệm Gạo Hương Đồng':'0900000005','Sạp Gà Cô Hạnh':'0900000010','Sạp Cá Chú Sáu':'0900000011','Tiệm Gạo Chợ Mới':'0900000012'}
+        for stop,shop in enumerate(dict.fromkeys(o['assignedShops'])):
+            seller=Client(shops[shop]);seller.command('acceptStop',number,stop)
+            seller.command('fillSampleMeasurements',number,stop)
+            for line,owner in enumerate(o['assignedShops']):
+                if owner==shop:
+                    ref=seller.upload('SCALE');seller.command('attachPhotos',number,'SCALE',line,[ref],True)
+            seller.command('prepareStop',number,stop)
+        return number
+    def test_12_concurrent_claim_trip_barrier_3x(self):
+        import threading
+        evidence=['[BUG-07 / TC-28] 2 drivers claimTrip same trip x3 (Barrier=2)']
+        for run in range(1,4):
+            c=Client(register=True);number=self._prepare_ready_order(c)
+            d1,d2=Client('0900000007'),Client('0900000008')
+            barrier=threading.Barrier(2)
+            def claim(drv):
+                barrier.wait(timeout=15)
+                return drv.phone,drv.call('POST','/v1/commands',{'op':'claimTrip','args':[number],'requestId':str(uuid.uuid4())})[0]
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                res=list(pool.map(claim,[d1,d2]))
+            statuses=sorted(code for _,code in res)
+            evidence.append(f'  Run {run}: order={number} results={res} sorted={statuses}')
+            self.assertEqual(statuses,[200,409])
+            winner=next(d for d,(p,code) in zip([d1,d2],res) if code==200)
+            winner.refresh();winner.command('pickupStop',number,0)
+            ref=winner.upload('HANDOVER');winner.command('attachPhotos',number,'HANDOVER',-1,[ref],True)
+            winner.command('finishTrip',number)
+        self._record_evidence(evidence)
+    def test_13_concurrent_resolve_complaint_barrier_3x(self):
+        import threading
+        evidence=['[BUG-07 / TC-29] 2 admins resolveComplaint same complaint x3 (Barrier=2)']
+        for run in range(1,4):
+            c=Client(register=True);number=self._prepare_ready_order(c)
+            d1=Client('0900000007');d1.command('claimTrip',number);d1.command('pickupStop',number,0)
+            ref=d1.upload('HANDOVER');d1.command('attachPhotos',number,'HANDOVER',-1,[ref],True)
+            d1.command('finishTrip',number);c.refresh()
+            before_bal=c.snapshot['wallet']['balance']
+            comp_ref=c.upload('COMPLAINT');c.command('attachPhotos',number,'COMPLAINT',-1,[comp_ref],True)
+            c.command('submitComplaint',number,0,f'Concurrency refund run {run}')
+            a1,a2=Client('0900000001'),Client('0900000001')
+            barrier=threading.Barrier(2)
+            def resolve(adm):
+                barrier.wait(timeout=15)
+                return adm.call('POST','/v1/commands',{'op':'resolveComplaint','args':[number,0,True],'requestId':str(uuid.uuid4())})[0]
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                statuses=sorted(pool.map(resolve,[a1,a2]))
+            c.refresh();after_bal=c.snapshot['wallet']['balance'];refund=c.order(number)['refundAmount']
+            evidence.append(f'  Run {run}: order={number} statuses={statuses} before={before_bal} refund={refund} after={after_bal}')
+            self.assertEqual(statuses,[200,409])
+            self.assertEqual(after_bal,before_bal+refund)
+        self._record_evidence(evidence)
+    def test_14_concurrent_independent_place_order_barrier_3x(self):
+        import threading
+        evidence=['[BUG-07 / TC-30] 1 customer 2 independent placeOrder x3 (Barrier=2)']
+        tomorrow=int((datetime.datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).replace(hour=0,minute=0,second=0,microsecond=0)+datetime.timedelta(days=1)).timestamp()*1000)
+        for run in range(1,4):
+            # Khách mới có 500.000đ; mỗi đơn 2.5kg Cá chẽm (~345.000đ, hold ~412k > 250k -> chỉ đủ 1 đơn!)
+            c1=Client(register=True);c2=Client(c1.phone)
+            bal_before=c1.snapshot['wallet']['balance']
+            barrier=threading.Barrier(2)
+            def place_independent(cli):
+                batch=[
+                    {'op':'add','args':[4,2500,'']},
+                    {'op':'chooseDelivery','args':[tomorrow,'08:30 – 09:30']},
+                    {'op':'placeOrder','args':[]},
+                ]
+                barrier.wait(timeout=15)
+                return cli.call('POST','/v1/commands',{'op':'batch','args':[batch],'requestId':str(uuid.uuid4()),'cartBase':[]})[0]
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                statuses=sorted(pool.map(place_independent,[c1,c2]))
+            c1.refresh();bal_after=c1.snapshot['wallet']['balance'];held_after=c1.snapshot['wallet']['held']
+            evidence.append(f'  Run {run}: customer={c1.phone} statuses={statuses} before={bal_before} after={bal_after} held={held_after}')
+            self.assertEqual(statuses,[200,409])
+            self.assertGreaterEqual(bal_after,0)
+        self._record_evidence(evidence)
 if __name__=='__main__':unittest.main(verbosity=2)

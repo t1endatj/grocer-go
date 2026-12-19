@@ -879,7 +879,7 @@ public final class AdminScreens {
               for (Order order : orders.history())
                 if (order.isDelivered() && !order.paidShops.contains(shop))
                   for (Stop stop : order.stops())
-                    if (stop.shop.equals(shop)) {
+                    if (!stop.isCancelled() && stop.shop.equals(shop)) {
                       ui.body(
                           list, order.code() + " · hoa hồng " + order.fees.commissionPercent + "%");
                       ui.note(list, order.window());

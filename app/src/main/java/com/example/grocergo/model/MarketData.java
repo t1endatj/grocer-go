@@ -5,6 +5,7 @@ import static com.example.grocergo.util.Formatters.searchKey;
 import static com.example.grocergo.util.Formatters.weight;
 
 import com.example.grocergo.R;
+import com.example.grocergo.service.Money;
 import com.example.grocergo.service.SettlementService;
 import com.example.grocergo.service.ShippingCalculator;
 import com.example.grocergo.ui.common.OrderPhotos;
@@ -230,7 +231,7 @@ public final class MarketData {
 
     int priceFor(int amount, int unitPrice) {
       return byWeight()
-          ? (int) ((unitPrice * (long) amount + grams / 2) / grams)
+          ? Money.weightPrice(unitPrice, amount, grams)
           : unitPrice * amount;
     }
 
@@ -422,16 +423,16 @@ public final class MarketData {
       return priceAt(actual, unitPrice);
     }
 
-    int priceAt(int actual, int price) {
+    public int priceAt(int actual, int price) {
       return product.priceFor(product.byWeight() ? actual : quantity, price) + prepFee();
     }
 
     public int minWeight() {
-      return product.byWeight() ? (grams() * 90 + 99) / 100 : grams();
+      return product.byWeight() ? (int) ((grams() * 9L + 9) / 10) : grams();
     }
 
     public int maxWeight() {
-      return product.byWeight() ? grams() * 110 / 100 : grams();
+      return product.byWeight() ? (int) (grams() * 11L / 10) : grams();
     }
 
     int sampleWeight() {
@@ -443,7 +444,9 @@ public final class MarketData {
     }
 
     public boolean validWeight(int grams) {
-      return grams >= minWeight() && grams <= maxWeight();
+      return fixedWeight()
+          ? grams == grams()
+          : com.example.grocergo.service.SubOrderService.isWithinWeightTolerance(grams(), grams);
     }
 
     public String describe(int actual) {
@@ -594,7 +597,8 @@ public final class MarketData {
     PENDING("Chờ nhận đơn"),
     ACCEPTED("Đang soạn"),
     READY("Sẵn sàng lấy"),
-    PICKED("Đã lấy");
+    PICKED("Đã lấy"),
+    CANCELLED("Đã hủy");
     public final String label;
 
     StopState(String label) {
@@ -603,6 +607,10 @@ public final class MarketData {
 
     public boolean ready() {
       return this == READY || this == PICKED;
+    }
+
+    public boolean isCancelled() {
+      return this == CANCELLED;
     }
   }
 
@@ -687,6 +695,10 @@ public final class MarketData {
       return state.ready();
     }
 
+    public boolean isCancelled() {
+      return state.isCancelled();
+    }
+
     public String statusLabel() {
       return state.label;
     }
@@ -710,6 +722,7 @@ public final class MarketData {
     public final OrderPhotos photos;
     public final String[] assignedShops;
     public final boolean[] cancelledLines;
+    public final long[] lineCancelledAt;
     public boolean claimed, delivered;
     public String complaint = "", scheduledWindow = "", customerPhone = "";
     public String complainantPhone = "";
@@ -750,6 +763,7 @@ public final class MarketData {
       photos = new OrderPhotos(count);
       assignedShops = new String[count];
       cancelledLines = new boolean[count];
+      lineCancelledAt = new long[count];
       for (int i = 0; i < count; i++) assignedShops[i] = lines.get(i).product().shop;
       rebuildStops();
     }
@@ -874,7 +888,7 @@ public final class MarketData {
     }
 
     public int commission(int goods) {
-      return (int) (goods * (long) fees.commissionPercent / 100);
+      return Money.commission(goods, fees.commissionPercent);
     }
 
     public int shopRefund(String shop) {
@@ -909,6 +923,18 @@ public final class MarketData {
       return adminCancelled;
     }
 
+    public List<Stop> activeStops() {
+      List<Stop> result = new ArrayList<>();
+      for (Stop stop : stops) if (!stop.isCancelled()) result.add(stop);
+      return Collections.unmodifiableList(result);
+    }
+
+    public int activeStopCount() {
+      int n = 0;
+      for (Stop stop : stops) if (!stop.isCancelled()) n++;
+      return n;
+    }
+
     public int pickedCount() {
       int n = 0;
       for (Stop stop : stops) if (stop.state == StopState.PICKED) n++;
@@ -916,7 +942,8 @@ public final class MarketData {
     }
 
     public boolean allReady() {
-      return !stops.isEmpty() && stops.stream().allMatch(Stop::isReady);
+      List<Stop> active = activeStops();
+      return !active.isEmpty() && active.stream().allMatch(Stop::isReady);
     }
 
     public boolean isReviewed() {
@@ -926,15 +953,19 @@ public final class MarketData {
     }
 
     public int nextPickup() {
-      for (int i = 0; i < stops.size(); i++) if (stops.get(i).state != StopState.PICKED) return i;
+      for (int i = 0; i < stops.size(); i++) {
+        Stop stop = stops.get(i);
+        if (!stop.isCancelled() && stop.state != StopState.PICKED) return i;
+      }
       return -1;
     }
 
     public Stage stage() {
-      if (stops.isEmpty()) return Stage.CANCELLED;
+      List<Stop> active = activeStops();
+      if (active.isEmpty()) return Stage.CANCELLED;
       if (delivered) return Stage.DELIVERED;
       if (claimed) return nextPickup() == -1 ? Stage.DELIVERING : Stage.COLLECTING;
-      for (Stop stop : stops) if (stop.state != StopState.PENDING) return Stage.PREPARING;
+      for (Stop stop : active) if (stop.state != StopState.PENDING) return Stage.PREPARING;
       return dispatchStarted ? Stage.DISPATCHING : Stage.PLACED;
     }
 
@@ -1054,6 +1085,45 @@ public final class MarketData {
       return originalQuote().hold();
     }
 
+    /** Phần tiền tạm giữ ước tính (ceil 115%) của riêng một dòng hàng; món chưa ghép sạp = 0. */
+    public int lineHold(int index) {
+      if (index < 0 || index >= lines.size()) return 0;
+      Line line = lines.get(index);
+      return line.product().isAwaitingShop() ? 0 : Money.holdGoods(line.price());
+    }
+
+    /** Tổng tiền tạm giữ của các dòng đã bị hủy sau khi đặt (NEW-08), chặn trần theo phần giữ hàng gốc. */
+    public int cancelledLinesHold() {
+      Quote original = originalQuote();
+      int maxGoodsHold = Money.holdGoods(original.goods + original.prep);
+      int sum = 0;
+      for (int i = 0; i < lines.size(); i++) {
+        if (cancelledLines[i]) sum += lineHold(i);
+      }
+      return Math.min(sum, maxGoodsHold);
+    }
+
+    /** Phần chênh lệch phí giao được giải phóng ngay khi số điểm lấy giảm sau khi hủy món (NEW-08). */
+    public int cancelledDeliveryRelease() {
+      if (stage() == Stage.CANCELLED) return 0;
+      Quote original = originalQuote();
+      Quote current = currentQuote();
+      return Math.max(0, original.delivery - current.delivery);
+    }
+
+    /** Thời điểm hủy dòng gần nhất (dùng ghi mốc thời gian sổ ví). */
+    public long latestLineCancelledAt() {
+      long latest = 0;
+      for (long t : lineCancelledAt) if (t > latest) latest = t;
+      return latest;
+    }
+
+    /** Phần tạm giữ còn đang bị khóa sau khi đã giải phóng các dòng hủy và chênh lệch ship. */
+    public int activeHold() {
+      if (stage() == Stage.CANCELLED) return 0;
+      return Math.max(0, hold() - cancelledLinesHold() - cancelledDeliveryRelease());
+    }
+
     public Quote currentQuote() {
       List<Line> active = new ArrayList<>();
       int priceAdjustment = 0;
@@ -1065,7 +1135,7 @@ public final class MarketData {
           priceAdjustment += expectedPrice(i, line.grams()) - line.price();
       }
       List<String> shops = new ArrayList<>();
-      for (Stop stop : stops) shops.add(stop.shop);
+      for (Stop stop : stops) if (!stop.isCancelled()) shops.add(stop.shop);
       Quote calculated = quote(active, address, shops, fees, shopPoints);
       if (!lockedPrices) return calculated;
       Quote original = originalQuote();
@@ -1087,8 +1157,9 @@ public final class MarketData {
     }
 
     public boolean canReportStock(int stop, int line) {
+      if (stop < 0 || stop >= stops.size()) return false;
       Stop pickup = stops.get(stop);
-      return !claimed && !pickup.state.ready() && pickup.lines.contains(line);
+      return !claimed && !pickup.isCancelled() && !pickup.state.ready() && pickup.lines.contains(line);
     }
 
     public List<String> reportStock(int stop, int line) {
@@ -1108,6 +1179,7 @@ public final class MarketData {
       List<String> clearedPhotos = photos.clearScalePhotos(line);
       if (stock == 1 || changedShop(line) || alternative.isEmpty()) {
         cancelledLines[line] = true;
+        if (lineCancelledAt[line] == 0) lineCancelledAt[line] = System.currentTimeMillis();
       } else {
         assignedShops[line] = alternative;
         replacementPrices[line] = price;
@@ -1117,19 +1189,23 @@ public final class MarketData {
       return clearedPhotos;
     }
 
+    // giữ bản ghi đơn con ở trạng thái CANCELLED khi toàn bộ món của sạp đó bị hủy (TC-12)
     public void rebuildStops() {
       Map<String, Stop> previous = new LinkedHashMap<>();
       for (Stop stop : stops) previous.put(stop.shop, stop);
       Map<String, List<Integer>> active = new LinkedHashMap<>();
+      Map<String, List<Integer>> cancelled = new LinkedHashMap<>();
       for (int i = 0; i < lines.size(); i++) {
-        if (!cancelledLines[i] && !assignedShops[i].isEmpty())
+        if (assignedShops[i].isEmpty()) continue;
+        if (!cancelledLines[i])
           active.computeIfAbsent(assignedShops[i], shop -> new ArrayList<>()).add(i);
+        else cancelled.computeIfAbsent(assignedShops[i], shop -> new ArrayList<>()).add(i);
       }
       stops.clear();
       for (String shop : orderedShops(address, new ArrayList<>(active.keySet()), shopPoints)) {
         Stop stop = new Stop(shop, active.get(shop));
         Stop old = previous.get(stop.shop);
-        if (old != null) {
+        if (old != null && !old.isCancelled()) {
           stop.state =
               old.state.ready() && !old.lines.equals(stop.lines) ? StopState.ACCEPTED : old.state;
           stop.rating = old.rating;
@@ -1137,11 +1213,18 @@ public final class MarketData {
         }
         stops.add(stop);
       }
+      for (Map.Entry<String, List<Integer>> entry : cancelled.entrySet()) {
+        if (active.containsKey(entry.getKey())) continue;
+        Stop stop = new Stop(entry.getKey(), entry.getValue());
+        stop.state = StopState.CANCELLED;
+        stops.add(stop);
+      }
     }
 
     public boolean exceedsHold() {
       long total = currentQuote().delivery;
       for (Stop stop : stops) {
+        if (stop.isCancelled()) continue;
         for (int index : stop.lines) {
           Line line = lines.get(index);
           boolean hasActual =
@@ -1149,7 +1232,7 @@ public final class MarketData {
           total += hasActual ? actual(index) : expectedPrice(index, line.grams());
         }
       }
-      return total > hold();
+      return total > activeHold();
     }
   }
 
@@ -1172,7 +1255,7 @@ public final class MarketData {
     }
 
     public int hold() {
-      return SettlementService.calculateHoldAmount(total());
+      return SettlementService.calculateHoldAmount(goods + prep, delivery);
     }
 
     // Rough travel time at 20 km/h plus five minutes per pickup.
@@ -1216,6 +1299,7 @@ public final class MarketData {
       Map<String, GeoPoint> points) {
     int goods = 0, prep = 0;
     for (Line line : lines) {
+      if (line.product().isAwaitingShop()) continue;
       goods += line.itemPrice();
       prep += line.prepFee();
     }
