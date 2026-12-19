@@ -12,15 +12,15 @@ shutil.rmtree(out, ignore_errors=True)
 def write(name, text):
     path = out / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_text(text, encoding='utf-8')
 base = root / 'app/src/main/java'
 files = [p for p in (base/'com/example/grocergo/data').glob('*.java') if p.name != 'RemoteActions.java']
 files += [base/('com/example/grocergo/'+p) for p in ['model/MarketData.java','util/Formatters.java','service/Money.java','service/SettlementService.java','service/ShippingCalculator.java','service/SubOrderService.java','service/OrderDispatchService.java','service/WalletComplaintService.java','service/ImageCategory.java']]
 combined = ''
 for p in files:
-    text = p.read_text(); combined += text
+    text = p.read_text(encoding='utf-8'); combined += text
     write(str(p.relative_to(base)), text)
-photos = (base/'com/example/grocergo/ui/common/OrderPhotos.java').read_text()
+photos = (base/'com/example/grocergo/ui/common/OrderPhotos.java').read_text(encoding='utf-8')
 photos = photos[photos.index('// Ảnh đồng hồ cân'):photos.index('// --- Tiện ích hiển thị')]
 write('com/example/grocergo/ui/common/OrderPhotos.java','package com.example.grocergo.ui.common;\nimport java.util.*;\nimport com.example.grocergo.service.ImageCategory;\npublic final class OrderPhotos {\n'+photos+'}\n')
 resources = {}
