@@ -361,12 +361,20 @@ public final class MainActivity extends Activity {
       orderTimer.postDelayed(dispatchPending, Math.max(0, next - System.currentTimeMillis()));
   }
 
+  public static boolean showsOrderQueue(Page target) {
+    return target == Page.TRACKING
+        || target == Page.ORDERS
+        || target == Page.RECEIPT
+        || target == Page.SELLER
+        || target == Page.SELLER_DETAIL
+        || target == Page.DRIVER
+        || target == Page.DRIVER_ROUTE
+        || target == Page.ADMIN_ORDERS
+        || target == Page.ADMIN_COMPLAINTS;
+  }
+
   private boolean showsOrderQueue() {
-    return page == Page.TRACKING
-        || page == Page.ORDERS
-        || page == Page.SELLER
-        || page == Page.SELLER_DETAIL
-        || page == Page.ADMIN_ORDERS;
+    return showsOrderQueue(page);
   }
 
   public void render(int scrollY) {
@@ -792,20 +800,25 @@ public final class MainActivity extends Activity {
     if (page == Page.DRIVER) refresh();
   }
 
+  public static boolean onlineSafeToRefresh(Page target) {
+    return target == Page.SHOP
+        || target == Page.ORDERS
+        || target == Page.TRACKING
+        || target == Page.RECEIPT
+        || target == Page.SELLER
+        || target == Page.SELLER_DETAIL
+        || target == Page.SELLER_CATALOG
+        || target == Page.WALLET
+        || target == Page.DRIVER
+        || target == Page.DRIVER_ROUTE
+        || target == Page.ADMIN_ORDERS
+        || target == Page.ADMIN_COMPLAINTS
+        || target == Page.ADMIN_PARTNERS
+        || target == Page.APPROVAL;
+  }
+
   public boolean onlineSafeToRefresh() {
-    return page == Page.SHOP
-        || page == Page.ORDERS
-        || page == Page.TRACKING
-        || page == Page.RECEIPT
-        || page == Page.SELLER
-        || page == Page.SELLER_DETAIL
-        || page == Page.SELLER_CATALOG
-        || page == Page.WALLET
-        || page == Page.DRIVER
-        || page == Page.DRIVER_ROUTE
-        || page == Page.ADMIN_ORDERS
-        || page == Page.ADMIN_PARTNERS
-        || page == Page.APPROVAL;
+    return onlineSafeToRefresh(page);
   }
 
   public void onlineOtpReady(String phone, boolean exists) {

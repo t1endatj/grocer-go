@@ -112,7 +112,8 @@ public final class Server {
         revision = r.getLong(3);
         if (!phone.isEmpty())
           try (var p =
-              db.prepareStatement("SELECT personal::text FROM account_state WHERE phone=?")) {
+              db.prepareStatement(
+                  "SELECT personal::text FROM account_state WHERE phone=? FOR UPDATE")) {
             p.setString(1, phone);
             try (var a = p.executeQuery()) {
               if (a.next()) {
