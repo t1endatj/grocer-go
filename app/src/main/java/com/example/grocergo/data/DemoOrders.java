@@ -232,14 +232,25 @@ public final class DemoOrders {
     List<String> replaced;
     switch (category) {
       case SCALE:
-        if (lineIndex < 0
-            || lineIndex >= order.lineCount()
-            || !canActForShop(order.assignedShop(lineIndex))) return Collections.emptyList();
-        replaced =
-            replaceExisting
-                ? order.photos.replaceScalePhotos(lineIndex, paths)
-                : addAndReturnEmpty(order.photos.addScalePhotos(lineIndex, paths));
-        break;
+        {
+          if (lineIndex < 0 || lineIndex >= order.lineCount() || order.isCancelledLine(lineIndex))
+            return Collections.emptyList();
+          Stop targetStop = null;
+          for (Stop stop : order.stops()) {
+            if (stop.lineIndexes().contains(lineIndex)) {
+              targetStop = stop;
+              break;
+            }
+          }
+          if (targetStop == null
+              || !canActForShop(targetStop.shop)
+              || targetStop.state != StopState.ACCEPTED) return Collections.emptyList();
+          replaced =
+              replaceExisting
+                  ? order.photos.replaceScalePhotos(lineIndex, paths)
+                  : addAndReturnEmpty(order.photos.addScalePhotos(lineIndex, paths));
+          break;
+        }
       case HANDOVER:
         replaced =
             replaceExisting

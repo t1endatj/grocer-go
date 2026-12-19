@@ -660,6 +660,10 @@ public final class Server {
               for (int i = 0; i < o.stops().size(); i++)
                 if (o.stops().get(i).lineIndexes().contains(line)) stop = i;
               sellerStop(o, stop);
+              require(
+                  o.stops().get(stop).state == StopState.ACCEPTED && !o.isCancelledLine(line),
+                  409,
+                  "Đơn con không còn cho phép cập nhật ảnh cân.");
             } else if (category == ImageCategory.HANDOVER) {
               role(Role.DRIVER);
               require(orders.isCurrentDriver(o), 403, "Bạn chưa nhận chuyến này.");

@@ -338,6 +338,107 @@ public class ServerAuthMatrixTest {
     return orderNo;
   }
 
+  @Test
+  public void r4New01_attachScalePhotosRejectedOnPendingReadyAndDeliveredStops() {
+    MemoryBackend db = new MemoryBackend();
+    int orderNo = createDispatchedOrderForShopA(db);
+
+    // 1. PENDING stop -> 409, order JSON identical
+    String pendUrl = db.upload(SELLER_A, ImageCategory.SCALE);
+    String jsonBeforePending = findOrderJson(db.as(SELLER_A).snapshot(null), orderNo).toString();
+    assertEquals(
+        409,
+        db.execStatus(
+            SELLER_A,
+            "attachPhotos",
+            null,
+            orderNo,
+            "SCALE",
+            0,
+            new JSONArray(List.of(pendUrl)),
+            true));
+    assertEquals(jsonBeforePending, findOrderJson(db.as(SELLER_A).snapshot(null), orderNo).toString());
+
+    // 2. ACCEPTED stop -> 200 and saves scaleA_url
+    assertEquals(200, db.execStatus(SELLER_A, "acceptStop", null, orderNo, 0));
+    assertEquals(200, db.execStatus(SELLER_A, "updateWeight", null, orderNo, 0, 0, 500));
+    assertEquals(200, db.execStatus(SELLER_A, "updateActualPrice", null, orderNo, 0, 0, 18000));
+    String scaleAUrl = db.upload(SELLER_A, ImageCategory.SCALE);
+    assertEquals(
+        200,
+        db.execStatus(
+            SELLER_A,
+            "attachPhotos",
+            null,
+            orderNo,
+            "SCALE",
+            0,
+            new JSONArray(List.of(scaleAUrl)),
+            true));
+    assertEquals(200, db.execStatus(SELLER_A, "prepareStop", null, orderNo, 0));
+
+    // 3. READY stop -> 409, scalePhotos[0] unchanged, order JSON identical
+    String scaleAUrl2 = db.upload(SELLER_A, ImageCategory.SCALE);
+    String jsonBeforeReady = findOrderJson(db.as(SELLER_A).snapshot(null), orderNo).toString();
+    assertEquals(
+        409,
+        db.execStatus(
+            SELLER_A,
+            "attachPhotos",
+            null,
+            orderNo,
+            "SCALE",
+            0,
+            new JSONArray(List.of(scaleAUrl2)),
+            true));
+    JSONObject afterReady = findOrderJson(db.as(SELLER_A).snapshot(null), orderNo);
+    assertEquals(scaleAUrl, afterReady.getJSONArray("scalePhotos").getString(0));
+    assertEquals(jsonBeforeReady, afterReady.toString());
+
+    // 4. DELIVERED (PICKED stop) -> 409, order JSON identical
+    assertEquals(200, db.execStatus(DRIVER_1, "claimTrip", null, orderNo));
+    assertEquals(200, db.execStatus(DRIVER_1, "pickupStop", null, orderNo, 0));
+    String handoverUrl = db.upload(DRIVER_1, ImageCategory.HANDOVER);
+    assertEquals(
+        200,
+        db.execStatus(
+            DRIVER_1,
+            "attachPhotos",
+            null,
+            orderNo,
+            "HANDOVER",
+            -1,
+            new JSONArray(List.of(handoverUrl)),
+            true));
+    assertEquals(200, db.execStatus(DRIVER_1, "finishTrip", null, orderNo));
+
+    String scaleAUrl3 = db.upload(SELLER_A, ImageCategory.SCALE);
+    String jsonBeforeDelivered = findOrderJson(db.as(SELLER_A).snapshot(null), orderNo).toString();
+    assertEquals(
+        409,
+        db.execStatus(
+            SELLER_A,
+            "attachPhotos",
+            null,
+            orderNo,
+            "SCALE",
+            0,
+            new JSONArray(List.of(scaleAUrl3)),
+            true));
+    JSONObject afterDelivered = findOrderJson(db.as(SELLER_A).snapshot(null), orderNo);
+    assertEquals(scaleAUrl, afterDelivered.getJSONArray("scalePhotos").getString(0));
+    assertEquals(jsonBeforeDelivered, afterDelivered.toString());
+  }
+
+  private static JSONObject findOrderJson(JSONObject snapshot, int number) {
+    JSONArray orders = snapshot.getJSONObject("state").getJSONArray("orders");
+    for (int i = 0; i < orders.length(); i++) {
+      JSONObject item = orders.getJSONObject(i);
+      if (item.getInt("number") == number) return item;
+    }
+    throw new AssertionError("Order not found in snapshot: " + number);
+  }
+
   private static boolean hasOrder(JSONObject snapshot, int number) {
     JSONArray orders = snapshot.getJSONObject("state").getJSONArray("orders");
     for (int i = 0; i < orders.length(); i++) {
