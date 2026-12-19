@@ -597,7 +597,8 @@ public final class MarketData {
     PENDING("Chờ nhận đơn"),
     ACCEPTED("Đang soạn"),
     READY("Sẵn sàng lấy"),
-    PICKED("Đã lấy");
+    PICKED("Đã lấy"),
+    CANCELLED("Đã hủy");
     public final String label;
 
     StopState(String label) {
@@ -606,6 +607,10 @@ public final class MarketData {
 
     public boolean ready() {
       return this == READY || this == PICKED;
+    }
+
+    public boolean isCancelled() {
+      return this == CANCELLED;
     }
   }
 
@@ -688,6 +693,10 @@ public final class MarketData {
 
     public boolean isReady() {
       return state.ready();
+    }
+
+    public boolean isCancelled() {
+      return state.isCancelled();
     }
 
     public String statusLabel() {
@@ -914,6 +923,18 @@ public final class MarketData {
       return adminCancelled;
     }
 
+    public List<Stop> activeStops() {
+      List<Stop> result = new ArrayList<>();
+      for (Stop stop : stops) if (!stop.isCancelled()) result.add(stop);
+      return Collections.unmodifiableList(result);
+    }
+
+    public int activeStopCount() {
+      int n = 0;
+      for (Stop stop : stops) if (!stop.isCancelled()) n++;
+      return n;
+    }
+
     public int pickedCount() {
       int n = 0;
       for (Stop stop : stops) if (stop.state == StopState.PICKED) n++;
@@ -921,7 +942,8 @@ public final class MarketData {
     }
 
     public boolean allReady() {
-      return !stops.isEmpty() && stops.stream().allMatch(Stop::isReady);
+      List<Stop> active = activeStops();
+      return !active.isEmpty() && active.stream().allMatch(Stop::isReady);
     }
 
     public boolean isReviewed() {
@@ -931,15 +953,19 @@ public final class MarketData {
     }
 
     public int nextPickup() {
-      for (int i = 0; i < stops.size(); i++) if (stops.get(i).state != StopState.PICKED) return i;
+      for (int i = 0; i < stops.size(); i++) {
+        Stop stop = stops.get(i);
+        if (!stop.isCancelled() && stop.state != StopState.PICKED) return i;
+      }
       return -1;
     }
 
     public Stage stage() {
-      if (stops.isEmpty()) return Stage.CANCELLED;
+      List<Stop> active = activeStops();
+      if (active.isEmpty()) return Stage.CANCELLED;
       if (delivered) return Stage.DELIVERED;
       if (claimed) return nextPickup() == -1 ? Stage.DELIVERING : Stage.COLLECTING;
-      for (Stop stop : stops) if (stop.state != StopState.PENDING) return Stage.PREPARING;
+      for (Stop stop : active) if (stop.state != StopState.PENDING) return Stage.PREPARING;
       return dispatchStarted ? Stage.DISPATCHING : Stage.PLACED;
     }
 
@@ -1109,7 +1135,7 @@ public final class MarketData {
           priceAdjustment += expectedPrice(i, line.grams()) - line.price();
       }
       List<String> shops = new ArrayList<>();
-      for (Stop stop : stops) shops.add(stop.shop);
+      for (Stop stop : stops) if (!stop.isCancelled()) shops.add(stop.shop);
       Quote calculated = quote(active, address, shops, fees, shopPoints);
       if (!lockedPrices) return calculated;
       Quote original = originalQuote();
@@ -1131,8 +1157,9 @@ public final class MarketData {
     }
 
     public boolean canReportStock(int stop, int line) {
+      if (stop < 0 || stop >= stops.size()) return false;
       Stop pickup = stops.get(stop);
-      return !claimed && !pickup.state.ready() && pickup.lines.contains(line);
+      return !claimed && !pickup.isCancelled() && !pickup.state.ready() && pickup.lines.contains(line);
     }
 
     public List<String> reportStock(int stop, int line) {
@@ -1162,19 +1189,23 @@ public final class MarketData {
       return clearedPhotos;
     }
 
+    // giữ bản ghi đơn con ở trạng thái CANCELLED khi toàn bộ món của sạp đó bị hủy (TC-12)
     public void rebuildStops() {
       Map<String, Stop> previous = new LinkedHashMap<>();
       for (Stop stop : stops) previous.put(stop.shop, stop);
       Map<String, List<Integer>> active = new LinkedHashMap<>();
+      Map<String, List<Integer>> cancelled = new LinkedHashMap<>();
       for (int i = 0; i < lines.size(); i++) {
-        if (!cancelledLines[i] && !assignedShops[i].isEmpty())
+        if (assignedShops[i].isEmpty()) continue;
+        if (!cancelledLines[i])
           active.computeIfAbsent(assignedShops[i], shop -> new ArrayList<>()).add(i);
+        else cancelled.computeIfAbsent(assignedShops[i], shop -> new ArrayList<>()).add(i);
       }
       stops.clear();
       for (String shop : orderedShops(address, new ArrayList<>(active.keySet()), shopPoints)) {
         Stop stop = new Stop(shop, active.get(shop));
         Stop old = previous.get(stop.shop);
-        if (old != null) {
+        if (old != null && !old.isCancelled()) {
           stop.state =
               old.state.ready() && !old.lines.equals(stop.lines) ? StopState.ACCEPTED : old.state;
           stop.rating = old.rating;
@@ -1182,11 +1213,18 @@ public final class MarketData {
         }
         stops.add(stop);
       }
+      for (Map.Entry<String, List<Integer>> entry : cancelled.entrySet()) {
+        if (active.containsKey(entry.getKey())) continue;
+        Stop stop = new Stop(entry.getKey(), entry.getValue());
+        stop.state = StopState.CANCELLED;
+        stops.add(stop);
+      }
     }
 
     public boolean exceedsHold() {
       long total = currentQuote().delivery;
       for (Stop stop : stops) {
+        if (stop.isCancelled()) continue;
         for (int index : stop.lines) {
           Line line = lines.get(index);
           boolean hasActual =

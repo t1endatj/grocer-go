@@ -107,7 +107,7 @@ public final class OrderScreens {
   private void addOrderHistoryCard(LinearLayout items, Order order, Stage stage) {
     boolean cancelled = stage == Stage.CANCELLED;
     int activeLines = 0;
-    for (Stop stop : order.stops()) activeLines += stop.lineIndexes().size();
+    for (Stop stop : order.activeStops()) activeLines += stop.lineIndexes().size();
     View card = ui.inflate(R.layout.view_order_history, items);
     text(card, R.id.label, "Đơn " + order.code());
     text(
@@ -273,13 +273,25 @@ public final class OrderScreens {
     ui.heading(items, "Từng món trong đơn", "", null);
     for (Stop stop : order.stops()) {
       LinearLayout card = ui.card(items);
+      boolean stopCancelled = stop.isCancelled();
       ui.heading(
           card,
           stop.shop,
-          order.isDelivered()
-              ? "Đã giao"
-              : stage == Stage.DELIVERING ? "Đang giao" : stop.statusLabel(),
+          stopCancelled
+              ? stop.statusLabel()
+              : order.isDelivered()
+                  ? "Đã giao"
+                  : stage == Stage.DELIVERING ? "Đang giao" : stop.statusLabel(),
           null);
+      if (stopCancelled) {
+        for (int index : stop.lineIndexes()) {
+          if (index != stop.lineIndexes().get(0)) ui.divider(card);
+          Line line = order.line(index);
+          ui.body(card, line.product().name + " · " + line.describe(0));
+          ui.note(card, "Đơn con đã hủy");
+        }
+        continue;
+      }
       boolean published = stop.isReady();
       List<Integer> indexes = stop.lineIndexes();
       for (int index : indexes) {
@@ -683,11 +695,11 @@ public final class OrderScreens {
         R.drawable.ic_star);
     if (order.isReviewed()) {
       showSavedReview(list, "Tài xế", order.driverRating(), order.driverReview());
-      for (Stop stop : order.stops())
+      for (Stop stop : order.activeStops())
         showSavedReview(list, stop.shop, stop.rating(), stop.review());
       return;
     }
-    List<Stop> stops = order.stops();
+    List<Stop> stops = order.activeStops();
     int[] scores = new int[stops.size() + 1];
     Field[] comments = new Field[scores.length];
     Button save =

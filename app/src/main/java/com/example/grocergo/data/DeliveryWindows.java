@@ -6,14 +6,20 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
+import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// quản lý ngày giao và giờ chốt theo giờ địa phương
+// quản lý ngày giao và giờ chốt theo múi giờ Asia/Ho_Chi_Minh và đồng hồ server (NEW-07)
 public final class DeliveryWindows {
+  public static final TimeZone ZONE = TimeZone.getTimeZone("Asia/Ho_Chi_Minh");
   private static final Locale VI = Locale.forLanguageTag("vi-VN");
   private static final Pattern SAVED_WINDOW =
       Pattern.compile("(\\d{2}/\\d{2}) · \\d{2}:\\d{2} – (\\d{2}:\\d{2})$");
+
+  private static volatile boolean serverClockSynced;
+  private static volatile long serverBaseMillis;
+  private static volatile long serverBaseMonoNanos;
 
   public static final class Slot {
     public final String label;
@@ -36,8 +42,36 @@ public final class DeliveryWindows {
 
   private DeliveryWindows() {}
 
+  /** Ghi mốc giờ server kèm đồng hồ đơn điệu (nanoTime) để chống chỉnh giờ máy. */
+  public static void syncServerTime(long serverMillis) {
+    syncServerTime(serverMillis, System.nanoTime());
+  }
+
+  public static void syncServerTime(long serverMillis, long monotonicNanos) {
+    if (serverMillis <= 0) return;
+    serverBaseMillis = serverMillis;
+    serverBaseMonoNanos = monotonicNanos;
+    serverClockSynced = true;
+  }
+
+  public static void resetServerTime() {
+    serverClockSynced = false;
+    serverBaseMillis = 0;
+    serverBaseMonoNanos = 0;
+  }
+
+  public static long now() {
+    return now(System.nanoTime(), System.currentTimeMillis());
+  }
+
+  public static long now(long monotonicNanos, long fallbackDeviceWallMillis) {
+    if (!serverClockSynced) return fallbackDeviceWallMillis;
+    long elapsedMs = Math.max(0L, (monotonicNanos - serverBaseMonoNanos) / 1_000_000L);
+    return serverBaseMillis + elapsedMs;
+  }
+
   public static long day(long now, int offset) {
-    Calendar date = Calendar.getInstance();
+    Calendar date = Calendar.getInstance(ZONE);
     date.setTimeInMillis(now);
     date.set(Calendar.HOUR_OF_DAY, 0);
     date.set(Calendar.MINUTE, 0);
@@ -48,16 +82,19 @@ public final class DeliveryWindows {
   }
 
   public static String label(long date) {
-    return new SimpleDateFormat("EEE, dd/MM", VI).format(date);
+    SimpleDateFormat format = new SimpleDateFormat("EEE, dd/MM", VI);
+    format.setTimeZone(ZONE);
+    return format.format(date);
   }
 
   // lấy lại hạn giao của đơn cũ có lưu ngày và giờ dưới dạng nhãn
   static long legacyDeadline(String window, long now) {
     Matcher saved = SAVED_WINDOW.matcher(window);
     if (!saved.find()) return 0;
-    Calendar date = Calendar.getInstance();
+    Calendar date = Calendar.getInstance(ZONE);
     date.setTimeInMillis(now);
     SimpleDateFormat format = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.ROOT);
+    format.setTimeZone(ZONE);
     format.setLenient(false);
     try {
       date.setTime(
@@ -114,10 +151,12 @@ public final class DeliveryWindows {
   }
 
   private static long dateAt(long date, int minutes) {
-    Calendar cutoff = Calendar.getInstance();
+    Calendar cutoff = Calendar.getInstance(ZONE);
     cutoff.setTimeInMillis(date);
     cutoff.set(Calendar.HOUR_OF_DAY, minutes / 60);
     cutoff.set(Calendar.MINUTE, minutes % 60);
+    cutoff.set(Calendar.SECOND, 0);
+    cutoff.set(Calendar.MILLISECOND, 0);
     return cutoff.getTimeInMillis();
   }
 

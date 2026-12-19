@@ -280,6 +280,7 @@ public class Group1MoneyFixesTest {
     assertEquals(115000, order.lineHold(0));
 
     int fishStop = order.stops().get(0).shop.equals("Sạp Cá Anh Tư") ? 0 : 1;
+    assertTrue(s.accounts().login("0900000003", "123456")); // S02 báo hết hàng
     s.reportOutOfStock(order, fishStop, 0);
 
     // S07 giá 120.000 > 115.000 bị loại -> món 0 bị hủy (không gán S07 để gây treo canReady)
@@ -316,10 +317,12 @@ public class Group1MoneyFixesTest {
             0,
             FeePolicy.DEFAULT);
     order.dispatch();
+    assertTrue(s.accounts().login("0900000005", "123456")); // S04 báo hết hàng
     s.reportOutOfStock(order, 0, 0);
     assertTrue(order.isCancelledLine(0));
 
     // Hạ giá S08 xuống 115.000đ (<= 120% và <= 115% hold) -> được chuyển sang S08
+    assertTrue(s.accounts().login("0900000012", "123456"));
     assertTrue(s.saveDailyListing(s08Rice, SaleDay.date(0), 115000, true, 10, 2));
     Order order2 =
         new Order(
@@ -331,6 +334,7 @@ public class Group1MoneyFixesTest {
             0,
             FeePolicy.DEFAULT);
     order2.dispatch();
+    assertTrue(s.accounts().login("0900000005", "123456")); // S04 báo hết hàng
     s.reportOutOfStock(order2, 0, 0);
     assertFalse(order2.isCancelledLine(0));
     assertEquals("Tiệm Gạo Chợ Mới", order2.assignedShop(0));

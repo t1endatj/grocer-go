@@ -101,13 +101,20 @@ public final class DemoOrders {
     for (OrderListener listener : listeners) listener.onOrdersChanged();
   }
 
-  private boolean canActForShop(String shop) {
+  boolean canActForShop(String shop) {
     if (accounts.isAdmin()) return true;
     AdminStore.Partner partner = accounts.partner();
     return partner != null
         && !partner.driver
         && partner.status == AdminStore.PartnerStatus.APPROVED
         && partner.name.equals(shop);
+  }
+
+  private boolean canActForStop(Order order, int stop) {
+    return order != null
+        && stop >= 0
+        && stop < order.stops().size()
+        && canActForShop(order.stops().get(stop).shop);
   }
 
   public void acceptStop(Order order, int stop) {
@@ -179,6 +186,7 @@ public final class DemoOrders {
       RemoteActions.send("fillSampleMeasurements", order.number(), stop);
       return;
     }
+    if (!canActForStop(order, stop)) return;
     order.fillSampleMeasurements(stop);
     commitChange();
   }
@@ -186,6 +194,7 @@ public final class DemoOrders {
   public void updateWeight(Order order, int stop, int line, int grams) {
     if (RemoteActions.enabled())
       RemoteActions.draft("updateWeight", order.number(), stop, line, grams);
+    if (!canActForStop(order, stop)) return;
     order.weigh(stop, line, grams);
     commitChange();
   }
@@ -193,6 +202,7 @@ public final class DemoOrders {
   public void updateActualPrice(Order order, int stop, int line, int amount) {
     if (RemoteActions.enabled())
       RemoteActions.draft("updateActualPrice", order.number(), stop, line, amount);
+    if (!canActForStop(order, stop)) return;
     order.setActualPrice(stop, line, amount);
     commitChange();
   }
@@ -222,6 +232,9 @@ public final class DemoOrders {
     List<String> replaced;
     switch (category) {
       case SCALE:
+        if (lineIndex < 0
+            || lineIndex >= order.lineCount()
+            || !canActForShop(order.assignedShop(lineIndex))) return Collections.emptyList();
         replaced =
             replaceExisting
                 ? order.photos.replaceScalePhotos(lineIndex, paths)
@@ -324,11 +337,15 @@ public final class DemoOrders {
   }
 
   public void finishTrip(Order order) {
+    finishTrip(order, System.currentTimeMillis());
+  }
+
+  public void finishTrip(Order order, long now) {
     if (RemoteActions.enabled()) {
       RemoteActions.send("finishTrip", order.number());
       return;
     }
-    if (isCurrentDriver(order) && order.finishDelivery(System.currentTimeMillis())) commitChange();
+    if (isCurrentDriver(order) && order.finishDelivery(now)) commitChange();
   }
 
   boolean startSampleComplaintWindow(long now) {
@@ -486,6 +503,7 @@ public final class DemoOrders {
     for (Order order : orders)
       if (order.isDelivered()) {
         for (Stop stop : order.stops()) {
+          if (stop.isCancelled()) continue;
           Payout summary = summaries.computeIfAbsent(stop.shop, shop -> new Payout());
           if (order.paidShops.contains(stop.shop)) summary.paid++;
           else {
@@ -538,15 +556,16 @@ public final class DemoOrders {
       RemoteActions.send("submitReview", order.number(), scores, comments);
       return true;
     }
+    List<Stop> active = order.activeStops();
     if (!order.delivered
         || order.isReviewed()
-        || scores.length != order.stops.size() + 1
+        || scores.length != active.size() + 1
         || comments.length != scores.length) return false;
     for (int score : scores) if (!WalletComplaintService.isValidStarScore(score)) return false;
     order.driverRating = scores[0];
     order.driverReview = comments[0];
-    for (int i = 0; i < order.stops.size(); i++) {
-      Stop stop = order.stops.get(i);
+    for (int i = 0; i < active.size(); i++) {
+      Stop stop = active.get(i);
       stop.rating = scores[i + 1];
       stop.review = comments[i + 1];
     }

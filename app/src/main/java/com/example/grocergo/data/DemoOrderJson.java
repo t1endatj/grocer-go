@@ -270,10 +270,15 @@ public final class DemoOrderJson {
     order.lockedPrices = entry.optBoolean("lockedPrices");
     order.rebuildStops();
     for (int i = 0; i < order.stops.size(); i++) {
-      order.stops.get(i).state =
-          StopState.values()[bounded(stops.optInt(i), StopState.values().length)];
-      order.stops.get(i).rating = ratings.optInt(i);
-      if (reviews != null) order.stops.get(i).review = reviews.optString(i, "");
+      Stop stop = order.stops.get(i);
+      if (stop.isCancelled()) continue;
+      if (i < stops.length()) {
+        StopState savedState =
+            StopState.values()[bounded(stops.optInt(i), StopState.values().length)];
+        if (savedState != StopState.CANCELLED) stop.state = savedState;
+      }
+      if (ratings != null && i < ratings.length()) stop.rating = ratings.optInt(i);
+      if (reviews != null && i < reviews.length()) stop.review = reviews.optString(i, "");
     }
     order.claimed = entry.optBoolean("claimed");
     order.delivered = entry.optBoolean("delivered");

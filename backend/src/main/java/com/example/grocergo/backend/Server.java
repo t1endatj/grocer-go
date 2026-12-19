@@ -24,6 +24,8 @@ public final class Server {
   static final Set<String> PERSONAL =
       Set.of(
           "address", "stock", "deliveryDay", "deliveryWindow", "cart", "addresses", "driverOnline");
+  static final Set<String> FORBIDDEN_CLIENT_FIELDS =
+      Set.of("deliveryFee", "commissionPercent", "totalAmount", "walletBalance");
   static final String BASE =
       System.getenv().getOrDefault("PUBLIC_URL", "https://grocer.caohoangphuc.id.vn");
   static final String DB =
@@ -92,10 +94,14 @@ public final class Server {
     final Prefs prefs = new Prefs();
     final DemoStore store;
     final long revision;
+    final java.util.function.LongSupplier clock;
+    final Map<String, String> testMedia;
 
     Domain(Connection db, String phone) throws SQLException {
       this.db = db;
       this.phone = phone;
+      this.clock = System::currentTimeMillis;
+      this.testMedia = null;
       try (var q =
               db.prepareStatement(
                   "SELECT shared::text,admin::text,revision FROM domain_state WHERE id=1 FOR"
@@ -121,6 +127,30 @@ public final class Server {
       }
       store = new DemoStore(prefs);
       store.orders().removeDemoSeed();
+    }
+
+    // Constructor bộ nhớ dùng cho unit test ma trận phân quyền & mốc thời gian server (NEW-03)
+    Domain(
+        String sharedJson,
+        String adminJson,
+        String phone,
+        java.util.function.LongSupplier clock,
+        Map<String, String> testMedia) {
+      this.db = null;
+      this.phone = phone;
+      this.revision = 1;
+      this.clock = clock == null ? System::currentTimeMillis : clock;
+      this.testMedia = testMedia;
+      JSONObject state = new JSONObject(sharedJson);
+      state.put("phone", phone);
+      prefs.values.put(STATE, state.toString());
+      prefs.values.put(ADMIN, adminJson);
+      store = new DemoStore(prefs);
+      store.orders().removeDemoSeed();
+    }
+
+    long nowMillis() {
+      return clock.getAsLong();
     }
 
     void persist() throws SQLException {
@@ -258,6 +288,7 @@ public final class Server {
           .put("admin", adminView)
           .put("adminVersion", hash(prefs.getString(ADMIN, "{}")))
           .put("revision", revision)
+          .put("serverTime", nowMillis())
           .put("result", result == null ? JSONObject.NULL : result)
           .put("smsMode", "demo")
           .put(
@@ -309,6 +340,14 @@ public final class Server {
     }
 
     Object command(String op, JSONArray a, JSONObject body) throws Exception {
+      if (body != null) {
+        for (String forbidden : FORBIDDEN_CLIENT_FIELDS) {
+          require(
+              !body.has(forbidden),
+              400,
+              "Trường " + forbidden + " không được phép chỉnh sửa từ client.");
+        }
+      }
       DemoOrders orders = store.orders();
       Order o;
       if (Set.of("selectCartLine", "setCartQuantity", "setCartNote", "removeCartLine")
@@ -427,7 +466,7 @@ public final class Server {
               subtotal += (long) item.price();
             }
             require(subtotal <= 20000000, 400, "Tổng giá trị đơn vượt giới hạn.");
-            o = store.placeOrder();
+            o = store.placeOrder(nowMillis());
             require(
                 o != null, 409, "Không thể đặt đơn: kiểm tra giỏ hàng, số dư và khung giờ giao.");
             return o.number();
@@ -551,12 +590,20 @@ public final class Server {
         case "updateWeight":
           o = order(a);
           line(o, a.getInt(1), a.getInt(2));
+          require(
+              o.stops().get(a.getInt(1)).state == StopState.ACCEPTED,
+              409,
+              "Đơn con không còn cho phép sửa số cân.");
           require(a.getInt(3) >= 0 && a.getInt(3) <= 100000, 400, "Số cân không hợp lệ.");
           orders.updateWeight(o, a.getInt(1), a.getInt(2), a.getInt(3));
           return true;
         case "updateActualPrice":
           o = order(a);
           line(o, a.getInt(1), a.getInt(2));
+          require(
+              o.stops().get(a.getInt(1)).state == StopState.ACCEPTED,
+              409,
+              "Đơn con không còn cho phép sửa số cân.");
           require(a.getInt(3) >= 0 && a.getInt(3) <= 10000000, 400, "Giá không hợp lệ.");
           orders.updateActualPrice(o, a.getInt(1), a.getInt(2), a.getInt(3));
           return true;
@@ -595,7 +642,7 @@ public final class Server {
           role(Role.DRIVER);
           o = order(a);
           require(orders.isCurrentDriver(o), 403, "Bạn chưa nhận chuyến này.");
-          orders.finishTrip(o);
+          orders.finishTrip(o, nowMillis());
           return o.isDelivered();
         case "attachPhotos":
           {
@@ -629,7 +676,7 @@ public final class Server {
           o = order(a);
           customerOrder(o);
           return orders.submitComplaint(
-              o, a.getInt(1), text(a.getString(2), 1000), "", System.currentTimeMillis());
+              o, a.getInt(1), text(a.getString(2), 1000), "", nowMillis());
         case "submitReview":
           {
             o = order(a);
@@ -653,7 +700,7 @@ public final class Server {
           return orders.resolveComplaint(o, a.getInt(1), a.getBoolean(2));
         case "cancelOverdue":
           role(Role.ADMIN);
-          return orders.cancelOverdue(order(a), System.currentTimeMillis());
+          return orders.cancelOverdue(order(a), nowMillis());
         case "recordPayout":
           role(Role.ADMIN);
           return orders.recordPayout(text(a.getString(0), 100));
@@ -703,6 +750,14 @@ public final class Server {
 
     void verifyMedia(String path, ImageCategory category) throws Exception {
       require(path.startsWith(BASE + "/v1/media/"), 400, "Ảnh phải được tải lên server.");
+      if (db == null) {
+        String expected = phone + ":" + category.name();
+        require(
+            testMedia != null && expected.equals(testMedia.get(path)),
+            403,
+            "Bạn không sở hữu ảnh này.");
+        return;
+      }
       UUID id = UUID.fromString(path.substring((BASE + "/v1/media/").length()));
       try (var q =
           db.prepareStatement("SELECT 1 FROM media WHERE id=? AND owner_phone=? AND category=?")) {

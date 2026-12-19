@@ -322,6 +322,7 @@ public final class RemoteActions {
                   online.edit().remove("pending").apply();
                   busy(false);
                   if (silent) {
+                    DeliveryWindows.syncServerTime(finalResponse.optLong("serverTime"));
                     displayed = finalResponse;
                     online.edit().putString("snapshot", finalResponse.toString()).apply();
                     copySnapshot(finalResponse);
@@ -380,6 +381,7 @@ public final class RemoteActions {
                   MAIN.post(
                       () -> {
                         polling = false;
+                        DeliveryWindows.syncServerTime(response.optLong("serverTime"));
                         if (session.equals(token)) connection("");
                         if (!inFlight
                             && session.equals(token)
@@ -413,6 +415,7 @@ public final class RemoteActions {
   }
 
   private static void apply(JSONObject response, String op) {
+    DeliveryWindows.syncServerTime(response.optLong("serverTime"));
     displayed = response;
     online.edit().putString("snapshot", response.toString()).apply();
     copySnapshot(response);

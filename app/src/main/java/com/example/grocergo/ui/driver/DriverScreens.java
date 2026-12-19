@@ -201,7 +201,7 @@ public final class DriverScreens {
   private void tripCard(LinearLayout items, Order order, boolean waiting, boolean locked) {
     LinearLayout card = ui.card(items);
     ui.title(card, "Chuyến " + order.code());
-    for (Stop stop : order.stops()) ui.note(card, "Lấy · " + stop.shop);
+    for (Stop stop : order.activeStops()) ui.note(card, "Lấy · " + stop.shop);
     ui.body(card, "→ " + order.address().street);
     Quote quote = order.currentQuote();
     ui.note(card, quote.route() + " · " + order.window());
@@ -238,12 +238,15 @@ public final class DriverScreens {
           R.drawable.ic_pin,
           () -> app.navigate(DRIVER_HANDOFF));
     ui.heading(
-        items, "Điểm lấy hàng · " + order.pickedCount() + "/" + order.stops().size(), "", null);
+        items, "Điểm lấy hàng · " + order.pickedCount() + "/" + order.activeStopCount(), "", null);
     List<Stop> stops = order.stops();
+    int displayIndex = 0;
     for (int i = 0; i < stops.size(); i++) {
       Stop stop = stops.get(i);
+      if (stop.isCancelled()) continue;
+      displayIndex++;
       LinearLayout card = ui.card(items);
-      ui.title(card, "Điểm " + (i + 1) + " · " + stop.shop);
+      ui.title(card, "Điểm " + displayIndex + " · " + stop.shop);
       ui.badge(card, stop.statusLabel());
       if (stage == Stage.COLLECTING && i == order.nextPickup()) pickupChecklist(card, order, i);
       else for (int line : stop.lineIndexes()) ui.orderFood(card, order, line, stop.isReady());

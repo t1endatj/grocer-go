@@ -6,6 +6,7 @@ import static com.example.grocergo.util.Formatters.digits;
 import android.text.InputType;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import com.example.grocergo.BuildConfig;
 import com.example.grocergo.MainActivity;
 import com.example.grocergo.R;
 import com.example.grocergo.data.DemoAccounts;
@@ -24,7 +25,17 @@ public final class AuthScreens {
     this.accounts = accounts;
   }
 
+  // Nút tài khoản dùng thử và OTP cố định chỉ hiển thị trong bản debug (NEW-04)
+  public static boolean showDemoControls(boolean debugBuild) {
+    return debugBuild;
+  }
+
+  public static String sampleOtpForBuild(boolean debugBuild) {
+    return debugBuild ? DemoAccounts.SAMPLE_OTP : "";
+  }
+
   public void showLogin(String pendingPhone, boolean adminLogin) {
+    boolean demo = showDemoControls(BuildConfig.DEBUG);
     ui.hero(
         get(app.screen(), R.id.hero),
         "Đi chợ online",
@@ -40,20 +51,24 @@ public final class AuthScreens {
             InputType.TYPE_CLASS_PHONE,
             10,
             false);
-    ui.note(card, "Bản mẫu dùng OTP hiển thị trong app.");
-    if (adminLogin) ui.badge(card, "Quản trị viên mẫu");
+    if (demo) {
+      ui.note(card, "Bản mẫu dùng OTP hiển thị trong app.");
+      if (adminLogin) ui.badge(card, "Quản trị viên mẫu");
+    }
     Button next = ui.button(card, "Tiếp tục", () -> app.requestOtp(digits(phone.value())));
     ui.button(card, "Tạo tài khoản", () -> app.startRegistration(digits(phone.value())), true);
-    ui.button(
-        card,
-        "Tài khoản dùng thử",
-        () ->
-            ui.pick(
-                "Tài khoản dùng thử",
-                accounts.demoAccounts(),
-                -1,
-                index -> phone.entry.setText(accounts.demoPhone(index))),
-        true);
+    if (demo) {
+      ui.button(
+          card,
+          "Tài khoản dùng thử",
+          () ->
+              ui.pick(
+                  "Tài khoản dùng thử",
+                  accounts.demoAccounts(),
+                  -1,
+                  index -> phone.entry.setText(accounts.demoPhone(index))),
+          true);
+    }
     Runnable validate =
         () -> {
           String digits = digits(phone.value());
@@ -64,14 +79,15 @@ public final class AuthScreens {
   }
 
   public void showOtp(String pendingPhone, String code) {
+    boolean demo = showDemoControls(BuildConfig.DEBUG) && code != null && !code.isEmpty();
     ui.hero(
         get(app.screen(), R.id.hero),
         "Số điện thoại",
         pendingPhone,
-        "Nhập mã để hoàn tất đăng nhập mẫu.",
+        demo ? "Nhập mã để hoàn tất đăng nhập mẫu." : "Nhập mã OTP 6 chữ số đã gửi về điện thoại.",
         R.drawable.ic_user);
     LinearLayout card = ui.card(get(app.screen(), R.id.items));
-    ui.title(card, "Mã thử: " + code);
+    if (demo) ui.title(card, "Mã thử: " + code);
     Field field =
         ui.field(
             card,
@@ -85,9 +101,12 @@ public final class AuthScreens {
     ui.watch(
         field.entry,
         value -> {
-          confirm.setEnabled(value.equals(code));
+          boolean valid = demo ? value.equals(code) : value.matches("[0-9]{6}");
+          confirm.setEnabled(valid);
           field.helper(
-              value.length() == code.length() && !value.equals(code) ? "Mã chưa đúng." : "",
+              demo && value.length() == code.length() && !value.equals(code)
+                  ? "Mã chưa đúng."
+                  : "",
               true,
               ui.color(R.color.muted));
         });

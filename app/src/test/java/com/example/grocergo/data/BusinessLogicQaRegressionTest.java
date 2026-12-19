@@ -111,6 +111,8 @@ public class BusinessLogicQaRegressionTest {
       if (order.stops().get(i).shop.equals("Sạp Cá Anh Tư")) fishStop = i;
     }
     assertTrue(fishStop >= 0);
+    // Đăng nhập đúng chủ sạp S02 (Sạp Cá Anh Tư) trước khi báo hết hàng (NEW-04)
+    assertTrue(s.accounts().login("0900000003", "123456"));
     s.reportOutOfStock(order, fishStop, 0);
     assertEquals("Sạp Cá Chú Sáu", order.assignedShop(0));
     assertEquals(128000, order.replacementPrices[0]);
@@ -146,7 +148,8 @@ public class BusinessLogicQaRegressionTest {
     assertFalse(order.allReady());
     assertEquals(0L, order.readyAt);
 
-    // Sạp B báo hết hàng dòng cuối -> hủy dòng, sạp A đã READY nên order.readyAt phải > 0
+    // Sạp B (S02 - Sạp Cá Anh Tư) báo hết hàng dòng cuối -> hủy dòng, sạp A đã READY nên order.readyAt phải > 0
+    assertTrue(s.accounts().login("0900000003", "123456"));
     s.reportOutOfStock(order, stopB, lineB);
     assertTrue(order.allReady());
     assertTrue(order.readyAt > 0L);

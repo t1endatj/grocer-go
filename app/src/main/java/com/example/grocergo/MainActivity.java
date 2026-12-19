@@ -500,7 +500,7 @@ public final class MainActivity extends Activity {
         authScreens.showLogin(otpPhone, AdminStore.SAMPLE_PHONE.equals(otpPhone));
         break;
       case OTP:
-        authScreens.showOtp(otpPhone, DemoAccounts.SAMPLE_OTP);
+        authScreens.showOtp(otpPhone, AuthScreens.sampleOtpForBuild(BuildConfig.DEBUG));
         break;
       case REGISTER:
         registrationScreen.show(
