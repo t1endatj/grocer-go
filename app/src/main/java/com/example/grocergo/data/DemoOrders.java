@@ -227,7 +227,8 @@ public final class DemoOrders {
           replaceExisting);
       return Collections.emptyList();
     }
-    if (order == null || category == null || paths == null || paths.isEmpty())
+    if (order == null || category == null || paths == null) return Collections.emptyList();
+    if (paths.isEmpty() && !(category == ImageCategory.REVIEW && replaceExisting))
       return Collections.emptyList();
     List<String> replaced;
     switch (category) {
@@ -262,6 +263,13 @@ public final class DemoOrders {
             replaceExisting
                 ? order.photos.replaceComplaintPhotos(paths)
                 : addAndReturnEmpty(order.photos.addComplaintPhotos(paths));
+        break;
+      case REVIEW:
+        if (!order.isDelivered() || order.isReviewed()) return Collections.emptyList();
+        replaced =
+            replaceExisting
+                ? order.photos.replaceReviewPhotos(lineIndex, paths)
+                : addAndReturnEmpty(order.photos.addReviewPhotos(lineIndex, paths));
         break;
       default:
         return Collections.emptyList();

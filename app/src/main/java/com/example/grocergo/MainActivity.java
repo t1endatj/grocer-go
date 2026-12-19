@@ -725,6 +725,10 @@ public final class MainActivity extends Activity {
       com.example.grocergo.data.RemoteActions.authenticate(otpPhone, code, registrationDraft);
       return;
     }
+    if (!BuildConfig.DEBUG && DemoAccounts.SAMPLE_OTP.equals(code)) {
+      Toast.makeText(this, "Chế độ OTP demo chỉ bật ở bản debug.", Toast.LENGTH_SHORT).show();
+      return;
+    }
     boolean signedIn =
         registrationDraft == null ? accounts.login(otpPhone, code) : registerPendingAccount(code);
     if (!signedIn) return;
@@ -916,6 +920,30 @@ public final class MainActivity extends Activity {
     photoPicker.chooseComplaintPhotos(current.number(), remaining, replaceExisting);
   }
 
+  public void chooseReviewPhotos(int targetIndex) {
+    Order current = order();
+    int remaining = current.photos().remainingSlots(ImageCategory.REVIEW, targetIndex, false);
+    if (remaining <= 0) {
+      Toast.makeText(
+              this,
+              "Chỉ đính kèm tối đa " + ImageCategory.REVIEW.maxCount() + " ảnh cho mỗi đánh giá.",
+              Toast.LENGTH_SHORT)
+          .show();
+      return;
+    }
+    photoPicker.chooseReviewPhotos(current.number(), targetIndex, remaining, false);
+  }
+
+  public void removeReviewPhoto(Order order, int targetIndex, int photoIndex) {
+    List<String> current = new java.util.ArrayList<>(order.photos().reviewPhotos(targetIndex));
+    if (photoIndex < 0 || photoIndex >= current.size()) return;
+    current.remove(photoIndex);
+    List<String> replaced =
+        orderData.attachPhotos(order, ImageCategory.REVIEW, targetIndex, current, true);
+    imageUploadService.deleteReplacedIfUnusedAsync(replaced, orderData.referencedPhotoPaths());
+    refresh();
+  }
+
   public void reportOutOfStock(Order order, int stop, int line) {
     List<String> clearedPhotos = data.reportOutOfStock(order, stop, line);
     imageUploadService.deleteReplacedIfUnusedAsync(clearedPhotos, orderData.referencedPhotoPaths());
@@ -1003,6 +1031,8 @@ public final class MainActivity extends Activity {
       case COMPLAINT:
         return page == Page.COMPLAINT
             && orderData.canSubmitComplaint(target, System.currentTimeMillis());
+      case REVIEW:
+        return page == Page.REVIEW && target.isDelivered() && !target.isReviewed();
       default:
         return false;
     }

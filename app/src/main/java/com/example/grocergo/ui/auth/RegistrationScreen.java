@@ -102,7 +102,7 @@ public final class RegistrationScreen {
         ui.title(card,accounts.partnerName());
         ui.note(card,accounts.phone());
         if(!rejected) ui.button(card,"Kiểm tra trạng thái",app::checkApproval,true);
-        ui.button(app.actionFooter(),"Đăng xuất",app::logout);
+        ui.logoutAction(app.actionFooter(), "Đăng xuất", app::logout);
     }
 
     private MarketViews.Field field(LinearLayout target,String name,Bundle draft,String key) {

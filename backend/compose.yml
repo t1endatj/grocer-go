@@ -28,6 +28,7 @@ services:
       SCHEMA_FILE: /app/migrations/001_initial.sql
       BIND_HOST: 0.0.0.0
       PUBLIC_URL: ${PUBLIC_URL:-https://grocer.caohoangphuc.id.vn}
+      DEMO_OTP_ENABLED: ${DEMO_OTP_ENABLED:-false}
       PORT: 18087
     volumes:
       - ${API_JAR:-./runtime/prod.jar}:/app/api.jar:ro

@@ -89,16 +89,16 @@ Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên 
   ```
 
 ### 3.6. Quy ước xử lý tình huống biên, Toàn vẹn dữ liệu & Bảo mật
-- **Chuyển sạp khi hết hàng & Phí ship:** Khi chuyển món sang sạp khác (tối đa 1 lần), hệ thống ưu tiên sạp còn lại đang có trong đơn và bảo đảm tổng số điểm dừng **không vượt quá 3 sạp**. Phí ship **không tăng thêm** đối với khách nếu sạp thay thế xa hơn; nếu giảm điểm dừng thì tính giảm phí ship khi quyết toán; nếu toàn bộ món bị hủy thì đơn chuyển `Hủy` và **hoàn 100% tạm giữ**.
+- **Chuyển sạp khi hết hàng & Phí ship:** Khi chuyển món sang sạp khác (tối đa 1 lần), hệ thống ưu tiên sạp còn lại đang có trong đơn và bảo đảm tổng số điểm dừng **không vượt quá 3 sạp**. Sạp thay thế bị giới hạn đơn giá trong phạm vi **115% mức tạm giữ của dòng** (`lineHoldLimit`) để đảm bảo không vượt số tiền đã tạm giữ của khách (khác với mức **120%** dùng khi so sánh/lọc sạp ban đầu lúc đặt đơn). Phí ship **không tăng thêm** đối với khách nếu sạp thay thế xa hơn; nếu giảm điểm dừng thì tính giảm phí ship khi quyết toán; nếu toàn bộ món bị hủy thì đơn chuyển `Hủy` và **hoàn 100% tạm giữ**.
 - **Chuyển trạng thái sang `Chờ tài xế`:** Chỉ phát chuyến khi **toàn bộ đơn con còn hiệu lực** của đơn đã bấm *"Đã chuẩn bị xong"* (cần kiểm tra lại điều kiện này ngay khi có món bị hủy do hết hàng để tránh treo đơn).
 - **Đổi địa chỉ trước khi đặt (`UC03`):** Mỗi khi khách thay đổi địa chỉ giao hàng, hệ thống kiểm tra lại bán kính `R` cho toàn bộ giỏ hàng và cảnh báo các món không thể giao tại địa chỉ mới.
 - **Điều phối tài xế (`UC10`, `UC11`):**
   - Danh sách chuyến chờ hiển thị đầy đủ số điểm lấy, tổng km, khung giờ giao và phí giao hàng trước khi tài xế nhận.
   - Mỗi tài xế chỉ nhận **tối đa 1 chuyến đang thực hiện** tại một thời điểm.
-  - Bắt buộc dùng **Firestore Transaction** (`status == "Chờ tài xế" && driverId == null`) khi nhận chuyến để tránh 2 tài xế nhận trùng một đơn.
+  - Bắt buộc dùng **PostgreSQL Transaction (`SELECT ... FOR UPDATE` / serializable row locking)** ở backend (`Server.java`) khi nhận chuyến, đặt đơn và duyệt hoàn tiền để tránh race condition.
 - **Lưu bản sao (Snapshot) vào đơn hàng:** Khi tạo đơn, lưu cố định bản sao `tên món, đơn vị, đơn giá, bảng phí ship, % hoa hồng` vào document `order` để việc người bán sửa giá (`UC08`) hoặc Admin đổi cấu hình (`UC13`) không làm sai lệch các đơn đang chạy hay biên nhận cũ.
 - **Hủy đơn & Phạm vi đồ án:** Khách được hủy đơn (hoàn 100% tạm giữ) khi đơn còn ở trạng thái `Đã đặt`; trường hợp đơn bị treo quá giờ giao do Admin hủy và hoàn tiền. Trong phạm vi đồ án, giả định khách nhận hàng đúng khung giờ đã chọn.
-- **Phân quyền dữ liệu (Firestore Security Rules):** Áp dụng kiểm soát quyền ghi/đọc theo `uid` và `role` (chỉ `Admin` được sửa `system_config` và duyệt đối tác; `Seller` chỉ thao tác đúng đơn con của gian hàng mình; `Driver` chỉ cập nhật chuyến được gán cho mình).
+- **Phân quyền dữ liệu & Bảo mật OTP:** Kiểm soát quyền truy cập ở tầng backend API (`Server.java`) theo token phiên và `role` (chỉ `Admin` được sửa cấu hình và duyệt đối tác; `Seller` chỉ thấy đơn đã phát chuyến và dữ liệu thuộc gian hàng mình; `Driver` chỉ thấy chuyến chờ hoặc chuyến đang giao của mình). OTP demo (`123456`) chỉ được chấp nhận khi biến môi trường `DEMO_OTP_ENABLED=true` (dùng khi demo/test) và tắt mặc định ở production (`release`).
 
 ---
 
@@ -130,7 +130,7 @@ Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên 
 
 ### Công nghệ sử dụng
 - **Ngôn ngữ & Nền tảng:** Java 11, Android SDK (`minSdk 24`), giao diện XML Native.
-- **Xác thực & Cơ sở dữ liệu thời gian thực:** Firebase Authentication, Cloud Firestore (`SnapshotListener`, `Transaction`).
+- **Xác thực & Cơ sở dữ liệu:** Backend Java HTTP API (`com.sun.net.httpserver`), PostgreSQL 16 (transaction + row locking), đồng bộ trạng thái qua HTTP polling.
 - **Bản đồ & Định vị:** OpenStreetMap (`osmdroid`), công thức khoảng cách Haversine.
 - **Lưu trữ hình ảnh:** Dịch vụ upload ảnh phục vụ ảnh đồng hồ cân, ảnh bàn giao chuyến và ảnh khiếu nại.
 
@@ -144,7 +144,7 @@ grocer-go/
 │   │   │   ├── model/
 │   │   │   │   └── MarketData.java               # Thực thể dữ liệu & trạng thái đơn hàng
 │   │   │   ├── data/
-│   │   │   │   ├── DemoStore.java                # Kho lưu trữ dữ liệu ứng dụng (kết nối Firestore)
+│   │   │   │   ├── DemoStore.java                # Kho lưu trữ dữ liệu ứng dụng (đồng bộ qua Backend API)
 │   │   │   │   └── AdminStore.java               # Kho cấu hình & hồ sơ đối tác quản trị
 │   │   │   ├── service/
 │   │   │   │   ├── OrderDispatchService.java     # Phân đơn, lọc sạp & gom chuyến (UC15)

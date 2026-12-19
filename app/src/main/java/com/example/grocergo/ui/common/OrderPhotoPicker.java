@@ -137,6 +137,21 @@ public final class OrderPhotoPicker {
         choose(orderNumber, -1, ImageCategory.COMPLAINT, -1, remainingSlots, replaceExisting);
     }
 
+    public void chooseReviewPhotos(
+            int orderNumber, int targetIndex, int remainingSlots, boolean replaceExisting) {
+        int maxCount = Math.max(1, Math.min(remainingSlots, ImageCategory.REVIEW.maxCount()));
+        PickRequest request =
+                new PickRequest(
+                        UUID.randomUUID().toString(),
+                        orderNumber,
+                        -1,
+                        ImageCategory.REVIEW,
+                        targetIndex,
+                        replaceExisting,
+                        maxCount);
+        openSource(request, false);
+    }
+
     /**
      * Hiển thị hộp thoại chọn nguồn ảnh (chụp ảnh hoặc thư viện thiết bị).
      */
@@ -148,7 +163,7 @@ public final class OrderPhotoPicker {
             orderNumber,
             stopIndex,
             category,
-            category == ImageCategory.SCALE ? lineIndex : -1,
+            (category == ImageCategory.SCALE || category == ImageCategory.REVIEW) ? lineIndex : -1,
             replaceExisting,
             maxCount
         );

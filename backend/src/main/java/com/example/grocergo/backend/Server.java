@@ -26,6 +26,8 @@ public final class Server {
           "address", "stock", "deliveryDay", "deliveryWindow", "cart", "addresses", "driverOnline");
   static final Set<String> FORBIDDEN_CLIENT_FIELDS =
       Set.of("deliveryFee", "commissionPercent", "totalAmount", "walletBalance");
+  static final boolean DEMO_OTP_ENABLED =
+      "true".equalsIgnoreCase(System.getenv().getOrDefault("DEMO_OTP_ENABLED", "false"));
   static final String BASE =
       System.getenv().getOrDefault("PUBLIC_URL", "https://grocer.caohoangphuc.id.vn");
   static final String DB =
@@ -232,7 +234,7 @@ public final class Server {
       if (store.accounts().awaitsApproval()) return false;
       if (role == Role.SELLER) {
         String name = shopName();
-        return o.stops().stream().anyMatch(s -> s.shop.equals(name));
+        return o.dispatchStarted && o.stops().stream().anyMatch(s -> s.shop.equals(name));
       }
       return store.orders().isCurrentDriver(o)
           || (o.allReady() && !o.isDelivered() && store.orders().isAvailableToDriver(o));
@@ -255,6 +257,8 @@ public final class Server {
         } else if (role == Role.DRIVER) {
           if (store.orders().isCurrentDriver(o) && o.photos().handoverPhotos().contains(ref))
             return true;
+          if (store.orders().isCurrentDriver(o) && o.photos().reviewPhotos(-1).contains(ref))
+            return true;
           if (store.orders().isCurrentDriver(o)) {
             for (int i = 0; i < o.lineCount(); i++) {
               if (o.photos().scalePhotos(i).contains(ref)) return true;
@@ -262,8 +266,10 @@ public final class Server {
           }
         } else if (role == Role.SELLER) {
           String shop = shopName();
-          for (Stop s : o.stops()) {
+          for (int sIdx = 0; sIdx < o.stops().size(); sIdx++) {
+            Stop s = o.stops().get(sIdx);
             if (!s.shop.equals(shop)) continue;
+            if (o.photos().reviewPhotos(sIdx).contains(ref)) return true;
             for (int lineIndex : s.lineIndexes()) {
               if (o.photos().scalePhotos(lineIndex).contains(ref)) return true;
             }
@@ -286,8 +292,15 @@ public final class Server {
       store.admin().save();
       JSONObject state = new JSONObject(prefs.getString(STATE, "{}"));
       JSONArray orders = new JSONArray();
-      for (Order o : store.orders().history())
-        if (visible(o)) orders.put(DemoOrderJson.writeOrder(o));
+      Role currentRole = store.accounts().role();
+      String currentShop = currentRole == Role.SELLER ? shopName() : "";
+      for (Order o : store.orders().history()) {
+        if (!visible(o)) continue;
+        orders.put(
+            currentRole == Role.SELLER
+                ? redactOrderForSeller(o, currentShop)
+                : DemoOrderJson.writeOrder(o));
+      }
       // An empty order collection is valid. The Android domain supports it.
       state.put("orders", orders);
       for (String k :
@@ -330,7 +343,7 @@ public final class Server {
           .put("revision", revision)
           .put("serverTime", nowMillis())
           .put("result", result == null ? JSONObject.NULL : result)
-          .put("smsMode", "demo")
+          .put("smsMode", DEMO_OTP_ENABLED ? "demo" : "disabled")
           .put(
               "wallet",
               store.accounts().role() == Role.CUSTOMER
@@ -379,15 +392,94 @@ public final class Server {
           "Dòng hàng không thuộc điểm lấy.");
     }
 
-    Object command(String op, JSONArray a, JSONObject body) throws Exception {
-      if (body != null) {
-        for (String forbidden : FORBIDDEN_CLIENT_FIELDS) {
+    static void rejectForbiddenFields(Object node) {
+      if (node instanceof JSONObject obj) {
+        for (String key : obj.keySet()) {
           require(
-              !body.has(forbidden),
+              !FORBIDDEN_CLIENT_FIELDS.contains(key),
               400,
-              "Trường " + forbidden + " không được phép chỉnh sửa từ client.");
+              "Trường " + key + " không được phép chỉnh sửa từ client.");
+          rejectForbiddenFields(obj.opt(key));
+        }
+      } else if (node instanceof JSONArray arr) {
+        for (int i = 0; i < arr.length(); i++) {
+          rejectForbiddenFields(arr.opt(i));
         }
       }
+    }
+
+    static JSONObject redactOrderForSeller(Order o, String shop) throws JSONException {
+      JSONObject raw = DemoOrderJson.writeOrder(o);
+      raw.put("customerPhone", "");
+      raw.put("complainantPhone", "");
+      raw.put(
+          "address",
+          new JSONObject()
+              .put("name", "Khách hàng")
+              .put("street", "Ẩn theo quyền riêng tư")
+              .put("km", o.address.tenths));
+      raw.put("deliveryPhoto", "");
+      raw.put("handoverPhotos", new JSONArray());
+      raw.put("driverRating", 0);
+      raw.put("driverReview", "");
+      raw.put("driverReviewPhotos", new JSONArray());
+      JSONArray shopReviewPhotos = raw.optJSONArray("shopReviewPhotos");
+      if (shopReviewPhotos != null) {
+        List<Stop> allStops = o.stops();
+        for (int s = 0; s < allStops.size() && s < shopReviewPhotos.length(); s++) {
+          if (!shop.equals(allStops.get(s).shop)) shopReviewPhotos.put(s, new JSONArray());
+        }
+      }
+      JSONObject points = raw.optJSONObject("shopPoints");
+      if (points != null) {
+        JSONObject ownPoints = new JSONObject();
+        if (points.has(shop)) ownPoints.put(shop, points.get(shop));
+        raw.put("shopPoints", ownPoints);
+      }
+      JSONArray lines = raw.optJSONArray("lines");
+      JSONArray weights = raw.optJSONArray("weights");
+      JSONArray actualPrices = raw.optJSONArray("actualPrices");
+      JSONArray replacementPrices = raw.optJSONArray("replacementPrices");
+      JSONArray proofs = raw.optJSONArray("proofs");
+      JSONArray scalePhotos = raw.optJSONArray("scalePhotos");
+      JSONArray scalePhotoGroups = raw.optJSONArray("scalePhotoGroups");
+      for (int i = 0; i < o.lineCount(); i++) {
+        if (shop.equals(o.assignedShop(i))) continue;
+        if (lines != null && i < lines.length()) {
+          JSONArray lineArr = lines.optJSONArray(i);
+          if (lineArr != null && lineArr.length() > 3) lineArr.put(3, "");
+        }
+        if (weights != null && i < weights.length()) weights.put(i, 0);
+        if (actualPrices != null && i < actualPrices.length()) actualPrices.put(i, 0);
+        if (replacementPrices != null && i < replacementPrices.length()) replacementPrices.put(i, 0);
+        if (proofs != null && i < proofs.length()) proofs.put(i, false);
+        if (scalePhotos != null && i < scalePhotos.length()) scalePhotos.put(i, "");
+        if (scalePhotoGroups != null && i < scalePhotoGroups.length())
+          scalePhotoGroups.put(i, new JSONArray());
+      }
+      JSONArray ratings = raw.optJSONArray("ratings");
+      JSONArray reviews = raw.optJSONArray("shopReviews");
+      List<Stop> stops = o.stops();
+      for (int s = 0; s < stops.size(); s++) {
+        if (shop.equals(stops.get(s).shop)) continue;
+        if (ratings != null && s < ratings.length()) ratings.put(s, 0);
+        if (reviews != null && s < reviews.length()) reviews.put(s, "");
+      }
+      boolean ownComplaint =
+          o.complaintLine >= 0
+              && o.complaintLine < o.lineCount()
+              && shop.equals(o.assignedShop(o.complaintLine));
+      if (!ownComplaint) {
+        raw.put("complaint", "");
+        raw.put("complaintPhoto", false);
+        raw.put("complaintPhotos", new JSONArray());
+      }
+      return raw;
+    }
+
+    Object command(String op, JSONArray a, JSONObject body) throws Exception {
+      rejectForbiddenFields(body);
+      rejectForbiddenFields(a);
       DemoOrders orders = store.orders();
       Order o;
       if (Set.of("selectCartLine", "setCartQuantity", "setCartNote", "removeCartLine")
@@ -652,10 +744,17 @@ public final class Server {
           sellerStop(o, a.getInt(1));
           return orders.prepareStop(o, a.getInt(1));
         case "reportOutOfStock":
-          o = order(a);
-          line(o, a.getInt(1), a.getInt(2));
-          store.reportOutOfStock(o, a.getInt(1), a.getInt(2));
-          return true;
+          {
+            o = order(a);
+            int stop = a.getInt(1), line = a.getInt(2);
+            line(o, stop, line);
+            require(
+                o.dispatchStarted && o.canReportStock(stop, line),
+                409,
+                "Đơn con không còn cho phép báo hết hàng.");
+            store.reportOutOfStock(o, stop, line);
+            return true;
+          }
         case "setDriverOnline":
           role(Role.DRIVER);
           store.setDriverOnline(a.getBoolean(0));
@@ -690,8 +789,10 @@ public final class Server {
             ImageCategory category = ImageCategory.valueOf(a.getString(1));
             int line = a.getInt(2);
             JSONArray refs = a.getJSONArray(3);
+            boolean replace = a.getBoolean(4);
+            boolean allowEmpty = category == ImageCategory.REVIEW && replace;
             require(
-                refs.length() > 0 && refs.length() <= category.maxCount(),
+                (allowEmpty || refs.length() > 0) && refs.length() <= category.maxCount(),
                 400,
                 "Số ảnh không hợp lệ.");
             if (category == ImageCategory.SCALE) {
@@ -706,6 +807,12 @@ public final class Server {
             } else if (category == ImageCategory.HANDOVER) {
               role(Role.DRIVER);
               require(orders.isCurrentDriver(o), 403, "Bạn chưa nhận chuyến này.");
+            } else if (category == ImageCategory.REVIEW) {
+              customerOrder(o);
+              require(
+                  o.isDelivered() && !o.isReviewed(),
+                  409,
+                  "Chỉ đính kèm ảnh đánh giá trước khi gửi đánh giá.");
             } else customerOrder(o);
             List<String> paths = new ArrayList<>();
             for (int i = 0; i < refs.length(); i++) {
@@ -1051,7 +1158,7 @@ public final class Server {
               new JSONObject()
                   .put("status", "ok")
                   .put("database", "postgresql")
-                  .put("smsMode", "demo"));
+                  .put("smsMode", DEMO_OTP_ENABLED ? "demo" : "disabled"));
         }
         return;
       }
@@ -1061,7 +1168,7 @@ public final class Server {
             200,
             new JSONObject()
                 .put("app", "GrocerGo API")
-                .put("smsMode", "demo")
+                .put("smsMode", DEMO_OTP_ENABLED ? "demo" : "disabled")
                 .put("health", "/health"));
         return;
       }
@@ -1105,6 +1212,7 @@ public final class Server {
           limit(x, "auth", 30);
           JSONObject body = json(x);
           String phone = body.getString("phone"), otp = body.getString("otp");
+          require(DEMO_OTP_ENABLED, 401, "Chế độ OTP demo đang tắt.");
           require(
               DemoAccounts.validPhone(phone) && DemoAccounts.SAMPLE_OTP.equals(otp),
               401,

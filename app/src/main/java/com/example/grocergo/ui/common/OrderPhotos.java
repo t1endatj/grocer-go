@@ -22,8 +22,10 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -44,6 +46,8 @@ public final class OrderPhotos {
   private final boolean[] legacyScaleProofs;
   private final List<String> handoverPhotos = new ArrayList<>();
   private final List<String> complaintPhotos = new ArrayList<>();
+  private final List<String> driverReviewPhotos = new ArrayList<>();
+  private final Map<Integer, List<String>> shopReviewPhotos = new LinkedHashMap<>();
   // Cờ chỉ đọc tương thích dữ liệu JSON cũ (complaintPhoto: true), không tạo đường dẫn giả
   private boolean legacyComplaintFlag;
 
@@ -184,6 +188,38 @@ public final class OrderPhotos {
     return added;
   }
 
+  // --- Nhóm 4: Ảnh đánh giá cho Tài xế (targetIndex < 0) và từng Sạp hàng (targetIndex >= 0) ---
+
+  public List<String> reviewPhotos(int targetIndex) {
+    if (targetIndex < 0) return Collections.unmodifiableList(driverReviewPhotos);
+    List<String> list = shopReviewPhotos.get(targetIndex);
+    return list == null ? Collections.emptyList() : Collections.unmodifiableList(list);
+  }
+
+  public List<String> replaceReviewPhotos(int targetIndex, List<String> newPaths) {
+    List<String> bucket =
+        targetIndex < 0
+            ? driverReviewPhotos
+            : shopReviewPhotos.computeIfAbsent(targetIndex, k -> new ArrayList<>());
+    List<String> previous = new ArrayList<>(bucket);
+    bucket.clear();
+    appendDistinctLimited(bucket, newPaths, ImageCategory.REVIEW.maxCount());
+    if (targetIndex >= 0 && bucket.isEmpty()) shopReviewPhotos.remove(targetIndex);
+    return removedEntries(previous, bucket);
+  }
+
+  public List<String> addReviewPhotos(int targetIndex, List<String> newPaths) {
+    List<String> bucket =
+        targetIndex < 0
+            ? driverReviewPhotos
+            : shopReviewPhotos.computeIfAbsent(targetIndex, k -> new ArrayList<>());
+    return appendDistinctLimited(bucket, newPaths, ImageCategory.REVIEW.maxCount());
+  }
+
+  public Set<Integer> shopReviewPhotoIndexes() {
+    return Collections.unmodifiableSet(shopReviewPhotos.keySet());
+  }
+
   // --- Tiện ích chung theo ImageCategory ---
 
   public List<String> photosFor(ImageCategory category, int lineIndex) {
@@ -195,6 +231,8 @@ public final class OrderPhotos {
         return handoverPhotos();
       case COMPLAINT:
         return complaintPhotos();
+      case REVIEW:
+        return reviewPhotos(lineIndex);
       default:
         return Collections.emptyList();
     }
@@ -213,6 +251,10 @@ public final class OrderPhotos {
     }
     for (String path : handoverPhotos) if (!path.isEmpty()) all.add(path);
     for (String path : complaintPhotos) if (!path.isEmpty()) all.add(path);
+    for (String path : driverReviewPhotos) if (!path.isEmpty()) all.add(path);
+    for (List<String> group : shopReviewPhotos.values()) {
+      for (String path : group) if (!path.isEmpty()) all.add(path);
+    }
     return all;
   }
 
@@ -334,6 +376,68 @@ public final class OrderPhotos {
             }
           });
     }
+  }
+
+  public static void showEditableThumbnails(
+      MarketViews ui,
+      LinearLayout target,
+      List<String> sources,
+      String labelPrefix,
+      java.util.function.IntConsumer onRemove) {
+    if (sources == null || sources.isEmpty()) return;
+    Context context = target.getContext();
+    android.widget.HorizontalScrollView scroller = new android.widget.HorizontalScrollView(context);
+    LinearLayout row = new LinearLayout(context);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    scroller.addView(row);
+    ui.append(target, scroller, 6);
+    int thumbSize = ui.dp(80);
+    int badgeSize = ui.dp(24);
+    for (int i = 0; i < sources.size(); i++) {
+      final int idx = i;
+      final String src = sources.get(i);
+      android.widget.FrameLayout frame = new android.widget.FrameLayout(context);
+      LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(thumbSize, thumbSize);
+      fp.setMarginEnd(ui.dp(8));
+      row.addView(frame, fp);
+
+      ImageView img = new ImageView(context);
+      img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+      img.setBackgroundResource(R.drawable.bg_light_pill);
+      img.setContentDescription(labelPrefix + " " + (i + 1));
+      frame.addView(
+          img,
+          new android.widget.FrameLayout.LayoutParams(
+              android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+              android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+      bindThumbnail(img, src);
+      img.setOnClickListener(v -> showFullScreenPreview(context, src, labelPrefix + " " + (idx + 1)));
+
+      TextView removeBtn = new TextView(context);
+      removeBtn.setText("✕");
+      removeBtn.setTextColor(android.graphics.Color.WHITE);
+      removeBtn.setTextSize(12f);
+      removeBtn.setGravity(android.view.Gravity.CENTER);
+      removeBtn.setBackgroundColor(0xCCB3261E);
+      removeBtn.setContentDescription("Xóa ảnh " + (idx + 1));
+      android.widget.FrameLayout.LayoutParams bp =
+          new android.widget.FrameLayout.LayoutParams(badgeSize, badgeSize);
+      bp.gravity = android.view.Gravity.TOP | android.view.Gravity.END;
+      frame.addView(removeBtn, bp);
+      removeBtn.setOnClickListener(v -> onRemove.accept(idx));
+    }
+  }
+
+  private static void showFullScreenPreview(Context context, String source, String title) {
+    android.app.AlertDialog.Builder builder =
+        new android.app.AlertDialog.Builder(context).setTitle(title).setPositiveButton("Đóng", null);
+    ImageView full = new ImageView(context);
+    full.setAdjustViewBounds(true);
+    full.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    int pad = Math.round(16 * context.getResources().getDisplayMetrics().density);
+    full.setPadding(pad, pad, pad, pad);
+    bindThumbnail(full, source);
+    builder.setView(full).show();
   }
 
   // Hỗ trợ cả đường dẫn file nội bộ, URL từ xa (https://...) lẫn content:// URI dữ liệu cũ
