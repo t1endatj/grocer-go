@@ -238,6 +238,45 @@ public final class Server {
           || (o.allReady() && !o.isDelivered() && store.orders().isAvailableToDriver(o));
     }
 
+    boolean canViewMedia(String ownerPhone, String ref) {
+      if (phone.equals(ownerPhone) || store.publishedImage(ref)) return true;
+      if (phone.isEmpty()) return false;
+      Role role = store.accounts().role();
+      if ((role == Role.SELLER || role == Role.DRIVER) && store.accounts().awaitsApproval())
+        return false;
+      for (Order o : store.orders().history()) {
+        if (!visible(o)) continue;
+        if (role == Role.ADMIN) {
+          if (o.photos().allPhotoPaths().contains(ref)) return true;
+        } else if (role == Role.CUSTOMER) {
+          if (o.walletCharged
+              && phone.equals(o.customerPhone)
+              && o.photos().allPhotoPaths().contains(ref)) return true;
+        } else if (role == Role.DRIVER) {
+          if (store.orders().isCurrentDriver(o) && o.photos().handoverPhotos().contains(ref))
+            return true;
+          if (store.orders().isCurrentDriver(o)) {
+            for (int i = 0; i < o.lineCount(); i++) {
+              if (o.photos().scalePhotos(i).contains(ref)) return true;
+            }
+          }
+        } else if (role == Role.SELLER) {
+          String shop = shopName();
+          for (Stop s : o.stops()) {
+            if (!s.shop.equals(shop)) continue;
+            for (int lineIndex : s.lineIndexes()) {
+              if (o.photos().scalePhotos(lineIndex).contains(ref)) return true;
+            }
+          }
+          if (o.complaintLine >= 0
+              && o.complaintLine < o.lineCount()
+              && shop.equals(o.assignedShop(o.complaintLine))
+              && o.photos().complaintPhotos().contains(ref)) return true;
+        }
+      }
+      return false;
+    }
+
     String shopName() {
       return store.accounts().partnerName();
     }
@@ -1268,11 +1307,7 @@ public final class Server {
             q.setObject(1, id);
             try (var r = q.executeQuery()) {
               require(r.next(), 404, "Không tìm thấy ảnh.");
-              boolean allowed = phone.equals(r.getString(1)) || d.store.publishedImage(ref);
-              if (!allowed)
-                for (Order o : d.store.orders().history())
-                  if (d.visible(o) && o.photos().allPhotoPaths().contains(ref)) allowed = true;
-              require(allowed, 403, "Không có quyền xem ảnh.");
+              require(d.canViewMedia(r.getString(1), ref), 403, "Không có quyền xem ảnh.");
               String mime = r.getString(2);
               byte[] content = r.getBytes(3);
               c.commit();

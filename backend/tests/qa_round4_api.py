@@ -297,6 +297,51 @@ def main():
     log(f'  [R4-NEW-01] attachPhotos(SCALE) after DELIVERED -> HTTP {s_att_deliv} (expect 409) jsonIdentical={deliv_identical}')
     assert s_att_deliv == 409 and deliv_identical, (s_att_deliv, deliv_identical)
 
+    # R4-NEW-02: Media download isolation (GET /v1/media/{id}) across all roles
+    log('\n--- [R4-NEW-02] GET /v1/media/{id} role & per-stop isolation ---')
+    other_cust = Client(register=True)
+    p_scaleA = scaleA_url[len(BASE):]
+    p_scaleB = scaleB_url[len(BASE):]
+    p_handover = h_url[len(BASE):]
+
+    comp_url = c2.upload('COMPLAINT')
+    p_comp = comp_url[len(BASE):]
+    assert c2.cmd('attachPhotos', num_multi, 'COMPLAINT', -1, [comp_url], True)[0] == 200
+    # Before submitComplaint (complaintLine == -1): neither seller can download complaint photo
+    s_comp_before_sA = sA.call('GET', p_comp)[0]
+    s_comp_before_sB = sB.call('GET', p_comp)[0]
+    assert c2.cmd('submitComplaint', num_multi, 0, 'QA4 complaint on shop A line 0')[0] == 200
+
+    media_checks = {
+        'sB_get_scaleA': (sB.call('GET', p_scaleA)[0], (403, 404)),
+        'sA_get_scaleA': (sA.call('GET', p_scaleA)[0], (200,)),
+        'sA_get_scaleB': (sA.call('GET', p_scaleB)[0], (403, 404)),
+        'sB_get_scaleB': (sB.call('GET', p_scaleB)[0], (200,)),
+        'c2_get_scaleA': (c2.call('GET', p_scaleA)[0], (200,)),
+        'c2_get_scaleB': (c2.call('GET', p_scaleB)[0], (200,)),
+        'otherCust_get_scaleA': (other_cust.call('GET', p_scaleA)[0], (403, 404)),
+        'otherCust_get_scaleB': (other_cust.call('GET', p_scaleB)[0], (403, 404)),
+        'adm_get_scaleA': (adm.call('GET', p_scaleA)[0], (200,)),
+        'c2_get_handover': (c2.call('GET', p_handover)[0], (200,)),
+        'd1_get_handover': (d1.call('GET', p_handover)[0], (200,)),
+        'adm_get_handover': (adm.call('GET', p_handover)[0], (200,)),
+        'sA_get_handover': (sA.call('GET', p_handover)[0], (403, 404)),
+        'sB_get_handover': (sB.call('GET', p_handover)[0], (403, 404)),
+        'd2_get_handover': (d2.call('GET', p_handover)[0], (403, 404)),
+        'otherCust_get_handover': (other_cust.call('GET', p_handover)[0], (403, 404)),
+        'sA_get_comp_before_submit': (s_comp_before_sA, (403, 404)),
+        'sB_get_comp_before_submit': (s_comp_before_sB, (403, 404)),
+        'c2_get_comp': (c2.call('GET', p_comp)[0], (200,)),
+        'adm_get_comp': (adm.call('GET', p_comp)[0], (200,)),
+        'sA_get_comp_line0': (sA.call('GET', p_comp)[0], (200,)),
+        'sB_get_comp_line0': (sB.call('GET', p_comp)[0], (403, 404)),
+        'd1_get_comp': (d1.call('GET', p_comp)[0], (403, 404)),
+        'otherCust_get_comp': (other_cust.call('GET', p_comp)[0], (403, 404)),
+    }
+    for k, (actual, allowed_codes) in media_checks.items():
+        log(f'  [R4-NEW-02] {k} -> HTTP {actual} (expect {allowed_codes})')
+        assert actual in allowed_codes, f'{k}: got {actual}, expected {allowed_codes}'
+
     # 5. Part D: Multi-shop order where 1 stop is cancelled -> snapshot check
     log('\n--- [Part D] Order with 1 cancelled stop snapshot & wallet check ---')
     c_part = Client(register=True)

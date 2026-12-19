@@ -430,6 +430,108 @@ public class ServerAuthMatrixTest {
     assertEquals(jsonBeforeDelivered, afterDelivered.toString());
   }
 
+  @Test
+  public void r4New02_mediaAccessIsolationAcrossSellersDriversCustomersAndAdmin() throws Exception {
+    MemoryBackend db = new MemoryBackend();
+    long tomorrow = com.example.grocergo.data.DeliveryWindows.day(db.clock.get(), 1);
+    assertEquals(200, db.execStatus(CUSTOMER_1, "add", null, 1, 500, "rau")); // Sạp Rau Cô Lan (SELLER_A)
+    assertEquals(200, db.execStatus(CUSTOMER_1, "add", null, 4, 500, "ca"));  // Sạp Cá Anh Tư (SELLER_B)
+    assertEquals(200, db.execStatus(CUSTOMER_1, "chooseDelivery", null, tomorrow, "08:30 – 09:30"));
+    int orderNo = (Integer) db.exec(CUSTOMER_1, "placeOrder");
+    Server.Domain dispatchDom = db.as(CUSTOMER_1);
+    dispatchDom.store.orders().dispatchDue(db.clock.get() + 20_000L);
+    db.commit(dispatchDom);
+
+    // Stop 0 = SELLER_A (line 0), Stop 1 = SELLER_B (line 1)
+    assertEquals(200, db.execStatus(SELLER_A, "acceptStop", null, orderNo, 0));
+    assertEquals(200, db.execStatus(SELLER_A, "fillSampleMeasurements", null, orderNo, 0));
+    String scaleAUrl = db.upload(SELLER_A, ImageCategory.SCALE);
+    assertEquals(
+        200,
+        db.execStatus(
+            SELLER_A, "attachPhotos", null, orderNo, "SCALE", 0, new JSONArray(List.of(scaleAUrl)), true));
+    assertEquals(200, db.execStatus(SELLER_A, "prepareStop", null, orderNo, 0));
+
+    assertEquals(200, db.execStatus(SELLER_B, "acceptStop", null, orderNo, 1));
+    assertEquals(200, db.execStatus(SELLER_B, "fillSampleMeasurements", null, orderNo, 1));
+    String scaleBUrl = db.upload(SELLER_B, ImageCategory.SCALE);
+    assertEquals(
+        200,
+        db.execStatus(
+            SELLER_B, "attachPhotos", null, orderNo, "SCALE", 1, new JSONArray(List.of(scaleBUrl)), true));
+    assertEquals(200, db.execStatus(SELLER_B, "prepareStop", null, orderNo, 1));
+
+    // Driver 1 claims, picks up, uploads handover, finishes
+    assertEquals(200, db.execStatus(DRIVER_1, "claimTrip", null, orderNo));
+    assertEquals(200, db.execStatus(DRIVER_1, "pickupStop", null, orderNo, 0));
+    assertEquals(200, db.execStatus(DRIVER_1, "pickupStop", null, orderNo, 1));
+    String handoverUrl = db.upload(DRIVER_1, ImageCategory.HANDOVER);
+    assertEquals(
+        200,
+        db.execStatus(
+            DRIVER_1,
+            "attachPhotos",
+            null,
+            orderNo,
+            "HANDOVER",
+            -1,
+            new JSONArray(List.of(handoverUrl)),
+            true));
+    assertEquals(200, db.execStatus(DRIVER_1, "finishTrip", null, orderNo));
+
+    // Customer 1 attaches complaint photo & files complaint against line 0 (SELLER_A)
+    String compUrl = db.upload(CUSTOMER_1, ImageCategory.COMPLAINT);
+    assertEquals(
+        200,
+        db.execStatus(
+            CUSTOMER_1,
+            "attachPhotos",
+            null,
+            orderNo,
+            "COMPLAINT",
+            -1,
+            new JSONArray(List.of(compUrl)),
+            true));
+    // Before submitComplaint (complaintLine == -1): neither seller can view complaint photo
+    assertFalse(db.as(SELLER_A).canViewMedia(CUSTOMER_1, compUrl));
+    assertFalse(db.as(SELLER_B).canViewMedia(CUSTOMER_1, compUrl));
+
+    assertEquals(200, db.execStatus(CUSTOMER_1, "submitComplaint", null, orderNo, 0, "Rau dập"));
+
+    // 1. Scale A photo: SELLER_A, CUSTOMER_1, DRIVER_1, ADMIN allowed; SELLER_B, CUSTOMER_2, DRIVER_2 denied
+    assertTrue(db.as(SELLER_A).canViewMedia(SELLER_A, scaleAUrl));
+    assertFalse("Seller B must NOT view Seller A scale photo", db.as(SELLER_B).canViewMedia(SELLER_A, scaleAUrl));
+    assertTrue(db.as(CUSTOMER_1).canViewMedia(SELLER_A, scaleAUrl));
+    assertFalse(db.as(CUSTOMER_2).canViewMedia(SELLER_A, scaleAUrl));
+    assertTrue(db.as(DRIVER_1).canViewMedia(SELLER_A, scaleAUrl));
+    assertFalse(db.as(DRIVER_2).canViewMedia(SELLER_A, scaleAUrl));
+    assertTrue(db.as(ADMIN).canViewMedia(SELLER_A, scaleAUrl));
+
+    // 2. Scale B photo: SELLER_B, CUSTOMER_1, ADMIN allowed; SELLER_A, CUSTOMER_2 denied
+    assertTrue(db.as(SELLER_B).canViewMedia(SELLER_B, scaleBUrl));
+    assertFalse("Seller A must NOT view Seller B scale photo", db.as(SELLER_A).canViewMedia(SELLER_B, scaleBUrl));
+    assertTrue(db.as(CUSTOMER_1).canViewMedia(SELLER_B, scaleBUrl));
+    assertFalse(db.as(CUSTOMER_2).canViewMedia(SELLER_B, scaleBUrl));
+    assertTrue(db.as(ADMIN).canViewMedia(SELLER_B, scaleBUrl));
+
+    // 3. Handover photo: only CUSTOMER_1, DRIVER_1, ADMIN allowed; Sellers & other users denied
+    assertTrue(db.as(CUSTOMER_1).canViewMedia(DRIVER_1, handoverUrl));
+    assertTrue(db.as(DRIVER_1).canViewMedia(DRIVER_1, handoverUrl));
+    assertTrue(db.as(ADMIN).canViewMedia(DRIVER_1, handoverUrl));
+    assertFalse(db.as(SELLER_A).canViewMedia(DRIVER_1, handoverUrl));
+    assertFalse(db.as(SELLER_B).canViewMedia(DRIVER_1, handoverUrl));
+    assertFalse(db.as(DRIVER_2).canViewMedia(DRIVER_1, handoverUrl));
+    assertFalse(db.as(CUSTOMER_2).canViewMedia(DRIVER_1, handoverUrl));
+
+    // 4. Complaint photo (on line 0 = SELLER_A): CUSTOMER_1, ADMIN, SELLER_A allowed; SELLER_B, DRIVER_1, CUSTOMER_2 denied
+    assertTrue(db.as(CUSTOMER_1).canViewMedia(CUSTOMER_1, compUrl));
+    assertTrue(db.as(ADMIN).canViewMedia(CUSTOMER_1, compUrl));
+    assertTrue(db.as(SELLER_A).canViewMedia(CUSTOMER_1, compUrl));
+    assertFalse("Seller B must NOT view complaint targeting Seller A", db.as(SELLER_B).canViewMedia(CUSTOMER_1, compUrl));
+    assertFalse(db.as(DRIVER_1).canViewMedia(CUSTOMER_1, compUrl));
+    assertFalse(db.as(CUSTOMER_2).canViewMedia(CUSTOMER_1, compUrl));
+  }
+
   private static JSONObject findOrderJson(JSONObject snapshot, int number) {
     JSONArray orders = snapshot.getJSONObject("state").getJSONArray("orders");
     for (int i = 0; i < orders.length(); i++) {
