@@ -138,7 +138,7 @@ public final class CartScreen {
             Line line=preview.line(i);
             ui.food(items,line);
             if(line.product().isAwaitingShop())
-                ui.note(items,"Chưa ghép được sạp trong giới hạn 3 điểm lấy. Tiền món sẽ được trả nếu bị bỏ.");
+                ui.note(items,"Chưa ghép được sạp trong giới hạn 3 điểm lấy. Món này không bị tạm giữ tiền.");
         }
 
         Quote quote=preview.currentQuote();

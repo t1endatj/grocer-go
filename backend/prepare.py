@@ -15,7 +15,7 @@ def write(name, text):
     path.write_text(text)
 base = root / 'app/src/main/java'
 files = [p for p in (base/'com/example/grocergo/data').glob('*.java') if p.name != 'RemoteActions.java']
-files += [base/('com/example/grocergo/'+p) for p in ['model/MarketData.java','util/Formatters.java','service/SettlementService.java','service/ShippingCalculator.java','service/SubOrderService.java','service/OrderDispatchService.java','service/WalletComplaintService.java','service/ImageCategory.java']]
+files += [base/('com/example/grocergo/'+p) for p in ['model/MarketData.java','util/Formatters.java','service/Money.java','service/SettlementService.java','service/ShippingCalculator.java','service/SubOrderService.java','service/OrderDispatchService.java','service/WalletComplaintService.java','service/ImageCategory.java']]
 combined = ''
 for p in files:
     text = p.read_text(); combined += text

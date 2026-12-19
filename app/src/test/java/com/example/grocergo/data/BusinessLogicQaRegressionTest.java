@@ -222,7 +222,7 @@ public class BusinessLogicQaRegressionTest {
             FeePolicy.DEFAULT);
     Quote q = order.currentQuote();
     assertEquals(100000, q.goods);
-    assertEquals(SettlementService.calculateHoldAmount(q.total()), q.hold());
+    assertEquals(SettlementService.calculateHoldAmount(q.goods, q.delivery), q.hold());
   }
 
   // BUG-08: hoa hồng làm tròn nửa lên và không lộ đơn mẫu #1000 cho khách mới

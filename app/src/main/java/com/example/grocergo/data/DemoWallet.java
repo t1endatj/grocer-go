@@ -92,7 +92,7 @@ public final class DemoWallet {
     long balance = OPENING_BALANCE + (long) topUpTotals.getOrDefault(customer, 0);
     for (Order order : orders.history()) {
       if (belongsTo(order, customer) && order.stage() != Stage.CANCELLED)
-        balance -= order.isDelivered() ? order.total() - order.refundAmount() : order.hold();
+        balance -= order.isDelivered() ? order.total() - order.refundAmount() : order.activeHold();
       else if (isSampleRefund(order, customer)) balance += order.refundAmount();
     }
     return (int) Math.max(0, balance);
@@ -103,7 +103,7 @@ public final class DemoWallet {
     String customer = accounts.phone();
     for (Order order : orders.history()) {
       if (belongsTo(order, customer) && !order.isDelivered() && order.stage() != Stage.CANCELLED)
-        amount += order.hold();
+        amount += order.activeHold();
     }
     return amount;
   }
@@ -143,9 +143,36 @@ public final class DemoWallet {
       entries.add(
           new Entry(
               "Hoàn tạm giữ", order.code() + " · Đơn đã hủy", order.hold(), order.cancelledAt));
-    } else if (order.isDelivered()) {
+      return;
+    }
+    int remainingLineCap = order.cancelledLinesHold();
+    for (int i = 0; i < order.lineCount() && remainingLineCap > 0; i++) {
+      if (!order.isCancelledLine(i)) continue;
+      int released = Math.min(remainingLineCap, order.lineHold(i));
+      if (released <= 0) continue;
+      remainingLineCap -= released;
+      long time = order.lineCancelledAt[i] > 0 ? order.lineCancelledAt[i] : order.placedAt;
       entries.add(
-          new Entry("Giải phóng khoản tạm giữ", order.code(), order.hold(), order.deliveredAt));
+          new Entry(
+              "Hoàn tạm giữ món hủy",
+              order.code() + " · " + order.line(i).product().name,
+              released,
+              time));
+    }
+    int deliveryRelease = order.cancelledDeliveryRelease();
+    if (deliveryRelease > 0) {
+      long time = order.latestLineCancelledAt();
+      entries.add(
+          new Entry(
+              "Hoàn chênh lệch phí giao",
+              order.code() + " · Giảm điểm lấy",
+              deliveryRelease,
+              time > 0 ? time : order.placedAt));
+    }
+    if (order.isDelivered()) {
+      entries.add(
+          new Entry(
+              "Giải phóng khoản tạm giữ", order.code(), order.activeHold(), order.deliveredAt));
       entries.add(
           new Entry(
               "Thanh toán đơn",

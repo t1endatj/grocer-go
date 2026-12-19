@@ -419,13 +419,28 @@ public final class DemoStore {
 
   private Listing chooseOffer(
       Line line, Address delivery, Set<String> preferred, Set<String> allowed, String excluded) {
+    return chooseOffer(line, delivery, preferred, allowed, excluded, 0);
+  }
+
+  private Listing chooseOffer(
+      Line line,
+      Address delivery,
+      Set<String> preferred,
+      Set<String> allowed,
+      String excluded,
+      int maxLineTotal) {
     boolean dry = isDryDepartment(line.product().department);
     List<Listing> candidates = new ArrayList<>();
     for (Listing listing : listings) {
       if (listing.productId != line.productId || !eligible(listing, delivery)) continue;
       String shop = shopName(listing);
       if (shop.equals(excluded) || (allowed != null && !allowed.contains(shop))) continue;
-      if (dry || listing.todayPrice() * 100L <= line.unitPrice * 120L) candidates.add(listing);
+      // Áp trần giá 120% cho cả đồ tươi và đồ khô khi phân/chuyển sạp (NEW-06)
+      if (listing.todayPrice() * 100L > line.unitPrice * 120L) continue;
+      // Khi chuyển sạp, thành tiền mới không được vượt phần tạm giữ của dòng (NEW-02)
+      if (maxLineTotal > 0 && line.priceAt(line.grams(), listing.todayPrice()) > maxLineTotal)
+        continue;
+      candidates.add(listing);
     }
     if (candidates.isEmpty()) return null;
     if (!dry) {
@@ -460,13 +475,21 @@ public final class DemoStore {
     Set<String> remaining = new LinkedHashSet<>();
     for (Stop entry : order.stops())
       if (entry.lines.size() > 1 || !entry.lines.contains(line)) remaining.add(entry.shop);
+    int lineHoldLimit = order.lineHold(line);
     Listing replacement =
         chooseOffer(
             order.line(line),
             order.address(),
             remaining,
             remaining.size() >= 3 ? remaining : null,
-            order.assignedShop(line));
+            order.assignedShop(line),
+            lineHoldLimit);
+    if (replacement != null
+        && lineHoldLimit > 0
+        && order.line(line).priceAt(order.line(line).grams(), replacement.todayPrice())
+            > lineHoldLimit) {
+      replacement = null;
+    }
     List<String> clearedPhotos =
         order.reportStock(
             stop,

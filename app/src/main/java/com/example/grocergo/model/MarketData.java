@@ -5,6 +5,7 @@ import static com.example.grocergo.util.Formatters.searchKey;
 import static com.example.grocergo.util.Formatters.weight;
 
 import com.example.grocergo.R;
+import com.example.grocergo.service.Money;
 import com.example.grocergo.service.SettlementService;
 import com.example.grocergo.service.ShippingCalculator;
 import com.example.grocergo.ui.common.OrderPhotos;
@@ -230,7 +231,7 @@ public final class MarketData {
 
     int priceFor(int amount, int unitPrice) {
       return byWeight()
-          ? (int) ((unitPrice * (long) amount + grams / 2) / grams)
+          ? Money.weightPrice(unitPrice, amount, grams)
           : unitPrice * amount;
     }
 
@@ -422,7 +423,7 @@ public final class MarketData {
       return priceAt(actual, unitPrice);
     }
 
-    int priceAt(int actual, int price) {
+    public int priceAt(int actual, int price) {
       return product.priceFor(product.byWeight() ? actual : quantity, price) + prepFee();
     }
 
@@ -712,6 +713,7 @@ public final class MarketData {
     public final OrderPhotos photos;
     public final String[] assignedShops;
     public final boolean[] cancelledLines;
+    public final long[] lineCancelledAt;
     public boolean claimed, delivered;
     public String complaint = "", scheduledWindow = "", customerPhone = "";
     public String complainantPhone = "";
@@ -752,6 +754,7 @@ public final class MarketData {
       photos = new OrderPhotos(count);
       assignedShops = new String[count];
       cancelledLines = new boolean[count];
+      lineCancelledAt = new long[count];
       for (int i = 0; i < count; i++) assignedShops[i] = lines.get(i).product().shop;
       rebuildStops();
     }
@@ -876,7 +879,7 @@ public final class MarketData {
     }
 
     public int commission(int goods) {
-      return (int) ((goods * (long) fees.commissionPercent + 50) / 100);
+      return Money.commission(goods, fees.commissionPercent);
     }
 
     public int shopRefund(String shop) {
@@ -1056,6 +1059,45 @@ public final class MarketData {
       return originalQuote().hold();
     }
 
+    /** Phần tiền tạm giữ ước tính (ceil 115%) của riêng một dòng hàng; món chưa ghép sạp = 0. */
+    public int lineHold(int index) {
+      if (index < 0 || index >= lines.size()) return 0;
+      Line line = lines.get(index);
+      return line.product().isAwaitingShop() ? 0 : Money.holdGoods(line.price());
+    }
+
+    /** Tổng tiền tạm giữ của các dòng đã bị hủy sau khi đặt (NEW-08), chặn trần theo phần giữ hàng gốc. */
+    public int cancelledLinesHold() {
+      Quote original = originalQuote();
+      int maxGoodsHold = Money.holdGoods(original.goods + original.prep);
+      int sum = 0;
+      for (int i = 0; i < lines.size(); i++) {
+        if (cancelledLines[i]) sum += lineHold(i);
+      }
+      return Math.min(sum, maxGoodsHold);
+    }
+
+    /** Phần chênh lệch phí giao được giải phóng ngay khi số điểm lấy giảm sau khi hủy món (NEW-08). */
+    public int cancelledDeliveryRelease() {
+      if (stage() == Stage.CANCELLED) return 0;
+      Quote original = originalQuote();
+      Quote current = currentQuote();
+      return Math.max(0, original.delivery - current.delivery);
+    }
+
+    /** Thời điểm hủy dòng gần nhất (dùng ghi mốc thời gian sổ ví). */
+    public long latestLineCancelledAt() {
+      long latest = 0;
+      for (long t : lineCancelledAt) if (t > latest) latest = t;
+      return latest;
+    }
+
+    /** Phần tạm giữ còn đang bị khóa sau khi đã giải phóng các dòng hủy và chênh lệch ship. */
+    public int activeHold() {
+      if (stage() == Stage.CANCELLED) return 0;
+      return Math.max(0, hold() - cancelledLinesHold() - cancelledDeliveryRelease());
+    }
+
     public Quote currentQuote() {
       List<Line> active = new ArrayList<>();
       int priceAdjustment = 0;
@@ -1110,6 +1152,7 @@ public final class MarketData {
       List<String> clearedPhotos = photos.clearScalePhotos(line);
       if (stock == 1 || changedShop(line) || alternative.isEmpty()) {
         cancelledLines[line] = true;
+        if (lineCancelledAt[line] == 0) lineCancelledAt[line] = System.currentTimeMillis();
       } else {
         assignedShops[line] = alternative;
         replacementPrices[line] = price;
@@ -1151,7 +1194,7 @@ public final class MarketData {
           total += hasActual ? actual(index) : expectedPrice(index, line.grams());
         }
       }
-      return total > hold();
+      return total > activeHold();
     }
   }
 
@@ -1174,7 +1217,7 @@ public final class MarketData {
     }
 
     public int hold() {
-      return SettlementService.calculateHoldAmount(total());
+      return SettlementService.calculateHoldAmount(goods + prep, delivery);
     }
 
     // Rough travel time at 20 km/h plus five minutes per pickup.
