@@ -1,5 +1,6 @@
 package com.example.grocergo.data;
 
+import com.example.grocergo.BuildConfig;
 import com.example.grocergo.R;
 import com.example.grocergo.model.MarketData.Listing;
 import java.util.*;
@@ -11,7 +12,7 @@ import java.util.*;
 public final class ReferenceCatalog {
   private ReferenceCatalog() {}
 
-  public static final String IMAGE_BASE = "https://grocer.caohoangphuc.id.vn/v1/catalog/images/";
+  public static final String IMAGE_BASE = BuildConfig.API_BASE_URL + "/v1/catalog/images/";
 
   public static final class Entry {
     public final int id, image, initialPrice;

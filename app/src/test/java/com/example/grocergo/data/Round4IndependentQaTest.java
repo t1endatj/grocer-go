@@ -686,4 +686,17 @@ public class Round4IndependentQaTest {
     assertFalse(s.orders().cancelOrder(oFlow));
     assertEquals(afterPlace, s.wallet().balance());
   }
+
+  @Test
+  public void r4New03_apiBaseUrlUsesBuildConfigAndDebugDefaultsToLocalBackend() {
+    assertTrue("Debug unit tests must run with BuildConfig.DEBUG=true", com.example.grocergo.BuildConfig.DEBUG);
+    assertEquals("http://10.0.2.2:18088", com.example.grocergo.BuildConfig.API_BASE_URL);
+    assertEquals(com.example.grocergo.BuildConfig.API_BASE_URL, RemoteActions.BASE);
+    assertEquals(
+        com.example.grocergo.BuildConfig.API_BASE_URL + "/v1/catalog/images/",
+        ReferenceCatalog.IMAGE_BASE);
+    assertFalse(
+        "Debug build must not point at production URL",
+        RemoteActions.BASE.contains("grocer.caohoangphuc.id.vn"));
+  }
 }

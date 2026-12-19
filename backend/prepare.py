@@ -31,9 +31,15 @@ public interface SharedPreferences { String getString(String key,String fallback
 interface Editor { Editor putString(String key,String value); void apply(); } }''')
 write('android/util/Log.java','''package android.util;
 public final class Log { public static int w(String tag,String message,Throwable error) { throw new IllegalStateException(message,error); } }''')
+write('com/example/grocergo/BuildConfig.java','''package com.example.grocergo;
+public final class BuildConfig {
+ public static final boolean DEBUG = false;
+ public static final String API_BASE_URL = System.getenv().getOrDefault("PUBLIC_URL", "http://127.0.0.1:18088");
+}''')
 write('com/example/grocergo/data/RemoteActions.java','''package com.example.grocergo.data;
 import org.json.*;
 public final class RemoteActions {
+ public static final String BASE = com.example.grocergo.BuildConfig.API_BASE_URL;
  public static boolean enabled(){return false;}
  public static void send(String name,Object... args){}
  public static void draft(String name,Object... args){}

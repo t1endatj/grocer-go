@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
+import com.example.grocergo.BuildConfig;
 import com.example.grocergo.MainActivity;
 import java.io.*;
 import java.net.*;
@@ -17,7 +18,7 @@ import org.json.*;
 
 /** All writes are commands confirmed by the server. A local snapshot is read-only cache. */
 public final class RemoteActions {
-  public static final String BASE = "https://grocer.caohoangphuc.id.vn";
+  public static final String BASE = BuildConfig.API_BASE_URL;
   /** Chu kỳ HTTP polling đồng bộ trạng thái từ PostgreSQL REST API (thay cho snapshot listener). */
   public static final long POLL_INTERVAL_SECONDS = 4L;
   private static final Handler MAIN = new Handler(Looper.getMainLooper());

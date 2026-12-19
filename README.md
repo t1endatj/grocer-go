@@ -194,6 +194,19 @@ grocer-go/
 2. Mở thư mục dự án bằng **Android Studio**, chờ đồng bộ Gradle hoàn tất.
 3. Chạy ứng dụng trên máy ảo hoặc thiết bị Android (`API 24+`).
 
+### Cấu hình URL Backend theo build type (`API_BASE_URL`)
+- **`debug` (mặc định):** Trỏ tới backend test cục bộ `http://10.0.2.2:18088` (địa chỉ loopback host từ Android Emulator) và chỉ cho phép HTTP cleartext tới `10.0.2.2` / `127.0.0.1` / `localhost` thông qua `app/src/debug/res/xml/network_security_config.xml`.
+- **`release`:** Trỏ tới server production `https://grocer.caohoangphuc.id.vn` và tắt hoàn toàn HTTP cleartext (`app/src/main/res/xml/network_security_config.xml`).
+- **Đổi URL khi test trên thiết bị Android thật:**
+  - Cách 1 (khuyên dùng, không cần mở cleartext LAN): chuyển tiếp cổng USB bằng `adb reverse tcp:18088 tcp:18088` và build với:
+    ```bash
+    ./gradlew :app:installDebug -PAPI_BASE_URL=http://127.0.0.1:18088
+    ```
+  - Cách 2 (dùng IP LAN của máy tính chạy backend): thêm `<domain includeSubdomains="false">192.168.x.x</domain>` vào `app/src/debug/res/xml/network_security_config.xml` rồi build với:
+    ```bash
+    ./gradlew :app:installDebug -PAPI_BASE_URL=http://192.168.x.x:18088
+    ```
+
 ### Quy ước nhánh Git
 - `main`: Nhánh ổn định phục vụ báo cáo và nộp sản phẩm hoàn chỉnh.
 - `develop`: Nhánh tích hợp chung để các thành viên gộp code và kiểm thử liên thông các Use Case.
