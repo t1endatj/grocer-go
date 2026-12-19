@@ -155,6 +155,10 @@ public final class DemoOrderJson {
     for (int price : order.replacementPrices) replacementPrices.put(price);
     JSONArray lineCancelledAt = new JSONArray();
     for (long ts : order.lineCancelledAt) lineCancelledAt.put(ts);
+    JSONArray shopReviewPhotos = new JSONArray();
+    for (int i = 0; i < order.stops.size(); i++) {
+      shopReviewPhotos.put(writeStringArray(order.photos.reviewPhotos(i)));
+    }
     return new JSONObject()
         .put("number", order.number)
         .put("lines", writeLines(order.lines))
@@ -210,6 +214,8 @@ public final class DemoOrderJson {
         .put("refundSettled", order.refundSettled)
         .put("driverRating", order.driverRating)
         .put("driverReview", order.driverReview)
+        .put("driverReviewPhotos", writeStringArray(order.photos.reviewPhotos(-1)))
+        .put("shopReviewPhotos", shopReviewPhotos)
         .put("shopReviews", reviews);
   }
 
@@ -339,6 +345,15 @@ public final class DemoOrderJson {
     order.complainantPhone = entry.optString("complainantPhone");
     order.driverRating = entry.optInt("driverRating");
     order.driverReview = entry.optString("driverReview");
+    List<String> driverReviewPhotos = readStringArray(entry.optJSONArray("driverReviewPhotos"));
+    if (!driverReviewPhotos.isEmpty()) order.photos.replaceReviewPhotos(-1, driverReviewPhotos);
+    JSONArray shopReviewPhotos = entry.optJSONArray("shopReviewPhotos");
+    if (shopReviewPhotos != null) {
+      for (int i = 0; i < shopReviewPhotos.length(); i++) {
+        List<String> list = readStringArray(shopReviewPhotos.optJSONArray(i));
+        if (!list.isEmpty()) order.photos.replaceReviewPhotos(i, list);
+      }
+    }
     applySavedStockReports(order, entry.optJSONArray("proposedShops"));
     return order;
   }

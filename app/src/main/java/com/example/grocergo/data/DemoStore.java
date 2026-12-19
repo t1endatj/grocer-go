@@ -434,8 +434,8 @@ public final class DemoStore {
       if (listing.productId != line.productId || !eligible(listing, delivery)) continue;
       String shop = shopName(listing);
       if (shop.equals(excluded) || (allowed != null && !allowed.contains(shop))) continue;
-      // Áp trần giá 120% cho cả đồ tươi và đồ khô khi phân/chuyển sạp (NEW-06)
-      if (listing.todayPrice() * 100L > line.unitPrice * 120L) continue;
+      // Áp trần giá 115% theo mức tạm giữ của dòng khi chuyển sạp (R3-BUG-05)
+      if (listing.todayPrice() * 100L > line.unitPrice * 115L) continue;
       // Khi chuyển sạp, thành tiền mới không được vượt phần tạm giữ của dòng (NEW-02)
       if (maxLineTotal > 0 && line.priceAt(line.grams(), listing.todayPrice()) > maxLineTotal)
         continue;

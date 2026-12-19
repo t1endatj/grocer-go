@@ -35,6 +35,8 @@ public final class AdminScreens {
   private final DemoOrders orders;
   private final AdminStore state;
   private int partnerFilter;
+  private int partnerStatusFilter;
+  private int complaintFilter;
   private boolean allOrders, paidTab, reviewedTab, dirtyRules;
   private int editingArea = -2;
 
@@ -233,6 +235,19 @@ public final class AdminScreens {
         .show();
   }
 
+  public static List<Partner> filterPartners(
+      List<Partner> partners, int typeFilter, int statusFilter) {
+    List<Partner> result = new ArrayList<>();
+    for (Partner partner : partners) {
+      if (typeFilter != 0 && (typeFilter == 2) != partner.driver) continue;
+      if (statusFilter == 1 && partner.status != PartnerStatus.PENDING) continue;
+      if (statusFilter == 2 && partner.status != PartnerStatus.APPROVED) continue;
+      if (statusFilter == 3 && partner.status != PartnerStatus.REJECTED) continue;
+      result.add(partner);
+    }
+    return result;
+  }
+
   // xem và duyệt hồ sơ đăng ký của người bán hoặc tài xế
   public void partners() {
     ui.hero(
@@ -241,23 +256,55 @@ public final class AdminScreens {
         "Duyệt đối tác",
         "Xác nhận gian hàng và tài xế trước khi vận hành.",
         R.drawable.ic_user);
+    LinearLayout tools = app.slot(R.id.tools);
     ui.choices(
-        app.slot(R.id.tools),
+        tools,
         new String[] {"Tất cả", "Gian hàng", "Tài xế"},
         partnerFilter,
         index -> {
           partnerFilter = index;
           app.refresh();
         });
+    List<Partner> byType = filterPartners(state.partners, partnerFilter, 0);
+    int pendingCount = 0, approvedCount = 0, rejectedCount = 0;
+    for (Partner p : byType) {
+      if (p.status == PartnerStatus.PENDING) pendingCount++;
+      else if (p.status == PartnerStatus.APPROVED) approvedCount++;
+      else if (p.status == PartnerStatus.REJECTED) rejectedCount++;
+    }
+    ui.choices(
+        tools,
+        new String[] {
+          "Tất cả (" + byType.size() + ")",
+          "Chờ duyệt (" + pendingCount + ")",
+          "Đã duyệt (" + approvedCount + ")",
+          "Đã từ chối (" + rejectedCount + ")"
+        },
+        partnerStatusFilter,
+        index -> {
+          partnerStatusFilter = index;
+          app.refresh();
+        });
     LinearLayout items = app.slot(R.id.items);
-    for (Partner partner : state.partners) {
-      if (partnerFilter != 0 && (partnerFilter == 2) != partner.driver) continue;
+    List<Partner> visible = filterPartners(state.partners, partnerFilter, partnerStatusFilter);
+    for (Partner partner : visible) {
       ui.link(
           items,
           partner.name,
           partner.status.label + " · " + partner.detail,
           partner.driver ? R.drawable.ic_truck : R.drawable.ic_shop,
           () -> inspectPartner(partner));
+    }
+    if (visible.isEmpty()) {
+      String emptyMsg =
+          partnerStatusFilter == 1
+              ? "Không có hồ sơ chờ duyệt."
+              : partnerStatusFilter == 2
+                  ? "Chưa có hồ sơ nào được duyệt."
+                  : partnerStatusFilter == 3
+                      ? "Không có hồ sơ bị từ chối."
+                      : "Chưa có hồ sơ đối tác nào.";
+      ui.note(ui.card(items), emptyMsg);
     }
   }
 
@@ -714,6 +761,18 @@ public final class AdminScreens {
     detail.show();
   }
 
+  public static List<Order> filterComplaints(List<Order> history, int statusFilter) {
+    List<Order> result = new ArrayList<>();
+    for (Order order : history) {
+      if (order.complaint.isEmpty()) continue;
+      boolean isPending = order.complaintStatus == ComplaintStatus.PENDING;
+      if (statusFilter == 0 && !isPending) continue;
+      if (statusFilter == 1 && isPending) continue;
+      result.add(order);
+    }
+    return result;
+  }
+
   // đối chiếu bằng chứng của khách, sạp và tài xế trước khi duyệt hoàn
   public void complaints() {
     ui.hero(
@@ -722,33 +781,74 @@ public final class AdminScreens {
         "Khiếu nại và hoàn tiền",
         "Đối chiếu ảnh và hoàn toàn bộ giá trị món bị lỗi.",
         R.drawable.ic_chat);
+    List<Order> allComplaints = filterComplaints(orders.history(), 2);
+    int pendingCount = 0, resolvedCount = 0;
+    for (Order order : allComplaints) {
+      if (order.complaintStatus == ComplaintStatus.PENDING) pendingCount++;
+      else resolvedCount++;
+    }
+    ui.choices(
+        app.slot(R.id.tools),
+        new String[] {
+          "Chưa xử lý (" + pendingCount + ")",
+          "Đã xử lý (" + resolvedCount + ")",
+          "Tất cả (" + allComplaints.size() + ")"
+        },
+        complaintFilter,
+        index -> {
+          complaintFilter = index;
+          app.refresh();
+        });
     LinearLayout items = app.slot(R.id.items);
-    for (Order order : orders.history())
-      if (!order.complaint.isEmpty()) {
-        LinearLayout card = ui.card(items);
-        ui.title(card, order.code());
-        ui.note(card, order.complaint);
-        ui.badge(card, order.complaintStatus.label);
-        complaintEvidence(card, order);
-        if (order.refundAmount > 0)
-          ui.price(card, "Đã hoàn vào ví khách", order.refundAmount, true);
-        if (order.complaintStatus == ComplaintStatus.PENDING) {
-          if (order.complaintLine >= 0 && order.complaintLine < order.lineCount()) {
-            ui.price(card, "Hoàn 100% tiền món", order.actual(order.complaintLine), true);
-            ui.button(card, "Duyệt hoàn tiền", () -> confirmRefund(order, order.complaintLine));
-          } else ui.button(card, "Chọn món cần hoàn", () -> chooseRefundLine(order));
-          ui.button(
-              card,
-              "Từ chối yêu cầu",
-              () -> {
-                orders.resolveComplaint(order, -1, false);
-                app.refresh();
-              },
-              true);
-        }
+    List<Order> visible = filterComplaints(orders.history(), complaintFilter);
+    for (Order order : visible) {
+      LinearLayout card = ui.card(items);
+      ui.title(card, order.code());
+      String customer = order.customerPhone.isEmpty() ? "Khách hàng" : order.customerPhone;
+      String shopInfo =
+          order.complaintLine >= 0 && order.complaintLine < order.lineCount()
+              ? " · Sạp: " + order.assignedShop(order.complaintLine)
+              : "";
+      String timeInfo =
+          order.deliveredAt > 0
+              ? " · Giao lúc "
+                  + new java.text.SimpleDateFormat("HH:mm dd/MM", java.util.Locale.ROOT)
+                      .format(new java.util.Date(order.deliveredAt))
+              : "";
+      ui.body(card, "Khách: " + customer + shopInfo + timeInfo);
+      ui.note(card, order.complaint);
+      String statusLabel =
+          order.complaintStatus == ComplaintStatus.PENDING
+              ? "Chưa xử lý"
+              : order.complaintStatus == ComplaintStatus.APPROVED ? "Đã duyệt" : "Đã từ chối";
+      ui.badge(card, statusLabel);
+      complaintEvidence(card, order);
+      if (order.refundAmount > 0)
+        ui.price(card, "Đã hoàn vào ví khách", order.refundAmount, true);
+      if (order.complaintStatus == ComplaintStatus.PENDING) {
+        if (order.complaintLine >= 0 && order.complaintLine < order.lineCount()) {
+          ui.price(card, "Hoàn 100% tiền món", order.actual(order.complaintLine), true);
+          ui.button(card, "Duyệt hoàn tiền", () -> confirmRefund(order, order.complaintLine));
+        } else ui.button(card, "Chọn món cần hoàn", () -> chooseRefundLine(order));
+        ui.button(
+            card,
+            "Từ chối yêu cầu",
+            () -> {
+              orders.resolveComplaint(order, -1, false);
+              app.refresh();
+            },
+            true);
       }
-    if (items.getChildCount() == 0)
-      ui.note(ui.card(items), "Gửi khiếu nại từ một đơn đã giao để thử màn này.");
+    }
+    if (visible.isEmpty()) {
+      String emptyMsg =
+          complaintFilter == 0
+              ? "Không có khiếu nại chưa xử lý."
+              : complaintFilter == 1
+                  ? "Chưa có khiếu nại nào được xử lý."
+                  : "Chưa có khiếu nại nào.";
+      ui.note(ui.card(items), emptyMsg);
+    }
   }
 
   private void complaintEvidence(LinearLayout card, Order order) {
