@@ -66,10 +66,12 @@ public final class TabDock extends FrameLayout {
   protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
     super.onLayout(changed, left, top, right, bottom);
     if (selectedTab == null) return;
-    View icon = selectedTab;
-    int x = tabs.getLeft() + selectedTab.getLeft();
-    int y = tabs.getTop() + selectedTab.getTop();
-    indicator.layout(x, y, x + icon.getWidth(), y + icon.getHeight());
+    int insetX = Math.round(4 * getResources().getDisplayMetrics().density);
+    int insetY = Math.round(2 * getResources().getDisplayMetrics().density);
+    int x = tabs.getLeft() + selectedTab.getLeft() + insetX;
+    int y = tabs.getTop() + selectedTab.getTop() + insetY;
+    indicator.layout(
+        x, y, tabs.getLeft() + selectedTab.getRight() - insetX, tabs.getTop() + selectedTab.getBottom() - insetY);
     if (!Float.isNaN(startX)) {
       float offset = startX - x;
       startX = Float.NaN;

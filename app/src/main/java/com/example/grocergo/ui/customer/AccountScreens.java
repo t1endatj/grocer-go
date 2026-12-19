@@ -88,16 +88,7 @@ public final class AccountScreens {
     View signIn = get(app.screen(), R.id.account_sign_in);
     visible(signIn, guest);
     signIn.setOnClickListener(v -> app.customerLogin());
-    View logout = get(app.screen(), R.id.account_logout);
-    visible(logout, !guest);
-    logout.setOnClickListener(
-        v ->
-            new AlertDialog.Builder(app)
-                .setTitle("Đăng xuất?")
-                .setMessage("Bạn có thể đăng nhập lại bằng số điện thoại này.")
-                .setNegativeButton("Ở lại", null)
-                .setPositiveButton("Đăng xuất", (dialog, which) -> app.logout())
-                .show());
+    if (!guest) ui.logoutAction(app.actionFooter(), "Đăng xuất", app::logout);
 
     LinearLayout links = get(app.screen(), R.id.account_links);
     ui.listLink(
