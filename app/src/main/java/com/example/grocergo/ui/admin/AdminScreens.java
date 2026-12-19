@@ -98,17 +98,19 @@ public final class AdminScreens {
       "Đối chiếu yêu cầu của khách",
       "Chi trả tiền hàng cho sạp"
     };
-    for (int i = 0; i < 6; i += 2) {
-      LinearLayout grid = ui.row(tools, 0);
-      for (int j = i; j < i + 2; j++) {
-        final int index = j;
-        ui.actionTile(
-            grid,
-            names[j] + (badges[j] > 0 ? " (" + badges[j] + ")" : ""),
-            descriptions[j],
-            icons[j],
-            () -> app.navigate(pages[index]));
-      }
+    LinearLayout toolsList = new LinearLayout(app);
+    toolsList.setOrientation(LinearLayout.VERTICAL);
+    toolsList.setBackgroundResource(R.drawable.bg_card);
+    toolsList.setClipToOutline(true);
+    ui.append(tools, toolsList, 6);
+    for (int i = 0; i < names.length; i++) {
+      final int index = i;
+      ui.listLink(
+          toolsList,
+          names[i] + (badges[i] > 0 ? " (" + badges[i] + ")" : ""),
+          descriptions[i],
+          icons[i],
+          () -> app.navigate(pages[index]));
     }
     LinearLayout items = app.slot(R.id.items);
     ui.heading(
@@ -123,6 +125,7 @@ public final class AdminScreens {
     for (Order order : orders.history()) {
       if (!allOrders && count++ >= 3) break;
       LinearLayout card = ui.card(items);
+      card.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
       ui.heading(card, order.code(), money(order.total()), null);
       ui.note(card, order.address.name + " · " + order.window());
       ui.badge(card, order.stage().label);
@@ -147,12 +150,13 @@ public final class AdminScreens {
     LinearLayout card = ui.card(row);
     LinearLayout.LayoutParams lp =
         new LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-    lp.setMargins(ui.dp(3), 0, ui.dp(3), 0);
+    lp.setMargins(ui.dp(4), ui.dp(3), ui.dp(4), ui.dp(3));
     card.setLayoutParams(lp);
-    card.setMinimumHeight(ui.dp(96));
+    card.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
+    card.setMinimumHeight(ui.dp(68));
     ui.note(card, label);
     android.widget.TextView amount = ui.body(card, value);
-    amount.setTextSize(24);
+    amount.setTextSize(20);
     amount.setTypeface(null, android.graphics.Typeface.BOLD);
     amount.setTextColor(ui.color(R.color.forest));
   }

@@ -285,6 +285,7 @@ public final class MarketViews {
   }
 
   public void logoutAction(LinearLayout target, String label, Runnable logout) {
+    boolean hadChildren = target.getChildCount() > 0;
     Button button =
         button(
             target,
@@ -296,9 +297,12 @@ public final class MarketViews {
                     .setNegativeButton("Ở lại", null)
                     .setPositiveButton("Đăng xuất", (d, w) -> logout.run())
                     .show());
+    if (!hadChildren && button.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+      ((LinearLayout.LayoutParams) button.getLayoutParams()).topMargin = 0;
+    }
     button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffb3261e));
     button.setTextColor(Color.WHITE);
-    button.setMinHeight(dp(52));
+    button.setMinHeight(dp(46));
   }
 
   public void sourceLink(LinearLayout target, String label, String url) {

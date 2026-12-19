@@ -150,7 +150,9 @@ public final class OrderScreens {
     if (order.isDelivered() && order.deliveredAt > 0)
       ui.note(header, "Giao lúc " + eventTime(order.deliveredAt));
     if (stage == Stage.CANCELLED) return;
-    LinearLayout timeline = ui.card(progress);
+    LinearLayout timeline = new LinearLayout(app);
+    timeline.setOrientation(LinearLayout.VERTICAL);
+    ui.append(progress, timeline, 9);
     if (order.isDelivered()) {
       timeline.setVisibility(View.GONE);
       ui.button(
@@ -170,15 +172,120 @@ public final class OrderScreens {
       order.deliveredAt
     };
     int current = trackingStep(order, stage);
-    for (int i = 0; i < TRACKING_STEPS.length; i++) {
-      ui.body(timeline, (i <= current ? "✓ " : "○ ") + TRACKING_STEPS[i]);
-      ui.note(
-          timeline,
-          times[i] > 0
-              ? eventTime(times[i])
-              : i > current ? "Chưa đến bước này" : "Chưa lưu thời điểm");
-      if (i < TRACKING_STEPS.length - 1) ui.divider(timeline);
+
+    LinearLayout processingCard = ui.card(timeline);
+    ((LinearLayout.LayoutParams) processingCard.getLayoutParams()).topMargin = 0;
+    processingCard.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
+    ui.title(processingCard, "Xử lý đơn hàng");
+    addTrackingRow(processingCard, 0, 1, current, times);
+    addTrackingRow(processingCard, 2, 3, current, times);
+
+    LinearLayout deliveryCard = ui.card(timeline);
+    deliveryCard.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
+    ui.title(deliveryCard, "Giao hàng");
+    addTrackingRow(deliveryCard, 4, 5, current, times);
+  }
+
+  private void addTrackingRow(
+      LinearLayout groupCard, int firstStep, int secondStep, int current, long[] times) {
+    LinearLayout row = ui.row(groupCard, 8);
+    row.addView(buildTrackingStepCard(firstStep, current, times[firstStep], true));
+    row.addView(buildTrackingStepCard(secondStep, current, times[secondStep], false));
+  }
+
+  private LinearLayout buildTrackingStepCard(
+      int stepIndex, int current, long eventAt, boolean isLeft) {
+    boolean completed = stepIndex < current || (current == TRACKING_STEPS.length - 1 && stepIndex == current);
+    boolean isCurrent = stepIndex == current && !completed;
+
+    LinearLayout card = new LinearLayout(app);
+    card.setOrientation(LinearLayout.VERTICAL);
+    card.setPadding(ui.dp(10), ui.dp(9), ui.dp(10), ui.dp(9));
+    LinearLayout.LayoutParams lp =
+        new LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+    if (isLeft) lp.setMarginEnd(ui.dp(4));
+    else lp.setMarginStart(ui.dp(4));
+    card.setLayoutParams(lp);
+
+    android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+    bg.setCornerRadius(ui.dp(10));
+    if (isCurrent) {
+      bg.setColor(ui.color(R.color.paper));
+      bg.setStroke(ui.dp(2), ui.color(R.color.forest));
+    } else if (completed) {
+      bg.setColor(ui.color(R.color.mint));
+      bg.setStroke(ui.dp(1), 0xFFC8DFC9);
+    } else {
+      bg.setColor(0xFFF5F6F4);
+      bg.setStroke(ui.dp(1), 0xFFE2E7E1);
     }
+    card.setBackground(bg);
+
+    LinearLayout top = new LinearLayout(app);
+    top.setOrientation(LinearLayout.HORIZONTAL);
+    top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+    android.widget.FrameLayout iconCircle = new android.widget.FrameLayout(app);
+    android.graphics.drawable.GradientDrawable circle =
+        new android.graphics.drawable.GradientDrawable();
+    circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+    circle.setColor(completed ? 0xFFD6ECD9 : isCurrent ? ui.color(R.color.mint) : 0xFFE9ECE8);
+    iconCircle.setBackground(circle);
+    ImageView icon = new ImageView(app);
+    icon.setImageResource(completed ? R.drawable.ic_check : TRACKING_ICONS[stepIndex]);
+    icon.setColorFilter(ui.color(completed || isCurrent ? R.color.forest : R.color.muted));
+    android.widget.FrameLayout.LayoutParams iconLp =
+        new android.widget.FrameLayout.LayoutParams(ui.dp(15), ui.dp(15), android.view.Gravity.CENTER);
+    iconCircle.addView(icon, iconLp);
+    top.addView(iconCircle, new LinearLayout.LayoutParams(ui.dp(26), ui.dp(26)));
+
+    android.widget.TextView statusBadge = new android.widget.TextView(app);
+    statusBadge.setTextSize(11);
+    statusBadge.setSingleLine(true);
+    if (completed) {
+      statusBadge.setText("Đã xong");
+      statusBadge.setTextColor(ui.color(R.color.leaf_green));
+      statusBadge.setTypeface(null, android.graphics.Typeface.BOLD);
+    } else if (isCurrent) {
+      statusBadge.setText("Hiện tại");
+      statusBadge.setTextColor(ui.color(R.color.forest));
+      statusBadge.setTypeface(null, android.graphics.Typeface.BOLD);
+    } else {
+      statusBadge.setText("Chờ xử lý");
+      statusBadge.setTextColor(ui.color(R.color.muted));
+    }
+    LinearLayout.LayoutParams badgeLp =
+        new LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+    badgeLp.setMarginStart(ui.dp(6));
+    statusBadge.setGravity(android.view.Gravity.END);
+    top.addView(statusBadge, badgeLp);
+    card.addView(top);
+
+    android.widget.TextView title = new android.widget.TextView(app);
+    title.setText(TRACKING_STEPS[stepIndex]);
+    title.setTextSize(13);
+    title.setTypeface(null, android.graphics.Typeface.BOLD);
+    title.setTextColor(ui.color(isCurrent ? R.color.forest : completed ? R.color.ink : R.color.muted));
+    LinearLayout.LayoutParams titleLp =
+        new LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+    titleLp.topMargin = ui.dp(6);
+    card.addView(title, titleLp);
+
+    if (eventAt > 0) {
+      android.widget.TextView timeView = new android.widget.TextView(app);
+      timeView.setText(eventTime(eventAt));
+      timeView.setTextSize(11);
+      timeView.setTextColor(ui.color(completed || isCurrent ? R.color.forest : R.color.muted));
+      LinearLayout.LayoutParams timeLp =
+          new LinearLayout.LayoutParams(
+              android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+              android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+      timeLp.topMargin = ui.dp(2);
+      card.addView(timeView, timeLp);
+    }
+    return card;
   }
 
   private String eventTime(long time) {
