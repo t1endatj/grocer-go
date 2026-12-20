@@ -56,7 +56,8 @@ Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên 
 
 ### 3.2. Khu vực phục vụ & Công thức phí giao hàng
 - **Đồ tươi sống (thịt, cá, rau củ):** Gian hàng phải nằm trong bán kính phục vụ `R` tính từ nhà khách (do Admin cấu hình, gợi ý `4 km`). Món ngoài khu vực không hiển thị.
-- **Đồ khô, đồ hộp (siêu thị):** Không áp bán kính hẹp `R` của đồ tươi; ưu tiên cửa hàng còn hàng gần khách nhất *(trong phạm vi tối đa mở rộng, gợi ý `2 × R`, để tránh lộ trình quá xa ảnh hưởng đồ tươi đối với giỏ hỗn hợp)*.
+- **Đồ khô, đồ hộp (siêu thị):** Không áp dụng giới hạn bán kính `R` hay `area.dryRadius`; hệ thống chọn cửa hàng còn hàng gần nhà khách nhất và tính phí ship theo khoảng cách thực tế (`Haversine × 1,3`).
+- **Màn hình "Chưa hỗ trợ giao hàng":** Chỉ hiển thị khi khu vực không có sạp nào đang mở phục vụ cả đồ tươi lẫn đồ khô.
 - **Khoảng cách lộ trình:** Tính theo công thức **`Haversine × 1,3`**, đi lần lượt qua các điểm lấy hàng gần nhất trước rồi đến nhà khách.
 - **Công thức phí ship:**
   ```text
@@ -75,7 +76,7 @@ Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên 
 ### 3.4. Quy định khung giờ giao hàng
 - Khách hàng chọn ngày giao từ **hôm nay đến tối đa 2 ngày tới**; các khung đã quá giờ chốt hiển thị màu xám và không cho chọn.
 - **Giỏ có đồ tươi (bao gồm giỏ hỗn hợp tươi + khô):** Chỉ mở các khung giờ buổi sáng theo cấu hình của Admin *(ví dụ: `08:30 – 10:00` chốt lúc `07:30`; `10:30 – 12:00` chốt lúc `08:30`)*.
-- **Giỏ thuần đồ khô:** Gồm 6 khung cố định mỗi 2 giờ (`09:00 – 11:00`, `11:00 – 13:00`, `13:00 – 15:00`, `15:00 – 17:00`, `17:00 – 19:00`, `19:00 – 21:00`), cho phép chọn các khung còn cách thời điểm bắt đầu ít nhất **60 phút**.
+- **Giỏ thuần đồ khô:** Gồm 6 khung cố định mỗi 2 giờ (`09:00 – 11:00`, `11:00 – 13:00`, `13:00 – 15:00`, `15:00 – 17:00`, `17:00 – 19:00`, `19:00 – 21:00`), cố định theo tài liệu (không chỉnh sửa trong cấu hình Admin), cho phép chọn các khung còn cách thời điểm bắt đầu ít nhất **60 phút**.
 
 ### 3.5. Minh bạch cân thực tế, Khiếu nại & Tính điểm sao
 - **Tạm giữ & Dung sai cân thực tế:**
@@ -99,6 +100,21 @@ Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên 
 - **Lưu bản sao (Snapshot) vào đơn hàng:** Khi tạo đơn, lưu cố định bản sao `tên món, đơn vị, đơn giá, bảng phí ship, % hoa hồng` vào document `order` để việc người bán sửa giá (`UC08`) hoặc Admin đổi cấu hình (`UC13`) không làm sai lệch các đơn đang chạy hay biên nhận cũ.
 - **Hủy đơn & Phạm vi đồ án:** Khách được hủy đơn (hoàn 100% tạm giữ) khi đơn còn ở trạng thái `Đã đặt`; trường hợp đơn bị treo quá giờ giao do Admin hủy và hoàn tiền. Trong phạm vi đồ án, giả định khách nhận hàng đúng khung giờ đã chọn.
 - **Phân quyền dữ liệu & Bảo mật OTP:** Kiểm soát quyền truy cập ở tầng backend API (`Server.java`) theo token phiên và `role` (chỉ `Admin` được sửa cấu hình và duyệt đối tác; `Seller` chỉ thấy đơn đã phát chuyến và dữ liệu thuộc gian hàng mình; `Driver` chỉ thấy chuyến chờ hoặc chuyến đang giao của mình). OTP demo (`123456`) chỉ được chấp nhận khi biến môi trường `DEMO_OTP_ENABLED=true` (dùng khi demo/test) và tắt mặc định ở production (`release`).
+
+### 3.7. Quy tắc nghiệp vụ và khác biệt so với tài liệu mô tả
+- **Công thức tạm giữ & quy tắc làm tròn:**
+  - `Tạm giữ = ceil(115% × (tiền hàng + tiền sơ chế)) + 100% phí ship`.
+  - Khoảng cách (`Haversine × 1,3`) làm tròn tới `0,1 km` (`tenths`).
+  - Tiền hàng, hoa hồng và phí làm tròn `half-up`; tiền tạm giữ làm tròn `ceil` (lên nguyên đồng).
+- **Giới hạn 3 gian hàng:** Cả siêu thị/cửa hàng đồ khô lẫn sạp đồ tươi đều tính chung vào giới hạn tối đa **3 gian hàng/đơn** (`DemoStore.planOrder`).
+- **Thứ tự tuyến giao (`MarketData.orderedShops`):** Bắt đầu từ sạp gần nhà khách nhất, các điểm tiếp theo chọn sạp gần điểm vừa ghé nhất, điểm cuối cùng là nhà khách.
+- **Trần giá 120% / 115% (`DemoStore.chooseOffer`):** Phân đơn ban đầu áp trần giá **120%** so với giá ước tính; khi chuyển sạp do hết hàng áp trần **115%** theo tiền tạm giữ của dòng (`lineHoldLimit`) để đảm bảo không vượt số tiền đã tạm giữ của khách.
+- **Hoa hồng mặc định & snapshot đơn hàng:** Tỷ lệ hoa hồng mặc định trong `FeePolicy.DEFAULT` là **5%** (Admin có thể cấu hình lại). Đơn hàng đã đặt giữ nguyên snapshot `FeePolicy` (hoa hồng và biểu phí) tại thời điểm đặt.
+- **Công thức điểm sao gian hàng:** `(20 + tổng số sao) / (5 + số lượt đánh giá)`. Một đánh giá 1 sao đưa gian hàng mới từ `4.0` xuống `3.5`, khiến gian hàng bị loại khỏi bước lọc sao (`>= 4.0`) nếu còn gian hàng khác đạt ít nhất `4.0`.
+- **Trạng thái `COLLECTING`:** Màn hình Tài xế và Admin hiển thị nhãn `"Gom món"` (`Stage.COLLECTING.label`); màn hình Khách hàng gộp bước `COLLECTING` và `DELIVERING` vào trạng thái hiển thị `"Đang giao"` (`trackingStep = 4`).
+- **Kiến trúc đồng bộ:** Sử dụng REST API (`Server.java`) + PostgreSQL + HTTP polling mỗi **4 giây** thay cho Firestore snapshot listener.
+- **Hủy đơn của khách:** Chỉ được phép khi đơn đang ở trạng thái `PLACED` (`!dispatchStarted`, trong khoảng 15 giây trước khi hệ thống bắt đầu phân đơn).
+- **Khung giờ giao hàng:** 6 khung đồ khô (`09:00 – 11:00` đến `19:00 – 21:00`, chốt trước 60 phút) cố định theo tài liệu; 2 khung sáng đồ tươi mặc định là `08:30 – 10:00` (chốt `07:30`) và `10:30 – 12:00` (chốt `08:30`), Admin có thể chỉnh sửa.
 
 ---
 
@@ -135,6 +151,42 @@ Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên 
 - **Lưu trữ hình ảnh:** Dịch vụ upload ảnh phục vụ ảnh đồng hồ cân, ảnh bàn giao chuyến và ảnh khiếu nại.
 
 ### Cấu trúc mã nguồn chính
+
+### Sơ đồ Kiến trúc, CSDL & Nghiệp vụ
+- **Kiến trúc hệ thống:** [architecture.md](docs/diagrams/architecture.md)
+  ![Kiến trúc hệ thống](docs/diagrams/img/architecture-1.png)
+- **ERD (PostgreSQL 16):** [erd.md](docs/diagrams/erd.md)
+  ![ERD PostgreSQL](docs/diagrams/img/erd-1.png)
+- **Use Case (UC01–UC17):** [use-cases.md](docs/diagrams/use-cases.md)
+  ![Use Case Diagram](docs/diagrams/img/use-cases-1.png)
+- **Trạng thái đơn hàng:** [order-state.md](docs/diagrams/order-state.md)
+  ![Sơ đồ trạng thái đơn hàng](docs/diagrams/img/order-state-1.png)
+- **Luồng nghiệp vụ chính:** [business-flow.md](docs/diagrams/business-flow.md)
+  ![Luồng nghiệp vụ chính](docs/diagrams/img/business-flow-1.png)
+- **Sequence Diagrams (Đặt đơn, Quyết toán, Khiếu nại):** [sequences.md](docs/diagrams/sequences.md)
+  ![Sequence Diagram Khiếu nại & Hoàn tiền](docs/diagrams/img/sequences-3.png)
+
+### Hướng dẫn chạy Backend, PostgreSQL & Kiểm thử
+- **Khởi chạy Backend + PostgreSQL (cổng 18088 cho test/emulator, bật OTP demo):**
+  ```bash
+  python3 backend/build.py build --stage test
+  API_JAR=./runtime/test.jar API_PORT=18088 DEMO_OTP_ENABLED=true DB_PASSWORD=<password> \
+    docker compose -p grocergo-test -f backend/compose.yml up -d
+  ```
+  - Android Emulator (`debug`) kết nối mặc định tới `http://10.0.2.2:18088`.
+  - Biến môi trường `DEMO_OTP_ENABLED=false` (mặc định production) sẽ từ chối OTP mẫu `123456`.
+- **Chạy Android Unit Tests:**
+  ```bash
+  ./gradlew :app:testDebugUnitTest
+  ```
+- **Chạy Backend Maven Tests (`ServerAuthMatrixTest`, `ServerConcurrencyTest`):**
+  ```bash
+  python3 backend/build.py build --stage test
+  ```
+- **Chạy Integration Test trên PostgreSQL thật:**
+  ```bash
+  python3 backend/tests/integration.py -v
+  ```
 ```text
 grocer-go/
 ├── app/

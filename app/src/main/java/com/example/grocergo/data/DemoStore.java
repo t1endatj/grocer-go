@@ -327,27 +327,34 @@ public final class DemoStore {
         || partner.driver
         || partner.status != AdminStore.PartnerStatus.APPROVED) return false;
     boolean fresh = !isDryDepartment(listing.department + 1);
+    if (!fresh) {
+      for (AdminStore.Area area : admin.areas) if (area.active) return true;
+      return false;
+    }
     GeoPoint point = deliveryPoint(delivery);
-    for (AdminStore.Area area : deliveryAreas(delivery, fresh)) {
-      int limit = fresh ? area.freshRadius : area.dryRadius;
-      if (point.distanceTo(DemoOffers.shopPoint(partner)) <= limit
-          && area.center.distanceTo(DemoOffers.shopPoint(partner)) <= limit) return true;
+    for (AdminStore.Area area : deliveryAreas(delivery, true)) {
+      if (point.distanceTo(DemoOffers.shopPoint(partner)) <= area.freshRadius
+          && area.center.distanceTo(DemoOffers.shopPoint(partner)) <= area.freshRadius) return true;
     }
     return false;
   }
 
   public boolean hasDeliveryCoverage() {
-    return !deliveryAreas(address(), false).isEmpty();
+    Address delivery = address();
+    for (Listing listing : listings) {
+      if (eligible(listing, delivery)) return true;
+    }
+    return false;
   }
 
-  // Coverage is geometric and only considers open areas, including newly created ones.
+  // Coverage is geometric for fresh goods; dry goods are not restricted by area.dryRadius (F1).
   private List<AdminStore.Area> deliveryAreas(Address delivery, boolean fresh) {
     List<AdminStore.Area> result = new ArrayList<>();
     GeoPoint point = deliveryPoint(delivery);
     for (AdminStore.Area area : admin.areas) {
-      if (area.active
-          && area.center != null
-          && point.distanceTo(area.center) <= (fresh ? area.freshRadius : area.dryRadius))
+      if (!area.active) continue;
+      if (!fresh
+          || (area.center != null && point.distanceTo(area.center) <= area.freshRadius))
         result.add(area);
     }
     return result;
@@ -434,8 +441,9 @@ public final class DemoStore {
       if (listing.productId != line.productId || !eligible(listing, delivery)) continue;
       String shop = shopName(listing);
       if (shop.equals(excluded) || (allowed != null && !allowed.contains(shop))) continue;
-      // Áp trần giá 115% theo mức tạm giữ của dòng khi chuyển sạp (R3-BUG-05)
-      if (listing.todayPrice() * 100L > line.unitPrice * 115L) continue;
+      // Phân đơn ban đầu áp trần 120%; chuyển sạp khi hết hàng áp trần 115% theo mức tạm giữ (F4)
+      int maxPercent = excluded.isEmpty() ? 120 : 115;
+      if (listing.todayPrice() * 100L > line.unitPrice * (long) maxPercent) continue;
       // Khi chuyển sạp, thành tiền mới không được vượt phần tạm giữ của dòng (NEW-02)
       if (maxLineTotal > 0 && line.priceAt(line.grams(), listing.todayPrice()) > maxLineTotal)
         continue;

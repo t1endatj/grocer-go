@@ -1,0 +1,108 @@
+                                                   Table "public.account_state"
+   Column   |           Type           | Collation | Nullable |   Default   | Storage  | Compression | Stats target | Description 
+------------+--------------------------+-----------+----------+-------------+----------+-------------+--------------+-------------
+ phone      | character varying(10)    |           | not null |             | extended |             |              | 
+ personal   | jsonb                    |           | not null | '{}'::jsonb | extended |             |              | 
+ created_at | timestamp with time zone |           | not null | now()       | plain    |             |              | 
+Indexes:
+    "account_state_pkey" PRIMARY KEY, btree (phone)
+Check constraints:
+    "account_state_phone_check" CHECK (phone::text ~ '^0[0-9]{9}$'::text)
+Referenced by:
+    TABLE "api_sessions" CONSTRAINT "api_sessions_phone_fkey" FOREIGN KEY (phone) REFERENCES account_state(phone)
+    TABLE "command_receipts" CONSTRAINT "command_receipts_phone_fkey" FOREIGN KEY (phone) REFERENCES account_state(phone)
+    TABLE "media" CONSTRAINT "media_owner_phone_fkey" FOREIGN KEY (owner_phone) REFERENCES account_state(phone)
+Access method: heap
+
+                                                           Table "public.api_sessions"
+   Column   |           Type           | Collation | Nullable |          Default           | Storage  | Compression | Stats target | Description 
+------------+--------------------------+-----------+----------+----------------------------+----------+-------------+--------------+-------------
+ token_hash | character varying(64)    |           | not null |                            | extended |             |              | 
+ phone      | character varying(10)    |           | not null |                            | extended |             |              | 
+ expires_at | timestamp with time zone |           | not null | now() + '7 days'::interval | plain    |             |              | 
+Indexes:
+    "api_sessions_pkey" PRIMARY KEY, btree (token_hash)
+    "sessions_expiry" btree (expires_at)
+Foreign-key constraints:
+    "api_sessions_phone_fkey" FOREIGN KEY (phone) REFERENCES account_state(phone)
+Access method: heap
+
+                                                                  Table "public.audit_events"
+   Column   |           Type           | Collation | Nullable |                 Default                  | Storage  | Compression | Stats target | Description 
+------------+--------------------------+-----------+----------+------------------------------------------+----------+-------------+--------------+-------------
+ id         | bigint                   |           | not null | nextval('audit_events_id_seq'::regclass) | plain    |             |              | 
+ phone      | text                     |           | not null |                                          | extended |             |              | 
+ operation  | text                     |           | not null |                                          | extended |             |              | 
+ created_at | timestamp with time zone |           | not null | now()                                    | plain    |             |              | 
+Indexes:
+    "audit_events_pkey" PRIMARY KEY, btree (id)
+Access method: heap
+
+                                                Table "public.command_receipts"
+    Column    |           Type           | Collation | Nullable | Default | Storage  | Compression | Stats target | Description 
+--------------+--------------------------+-----------+----------+---------+----------+-------------+--------------+-------------
+ phone        | character varying(10)    |           | not null |         | extended |             |              | 
+ request_id   | uuid                     |           | not null |         | plain    |             |              | 
+ request_hash | character varying(64)    |           | not null |         | extended |             |              | 
+ result       | jsonb                    |           | not null |         | extended |             |              | 
+ created_at   | timestamp with time zone |           | not null | now()   | plain    |             |              | 
+Indexes:
+    "command_receipts_pkey" PRIMARY KEY, btree (phone, request_id)
+Foreign-key constraints:
+    "command_receipts_phone_fkey" FOREIGN KEY (phone) REFERENCES account_state(phone)
+Access method: heap
+
+                                                 Table "public.domain_state"
+   Column   |           Type           | Collation | Nullable | Default | Storage  | Compression | Stats target | Description 
+------------+--------------------------+-----------+----------+---------+----------+-------------+--------------+-------------
+ id         | integer                  |           | not null |         | plain    |             |              | 
+ shared     | jsonb                    |           | not null |         | extended |             |              | 
+ admin      | jsonb                    |           | not null |         | extended |             |              | 
+ revision   | bigint                   |           | not null | 0       | plain    |             |              | 
+ updated_at | timestamp with time zone |           | not null | now()   | plain    |             |              | 
+Indexes:
+    "domain_state_pkey" PRIMARY KEY, btree (id)
+Check constraints:
+    "domain_state_id_check" CHECK (id = 1)
+Access method: heap
+
+                                                     Table "public.media"
+   Column    |           Type           | Collation | Nullable | Default | Storage  | Compression | Stats target | Description 
+-------------+--------------------------+-----------+----------+---------+----------+-------------+--------------+-------------
+ id          | uuid                     |           | not null |         | plain    |             |              | 
+ owner_phone | character varying(10)    |           | not null |         | extended |             |              | 
+ category    | character varying(16)    |           | not null |         | extended |             |              | 
+ mime        | character varying(32)    |           | not null |         | extended |             |              | 
+ content     | bytea                    |           | not null |         | extended |             |              | 
+ created_at  | timestamp with time zone |           | not null | now()   | plain    |             |              | 
+ sha256      | character varying(64)    |           |          |         | extended |             |              | 
+Indexes:
+    "media_pkey" PRIMARY KEY, btree (id)
+Check constraints:
+    "media_category_check" CHECK (category::text = ANY (ARRAY['SCALE'::character varying, 'HANDOVER'::character varying, 'COMPLAINT'::character varying, 'AVATAR'::character varying, 'COVER'::character varying, 'PRODUCT'::character varying]::text[]))
+    "media_content_check" CHECK (octet_length(content) >= 1 AND octet_length(content) <= 1572864)
+    "media_mime_check" CHECK (mime::text = ANY (ARRAY['image/jpeg'::character varying, 'image/png'::character varying]::text[]))
+Foreign-key constraints:
+    "media_owner_phone_fkey" FOREIGN KEY (owner_phone) REFERENCES account_state(phone)
+Access method: heap
+
+                                          Table "public.order_records"
+     Column     |  Type   | Collation | Nullable | Default | Storage  | Compression | Stats target | Description 
+----------------+---------+-----------+----------+---------+----------+-------------+--------------+-------------
+ number         | integer |           | not null |         | plain    |             |              | 
+ customer_phone | text    |           | not null |         | extended |             |              | 
+ stage          | text    |           | not null |         | extended |             |              | 
+ document       | jsonb   |           | not null |         | extended |             |              | 
+Indexes:
+    "order_records_pkey" PRIMARY KEY, btree (number)
+Access method: heap
+
+                                               Table "public.schema_migrations"
+   Column   |           Type           | Collation | Nullable | Default | Storage  | Compression | Stats target | Description 
+------------+--------------------------+-----------+----------+---------+----------+-------------+--------------+-------------
+ name       | text                     |           | not null |         | extended |             |              | 
+ applied_at | timestamp with time zone |           | not null | now()   | plain    |             |              | 
+Indexes:
+    "schema_migrations_pkey" PRIMARY KEY, btree (name)
+Access method: heap
+

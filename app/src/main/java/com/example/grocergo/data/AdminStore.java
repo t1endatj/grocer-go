@@ -88,7 +88,7 @@ public final class AdminStore {
     }
   }
 
-  private static final int SAMPLE_PARTNER_COUNT = 11;
+  private static final int SAMPLE_PARTNER_COUNT = 12;
   public final List<Partner> partners =
       new ArrayList<>(
           Arrays.asList(
@@ -125,13 +125,19 @@ public final class AdminStore {
                   "Tiệm Gạo Chợ Mới",
                   "Vị trí mẫu · An Khánh",
                   false,
+                  PartnerStatus.APPROVED),
+              new Partner(
+                  "S09",
+                  "Bách Hóa Xanh Thảo Điền",
+                  "Thảo Điền · Siêu thị đồ khô",
+                  false,
                   PartnerStatus.APPROVED)));
   public final List<Area> areas =
       new ArrayList<>(
           Arrays.asList(
-              new Area("Thảo Điền", 4, 8, "07:30", "08:30", "09:30", true, THAO_DIEN),
-              new Area("An Khánh", 5, 8, "08:30", "10:30", "11:45", true, AN_KHANH),
-              new Area("Bình An", 3, 6, "07:30", "08:30", "09:30", false, BINH_AN)));
+              new Area("Thảo Điền", 4, 8, "07:30", "08:30", "10:00", true, THAO_DIEN),
+              new Area("An Khánh", 5, 8, "08:30", "10:30", "12:00", true, AN_KHANH),
+              new Area("Bình An", 3, 6, "07:30", "08:30", "10:00", false, BINH_AN)));
   public final List<Alert> alerts = new ArrayList<>();
   public FeePolicy fees = FeePolicy.DEFAULT;
   public int maxGapTenths = 20, rotationPercent = 10, normalThreshold = 15, highThreshold = 25;

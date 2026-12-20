@@ -25,7 +25,7 @@ public final class MarketData {
   public static final String[] DEPARTMENTS = {
     "Tất cả", "Rau quả", "Thịt & Cá", "Đồ khô", "Khác", "Gia vị"
   };
-  public static final String[] SLOTS = {"08:30 – 09:30", "10:30 – 11:45", "16:00 – 17:30"};
+  public static final String[] SLOTS = {"08:30 – 10:00", "10:30 – 12:00", "16:00 – 17:30"};
   public static final String[] PAYMENT = {"Ví đi chợ"};
   public static final String[] STOCK = {"Tìm sạp khác", "Bỏ món hết hàng"};
 
@@ -1370,6 +1370,8 @@ public final class MarketData {
         return new GeoPoint(10.784, 106.743);
       case "Tiệm Gạo Chợ Mới":
         return new GeoPoint(10.792, 106.740);
+      case "Bách Hóa Xanh Thảo Điền":
+        return new GeoPoint(10.803, 106.734);
       default:
         return THAO_DIEN;
     }

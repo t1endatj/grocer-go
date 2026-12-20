@@ -102,7 +102,7 @@ public class ServerAuthMatrixTest {
     // Đặt đơn thật qua Server.Domain: sản phẩm 1 (Dưa leo baby -> Sạp Rau Cô Lan)
     long tomorrow = com.example.grocergo.data.DeliveryWindows.day(db.clock.get(), 1);
     assertEquals(200, db.execStatus(CUSTOMER_1, "add", null, 1, 500, ""));
-    assertEquals(200, db.execStatus(CUSTOMER_1, "chooseDelivery", null, tomorrow, "08:30 – 09:30"));
+    assertEquals(200, db.execStatus(CUSTOMER_1, "chooseDelivery", null, tomorrow, "08:30 – 10:00"));
     try {
       int orderNo = (Integer) db.exec(CUSTOMER_1, "placeOrder");
       Server.Domain d = db.as(CUSTOMER_1);
@@ -436,7 +436,7 @@ public class ServerAuthMatrixTest {
     long tomorrow = com.example.grocergo.data.DeliveryWindows.day(db.clock.get(), 1);
     assertEquals(200, db.execStatus(CUSTOMER_1, "add", null, 1, 500, "rau")); // Sạp Rau Cô Lan (SELLER_A)
     assertEquals(200, db.execStatus(CUSTOMER_1, "add", null, 4, 500, "ca"));  // Sạp Cá Anh Tư (SELLER_B)
-    assertEquals(200, db.execStatus(CUSTOMER_1, "chooseDelivery", null, tomorrow, "08:30 – 09:30"));
+    assertEquals(200, db.execStatus(CUSTOMER_1, "chooseDelivery", null, tomorrow, "08:30 – 10:00"));
     int orderNo = (Integer) db.exec(CUSTOMER_1, "placeOrder");
     Server.Domain dispatchDom = db.as(CUSTOMER_1);
     dispatchDom.store.orders().dispatchDue(db.clock.get() + 20_000L);

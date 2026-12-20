@@ -624,6 +624,16 @@ public final class DemoOrders {
     return WalletComplaintService.calculateDriverRating(stars, count);
   }
 
+  public int driverReviewCount() {
+    int count = 0;
+    for (Order order : orders) {
+      if (!order.delivered || order.driverRating <= 0) continue;
+      if (!isCurrentDriver(order)) continue;
+      count++;
+    }
+    return count;
+  }
+
   JSONArray writeState() throws JSONException {
     JSONArray state = new JSONArray();
     for (Order order : orders) state.put(DemoOrderJson.writeOrder(order));
