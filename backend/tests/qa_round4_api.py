@@ -132,7 +132,7 @@ def main():
     c3 = Client(register=True)
     bal_c3_before = c3.snapshot['wallet']['balance']
     assert c3.cmd('add', 1, 500, 'note-placed')[0] == 200
-    assert c3.cmd('chooseDelivery', tomorrow_ms(), '08:30 – 09:30')[0] == 200
+    assert c3.cmd('chooseDelivery', tomorrow_ms(), '08:30 – 10:00')[0] == 200
     s_pl, r_pl = c3.cmd('placeOrder')
     assert s_pl == 200, r_pl
     num_placed = r_pl['result']
@@ -154,7 +154,7 @@ def main():
     c_can_pl = Client(register=True)
     b0 = c_can_pl.snapshot['wallet']['balance']
     assert c_can_pl.cmd('add', 1, 500, 'cancel-placed')[0] == 200
-    assert c_can_pl.cmd('chooseDelivery', tomorrow_ms(), '08:30 – 09:30')[0] == 200
+    assert c_can_pl.cmd('chooseDelivery', tomorrow_ms(), '08:30 – 10:00')[0] == 200
     s_p, r_p = c_can_pl.cmd('placeOrder')
     assert s_p == 200
     num_cp = r_p['result']
@@ -170,7 +170,7 @@ def main():
     c2 = Client(register=True)
     assert c2.cmd('add', 1, 500, 'SECRET_NOTE_SHOP_A')[0] == 200  # Sạp Rau Cô Lan
     assert c2.cmd('add', 4, 500, 'SECRET_NOTE_SHOP_B')[0] == 200  # Sạp Cá Anh Tư
-    assert c2.cmd('chooseDelivery', tomorrow_ms(), '08:30 – 09:30')[0] == 200
+    assert c2.cmd('chooseDelivery', tomorrow_ms(), '08:30 – 10:00')[0] == 200
     s_m, r_m = c2.cmd('placeOrder')
     assert s_m == 200, r_m
     num_multi = r_m['result']
@@ -349,7 +349,7 @@ def main():
     assert c_part.cmd('selectStockOption', 1)[0] == 200  # Cancel line if out of stock
     assert c_part.cmd('add', 1, 500, 'keep-shop-A')[0] == 200
     assert c_part.cmd('add', 4, 500, 'cancel-shop-B')[0] == 200
-    assert c_part.cmd('chooseDelivery', tomorrow_ms(), '08:30 – 09:30')[0] == 200
+    assert c_part.cmd('chooseDelivery', tomorrow_ms(), '08:30 – 10:00')[0] == 200
     s_pc, r_pc = c_part.cmd('placeOrder')
     assert s_pc == 200
     num_part = r_pc['result']

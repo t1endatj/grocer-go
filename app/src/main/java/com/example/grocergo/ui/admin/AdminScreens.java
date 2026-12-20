@@ -371,7 +371,7 @@ public final class AdminScreens {
     Area area =
         editingArea >= 0
             ? state.areas.get(editingArea)
-            : new Area("", 4, 8, "07:30", "08:30", "09:30", true, null);
+            : new Area("", 4, 8, "07:30", "08:30", "10:00", true, null);
     LinearLayout card = ui.card(tools);
     ui.title(card, editingArea >= 0 ? "Sửa khu vực" : "Thêm khu vực");
     ui.body(card, "Vị trí");

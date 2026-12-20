@@ -51,6 +51,16 @@ public final class DriverScreens {
     this.app = app;
   }
 
+  public static String formatRatingSummary(double rating, int reviewCount) {
+    return reviewCount <= 0
+        ? "Chưa có đánh giá"
+        : "★ "
+            + String.format(java.util.Locale.ROOT, "%.1f", rating)
+            + " / 5 · "
+            + reviewCount
+            + " lượt";
+  }
+
   public void showProfile() {
     if (profileDraft == null) profileDraft = data.driverFullProfile();
     String[] saved = data.driverFullProfile();
@@ -58,6 +68,7 @@ public final class DriverScreens {
     ui.title(card, "Thông tin tài xế");
     ui.avatarHeader(card, profileDraft[3], () -> app.chooseProfileAsset(ImageCategory.AVATAR));
     ui.note(card, "Hồ sơ đã được quản trị viên duyệt");
+    ui.body(card, formatRatingSummary(orders.driverRating(), orders.driverReviewCount()));
     String[] labels = {"Tên tài xế", "Biển số", "Phương tiện"};
     MarketViews.Field[] fields = new MarketViews.Field[3];
     for (int i = 0; i < 3; i++)

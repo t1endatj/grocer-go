@@ -161,6 +161,11 @@ final class DemoOffers {
     list.add(new Listing(103, 4, "S07", BOTH, "Cá chẽm tươi", 142000, 1, "kg", true));
     list.add(new Listing(104, 5, "S05", THAO_DIEN, "Bơ Hass", 82000, 0, "kg", true));
     list.add(new Listing(105, 6, "S08", AN_KHANH, "Gạo thơm", 34000, 2, "gói", true));
+    list.add(new Listing(201, 10007, "S09", BOTH, "Mì gói", 6500, 2, "gói", true));
+    list.add(new Listing(202, 10010, "S09", BOTH, "Nước mắm", 48000, 3, "chai", true));
+    list.add(new Listing(203, 10011, "S09", BOTH, "Muối biển", 12000, 3, "gói", true));
+    list.add(new Listing(204, 10012, "S09", BOTH, "Đường cát trắng", 26000, 3, "gói", true));
+    list.add(new Listing(205, 10013, "S09", BOTH, "Dầu ăn", 52000, 3, "chai", true));
     addMeat(list, 7, "Cánh gà", 82000, "S03");
     addMeat(list, 8, "Ức gà", 94000, "S03");
     addMeat(list, 9, "Đùi vịt", 98000, "S06");

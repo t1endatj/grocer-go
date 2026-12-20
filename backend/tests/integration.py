@@ -38,7 +38,7 @@ class Client:
     def checkout(self):
         self.command('add',1,500,'Kiểm thử')
         tomorrow=datetime.datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).replace(hour=0,minute=0,second=0,microsecond=0)+datetime.timedelta(days=1)
-        self.command('chooseDelivery',int(tomorrow.timestamp()*1000),'08:30 – 09:30')
+        self.command('chooseDelivery',int(tomorrow.timestamp()*1000),'08:30 – 10:00')
         return self.command('placeOrder')['result']
     def upload(self,category):
         s,r=self.call('POST','/v1/media',raw=PNG,category=category);assert s==200,(s,r);return r['url']
@@ -148,10 +148,10 @@ class API(unittest.TestCase):
     def test_11_insufficient_balance_and_concurrent_checkout(self):
         c=Client(register=True);c.command('add',10006,20000,'')
         tomorrow=datetime.datetime.now(ZoneInfo('Asia/Ho_Chi_Minh')).replace(hour=0,minute=0,second=0,microsecond=0)+datetime.timedelta(days=1)
-        c.command('chooseDelivery',int(tomorrow.timestamp()*1000),'08:30 – 09:30')
+        c.command('chooseDelivery',int(tomorrow.timestamp()*1000),'08:30 – 10:00')
         c.command('placeOrder',expected=409)
         c=Client(register=True);c.command('add',1,500,'')
-        c.command('chooseDelivery',int(tomorrow.timestamp()*1000),'08:30 – 09:30')
+        c.command('chooseDelivery',int(tomorrow.timestamp()*1000),'08:30 – 10:00')
         other=Client(c.phone)
         def checkout(client):return client.call('POST','/v1/commands',{'op':'placeOrder','args':[],'requestId':str(uuid.uuid4())})[0]
         with concurrent.futures.ThreadPoolExecutor() as pool: results=list(pool.map(checkout,[c,other]))
@@ -229,7 +229,7 @@ class API(unittest.TestCase):
             def place_independent(cli):
                 batch=[
                     {'op':'add','args':[4,2500,'']},
-                    {'op':'chooseDelivery','args':[tomorrow,'08:30 – 09:30']},
+                    {'op':'chooseDelivery','args':[tomorrow,'08:30 – 10:00']},
                     {'op':'placeOrder','args':[]},
                 ]
                 barrier.wait(timeout=15)

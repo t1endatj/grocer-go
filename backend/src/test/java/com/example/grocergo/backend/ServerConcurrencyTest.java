@@ -167,7 +167,7 @@ public class ServerConcurrencyTest {
       assertEquals(
           200,
           execute(
-              customer, UUID.randomUUID().toString(), "chooseDelivery", tomorrow, "08:30 – 09:30"));
+              customer, UUID.randomUUID().toString(), "chooseDelivery", tomorrow, "08:30 – 10:00"));
       assertEquals(200, execute(customer, UUID.randomUUID().toString(), "placeOrder"));
       int orderNo = latestOrderNumber(customer);
       dispatchDueAfter(20_000L);
@@ -385,7 +385,7 @@ public class ServerConcurrencyTest {
                       .put(
                           new JSONObject()
                               .put("op", "chooseDelivery")
-                              .put("args", new JSONArray(List.of(tomorrow, "08:30 – 09:30"))))
+                              .put("args", new JSONArray(List.of(tomorrow, "08:30 – 10:00"))))
                       .put(new JSONObject().put("op", "placeOrder").put("args", new JSONArray()));
               return srv.execute(customer, UUID.randomUUID().toString(), "batch", batch);
             };
