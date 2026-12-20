@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.GrocerGo.Launch" parent="Theme.GrocerGo">
+        <item name="android:windowSplashScreenBackground">@color/market_dark</item>
+    </style>
+</resources>

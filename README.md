@@ -1,5 +1,10 @@
 # GrocerGo — Ứng dụng Đi Chợ Hộ
 
+> Bản `1.1-server` dùng PostgreSQL tự host và API tại
+> `https://grocer.caohoangphuc.id.vn`, xác thực OTP demo `123456`.
+> Xem [hướng dẫn backend và kiểm thử](backend/README.md). Các tài liệu Firebase
+> bên dưới thuộc thiết kế ban đầu; Firebase không được sử dụng trong bản server này.
+
 **GrocerGo** là ứng dụng di động trên nền tảng Android kết nối các tiểu thương tại chợ truyền thống và siêu thị với người tiêu dùng bận rộn có nhu cầu mua thực phẩm tươi sống, nguyên liệu chưa chế biến.
 
 Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên **GrocerGo** chỉ cần **chọn sản phẩm theo nhu cầu** (thịt, cá, rau củ, gia vị, đồ khô...). Hệ thống tự động phân bổ từng món về các gian hàng phù hợp trong khu vực, gom tối đa 3 điểm lấy vào **1 đơn – 1 chuyến giao tận bếp**, tính phí giao hàng theo quãng đường thực tế và quyết toán minh bạch theo số cân thực tế.
@@ -51,7 +56,8 @@ Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên 
 
 ### 3.2. Khu vực phục vụ & Công thức phí giao hàng
 - **Đồ tươi sống (thịt, cá, rau củ):** Gian hàng phải nằm trong bán kính phục vụ `R` tính từ nhà khách (do Admin cấu hình, gợi ý `4 km`). Món ngoài khu vực không hiển thị.
-- **Đồ khô, đồ hộp (siêu thị):** Không áp bán kính hẹp `R` của đồ tươi; ưu tiên cửa hàng còn hàng gần khách nhất *(trong phạm vi tối đa mở rộng, gợi ý `2 × R`, để tránh lộ trình quá xa ảnh hưởng đồ tươi đối với giỏ hỗn hợp)*.
+- **Đồ khô, đồ hộp (siêu thị):** Không áp dụng giới hạn bán kính `R` hay `area.dryRadius`; hệ thống chọn cửa hàng còn hàng gần nhà khách nhất và tính phí ship theo khoảng cách thực tế (`Haversine × 1,3`).
+- **Màn hình "Chưa hỗ trợ giao hàng":** Chỉ hiển thị khi khu vực không có sạp nào đang mở phục vụ cả đồ tươi lẫn đồ khô.
 - **Khoảng cách lộ trình:** Tính theo công thức **`Haversine × 1,3`**, đi lần lượt qua các điểm lấy hàng gần nhất trước rồi đến nhà khách.
 - **Công thức phí ship:**
   ```text
@@ -70,7 +76,7 @@ Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên 
 ### 3.4. Quy định khung giờ giao hàng
 - Khách hàng chọn ngày giao từ **hôm nay đến tối đa 2 ngày tới**; các khung đã quá giờ chốt hiển thị màu xám và không cho chọn.
 - **Giỏ có đồ tươi (bao gồm giỏ hỗn hợp tươi + khô):** Chỉ mở các khung giờ buổi sáng theo cấu hình của Admin *(ví dụ: `08:30 – 10:00` chốt lúc `07:30`; `10:30 – 12:00` chốt lúc `08:30`)*.
-- **Giỏ thuần đồ khô:** Gồm 6 khung cố định mỗi 2 giờ (`09:00 – 11:00`, `11:00 – 13:00`, `13:00 – 15:00`, `15:00 – 17:00`, `17:00 – 19:00`, `19:00 – 21:00`), cho phép chọn các khung còn cách thời điểm bắt đầu ít nhất **60 phút**.
+- **Giỏ thuần đồ khô:** Gồm 6 khung cố định mỗi 2 giờ (`09:00 – 11:00`, `11:00 – 13:00`, `13:00 – 15:00`, `15:00 – 17:00`, `17:00 – 19:00`, `19:00 – 21:00`), cố định theo tài liệu (không chỉnh sửa trong cấu hình Admin), cho phép chọn các khung còn cách thời điểm bắt đầu ít nhất **60 phút**.
 
 ### 3.5. Minh bạch cân thực tế, Khiếu nại & Tính điểm sao
 - **Tạm giữ & Dung sai cân thực tế:**
@@ -84,16 +90,31 @@ Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên 
   ```
 
 ### 3.6. Quy ước xử lý tình huống biên, Toàn vẹn dữ liệu & Bảo mật
-- **Chuyển sạp khi hết hàng & Phí ship:** Khi chuyển món sang sạp khác (tối đa 1 lần), hệ thống ưu tiên sạp còn lại đang có trong đơn và bảo đảm tổng số điểm dừng **không vượt quá 3 sạp**. Phí ship **không tăng thêm** đối với khách nếu sạp thay thế xa hơn; nếu giảm điểm dừng thì tính giảm phí ship khi quyết toán; nếu toàn bộ món bị hủy thì đơn chuyển `Hủy` và **hoàn 100% tạm giữ**.
+- **Chuyển sạp khi hết hàng & Phí ship:** Khi chuyển món sang sạp khác (tối đa 1 lần), hệ thống ưu tiên sạp còn lại đang có trong đơn và bảo đảm tổng số điểm dừng **không vượt quá 3 sạp**. Sạp thay thế bị giới hạn đơn giá trong phạm vi **115% mức tạm giữ của dòng** (`lineHoldLimit`) để đảm bảo không vượt số tiền đã tạm giữ của khách (khác với mức **120%** dùng khi so sánh/lọc sạp ban đầu lúc đặt đơn). Phí ship **không tăng thêm** đối với khách nếu sạp thay thế xa hơn; nếu giảm điểm dừng thì tính giảm phí ship khi quyết toán; nếu toàn bộ món bị hủy thì đơn chuyển `Hủy` và **hoàn 100% tạm giữ**.
 - **Chuyển trạng thái sang `Chờ tài xế`:** Chỉ phát chuyến khi **toàn bộ đơn con còn hiệu lực** của đơn đã bấm *"Đã chuẩn bị xong"* (cần kiểm tra lại điều kiện này ngay khi có món bị hủy do hết hàng để tránh treo đơn).
 - **Đổi địa chỉ trước khi đặt (`UC03`):** Mỗi khi khách thay đổi địa chỉ giao hàng, hệ thống kiểm tra lại bán kính `R` cho toàn bộ giỏ hàng và cảnh báo các món không thể giao tại địa chỉ mới.
 - **Điều phối tài xế (`UC10`, `UC11`):**
   - Danh sách chuyến chờ hiển thị đầy đủ số điểm lấy, tổng km, khung giờ giao và phí giao hàng trước khi tài xế nhận.
   - Mỗi tài xế chỉ nhận **tối đa 1 chuyến đang thực hiện** tại một thời điểm.
-  - Bắt buộc dùng **Firestore Transaction** (`status == "Chờ tài xế" && driverId == null`) khi nhận chuyến để tránh 2 tài xế nhận trùng một đơn.
+  - Bắt buộc dùng **PostgreSQL Transaction (`SELECT ... FOR UPDATE` / serializable row locking)** ở backend (`Server.java`) khi nhận chuyến, đặt đơn và duyệt hoàn tiền để tránh race condition.
 - **Lưu bản sao (Snapshot) vào đơn hàng:** Khi tạo đơn, lưu cố định bản sao `tên món, đơn vị, đơn giá, bảng phí ship, % hoa hồng` vào document `order` để việc người bán sửa giá (`UC08`) hoặc Admin đổi cấu hình (`UC13`) không làm sai lệch các đơn đang chạy hay biên nhận cũ.
 - **Hủy đơn & Phạm vi đồ án:** Khách được hủy đơn (hoàn 100% tạm giữ) khi đơn còn ở trạng thái `Đã đặt`; trường hợp đơn bị treo quá giờ giao do Admin hủy và hoàn tiền. Trong phạm vi đồ án, giả định khách nhận hàng đúng khung giờ đã chọn.
-- **Phân quyền dữ liệu (Firestore Security Rules):** Áp dụng kiểm soát quyền ghi/đọc theo `uid` và `role` (chỉ `Admin` được sửa `system_config` và duyệt đối tác; `Seller` chỉ thao tác đúng đơn con của gian hàng mình; `Driver` chỉ cập nhật chuyến được gán cho mình).
+- **Phân quyền dữ liệu & Bảo mật OTP:** Kiểm soát quyền truy cập ở tầng backend API (`Server.java`) theo token phiên và `role` (chỉ `Admin` được sửa cấu hình và duyệt đối tác; `Seller` chỉ thấy đơn đã phát chuyến và dữ liệu thuộc gian hàng mình; `Driver` chỉ thấy chuyến chờ hoặc chuyến đang giao của mình). OTP demo (`123456`) chỉ được chấp nhận khi biến môi trường `DEMO_OTP_ENABLED=true` (dùng khi demo/test) và tắt mặc định ở production (`release`).
+
+### 3.7. Quy tắc nghiệp vụ và khác biệt so với tài liệu mô tả
+- **Công thức tạm giữ & quy tắc làm tròn:**
+  - `Tạm giữ = ceil(115% × (tiền hàng + tiền sơ chế)) + 100% phí ship`.
+  - Khoảng cách (`Haversine × 1,3`) làm tròn tới `0,1 km` (`tenths`).
+  - Tiền hàng, hoa hồng và phí làm tròn `half-up`; tiền tạm giữ làm tròn `ceil` (lên nguyên đồng).
+- **Giới hạn 3 gian hàng:** Cả siêu thị/cửa hàng đồ khô lẫn sạp đồ tươi đều tính chung vào giới hạn tối đa **3 gian hàng/đơn** (`DemoStore.planOrder`).
+- **Thứ tự tuyến giao (`MarketData.orderedShops`):** Bắt đầu từ sạp gần nhà khách nhất, các điểm tiếp theo chọn sạp gần điểm vừa ghé nhất, điểm cuối cùng là nhà khách.
+- **Trần giá 120% / 115% (`DemoStore.chooseOffer`):** Phân đơn ban đầu áp trần giá **120%** so với giá ước tính; khi chuyển sạp do hết hàng áp trần **115%** theo tiền tạm giữ của dòng (`lineHoldLimit`) để đảm bảo không vượt số tiền đã tạm giữ của khách.
+- **Hoa hồng mặc định & snapshot đơn hàng:** Tỷ lệ hoa hồng mặc định trong `FeePolicy.DEFAULT` là **5%** (Admin có thể cấu hình lại). Đơn hàng đã đặt giữ nguyên snapshot `FeePolicy` (hoa hồng và biểu phí) tại thời điểm đặt.
+- **Công thức điểm sao gian hàng:** `(20 + tổng số sao) / (5 + số lượt đánh giá)`. Một đánh giá 1 sao đưa gian hàng mới từ `4.0` xuống `3.5`, khiến gian hàng bị loại khỏi bước lọc sao (`>= 4.0`) nếu còn gian hàng khác đạt ít nhất `4.0`.
+- **Trạng thái `COLLECTING`:** Màn hình Tài xế và Admin hiển thị nhãn `"Gom món"` (`Stage.COLLECTING.label`); màn hình Khách hàng gộp bước `COLLECTING` và `DELIVERING` vào trạng thái hiển thị `"Đang giao"` (`trackingStep = 4`).
+- **Kiến trúc đồng bộ:** Sử dụng REST API (`Server.java`) + PostgreSQL + HTTP polling mỗi **4 giây** thay cho Firestore snapshot listener.
+- **Hủy đơn của khách:** Chỉ được phép khi đơn đang ở trạng thái `PLACED` (`!dispatchStarted`, trong khoảng 15 giây trước khi hệ thống bắt đầu phân đơn).
+- **Khung giờ giao hàng:** 6 khung đồ khô (`09:00 – 11:00` đến `19:00 – 21:00`, chốt trước 60 phút) cố định theo tài liệu; 2 khung sáng đồ tươi mặc định là `08:30 – 10:00` (chốt `07:30`) và `10:30 – 12:00` (chốt `08:30`), Admin có thể chỉnh sửa.
 
 ---
 
@@ -125,11 +146,47 @@ Khác với mô hình chọn từng cửa hàng riêng lẻ, khách hàng trên 
 
 ### Công nghệ sử dụng
 - **Ngôn ngữ & Nền tảng:** Java 11, Android SDK (`minSdk 24`), giao diện XML Native.
-- **Xác thực & Cơ sở dữ liệu thời gian thực:** Firebase Authentication, Cloud Firestore (`SnapshotListener`, `Transaction`).
+- **Xác thực & Cơ sở dữ liệu:** Backend Java HTTP API (`com.sun.net.httpserver`), PostgreSQL 16 (transaction + row locking), đồng bộ trạng thái qua HTTP polling.
 - **Bản đồ & Định vị:** OpenStreetMap (`osmdroid`), công thức khoảng cách Haversine.
 - **Lưu trữ hình ảnh:** Dịch vụ upload ảnh phục vụ ảnh đồng hồ cân, ảnh bàn giao chuyến và ảnh khiếu nại.
 
 ### Cấu trúc mã nguồn chính
+
+### Sơ đồ Kiến trúc, CSDL & Nghiệp vụ
+- **Kiến trúc hệ thống:** [architecture.md](docs/diagrams/architecture.md)
+  ![Kiến trúc hệ thống](docs/diagrams/img/architecture-1.png)
+- **ERD (PostgreSQL 16):** [erd.md](docs/diagrams/erd.md)
+  ![ERD PostgreSQL](docs/diagrams/img/erd-1.png)
+- **Use Case (UC01–UC17):** [use-cases.md](docs/diagrams/use-cases.md)
+  ![Use Case Diagram](docs/diagrams/img/use-cases-1.png)
+- **Trạng thái đơn hàng:** [order-state.md](docs/diagrams/order-state.md)
+  ![Sơ đồ trạng thái đơn hàng](docs/diagrams/img/order-state-1.png)
+- **Luồng nghiệp vụ chính:** [business-flow.md](docs/diagrams/business-flow.md)
+  ![Luồng nghiệp vụ chính](docs/diagrams/img/business-flow-1.png)
+- **Sequence Diagrams (Đặt đơn, Quyết toán, Khiếu nại):** [sequences.md](docs/diagrams/sequences.md)
+  ![Sequence Diagram Khiếu nại & Hoàn tiền](docs/diagrams/img/sequences-3.png)
+
+### Hướng dẫn chạy Backend, PostgreSQL & Kiểm thử
+- **Khởi chạy Backend + PostgreSQL (cổng 18088 cho test/emulator, bật OTP demo):**
+  ```bash
+  python3 backend/build.py build --stage test
+  API_JAR=./runtime/test.jar API_PORT=18088 DEMO_OTP_ENABLED=true DB_PASSWORD=<password> \
+    docker compose -p grocergo-test -f backend/compose.yml up -d
+  ```
+  - Android Emulator (`debug`) kết nối mặc định tới `http://10.0.2.2:18088`.
+  - Biến môi trường `DEMO_OTP_ENABLED=false` (mặc định production) sẽ từ chối OTP mẫu `123456`.
+- **Chạy Android Unit Tests:**
+  ```bash
+  ./gradlew :app:testDebugUnitTest
+  ```
+- **Chạy Backend Maven Tests (`ServerAuthMatrixTest`, `ServerConcurrencyTest`):**
+  ```bash
+  python3 backend/build.py build --stage test
+  ```
+- **Chạy Integration Test trên PostgreSQL thật:**
+  ```bash
+  python3 backend/tests/integration.py -v
+  ```
 ```text
 grocer-go/
 ├── app/
@@ -139,7 +196,7 @@ grocer-go/
 │   │   │   ├── model/
 │   │   │   │   └── MarketData.java               # Thực thể dữ liệu & trạng thái đơn hàng
 │   │   │   ├── data/
-│   │   │   │   ├── DemoStore.java                # Kho lưu trữ dữ liệu ứng dụng (kết nối Firestore)
+│   │   │   │   ├── DemoStore.java                # Kho lưu trữ dữ liệu ứng dụng (đồng bộ qua Backend API)
 │   │   │   │   └── AdminStore.java               # Kho cấu hình & hồ sơ đối tác quản trị
 │   │   │   ├── service/
 │   │   │   │   ├── OrderDispatchService.java     # Phân đơn, lọc sạp & gom chuyến (UC15)
@@ -188,6 +245,19 @@ grocer-go/
    ```
 2. Mở thư mục dự án bằng **Android Studio**, chờ đồng bộ Gradle hoàn tất.
 3. Chạy ứng dụng trên máy ảo hoặc thiết bị Android (`API 24+`).
+
+### Cấu hình URL Backend theo build type (`API_BASE_URL`)
+- **`debug` (mặc định):** Trỏ tới backend test cục bộ `http://10.0.2.2:18088` (địa chỉ loopback host từ Android Emulator) và chỉ cho phép HTTP cleartext tới `10.0.2.2` / `127.0.0.1` / `localhost` thông qua `app/src/debug/res/xml/network_security_config.xml`.
+- **`release`:** Trỏ tới server production `https://grocer.caohoangphuc.id.vn` và tắt hoàn toàn HTTP cleartext (`app/src/main/res/xml/network_security_config.xml`).
+- **Đổi URL khi test trên thiết bị Android thật:**
+  - Cách 1 (khuyên dùng, không cần mở cleartext LAN): chuyển tiếp cổng USB bằng `adb reverse tcp:18088 tcp:18088` và build với:
+    ```bash
+    ./gradlew :app:installDebug -PAPI_BASE_URL=http://127.0.0.1:18088
+    ```
+  - Cách 2 (dùng IP LAN của máy tính chạy backend): thêm `<domain includeSubdomains="false">192.168.x.x</domain>` vào `app/src/debug/res/xml/network_security_config.xml` rồi build với:
+    ```bash
+    ./gradlew :app:installDebug -PAPI_BASE_URL=http://192.168.x.x:18088
+    ```
 
 ### Quy ước nhánh Git
 - `main`: Nhánh ổn định phục vụ báo cáo và nộp sản phẩm hoàn chỉnh.

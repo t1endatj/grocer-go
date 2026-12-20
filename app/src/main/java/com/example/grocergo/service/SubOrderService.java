@@ -11,8 +11,8 @@ public final class SubOrderService {
     private SubOrderService() {}
 
     public static boolean isWithinWeightTolerance(int orderedGrams, int actualGrams) {
-        int min = (int) Math.round(orderedGrams * (1.0 - WEIGHT_TOLERANCE_RATIO));
-        int max = (int) Math.round(orderedGrams * (1.0 + WEIGHT_TOLERANCE_RATIO));
-        return actualGrams >= min && actualGrams <= max;
+        return orderedGrams > 0
+            && actualGrams * 10L >= orderedGrams * 9L
+            && actualGrams * 10L <= orderedGrams * 11L;
     }
 }

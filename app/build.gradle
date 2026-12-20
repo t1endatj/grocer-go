@@ -14,12 +14,35 @@ android {
         applicationId = 'com.example.grocergo'
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = '1.0'
+        versionCode = 4
+        versionName = '1.3-catalog'
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+
+    buildTypes {
+        debug {
+            def debugApiBaseUrl = (project.findProperty('API_BASE_URL') ?: 'http://10.0.2.2:18088').toString().replaceAll('/+$', '')
+            buildConfigField "String", "API_BASE_URL", "\"${debugApiBaseUrl}\""
+        }
+        release {
+            buildConfigField "String", "API_BASE_URL", "\"https://grocer.caohoangphuc.id.vn\""
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
 }

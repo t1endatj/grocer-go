@@ -1,0 +1,21 @@
+=== GrocerGo BUG-07 Concurrency Test Evidence ===
+Timestamp UTC: 2026-12-19T09:40:02.598597900Z
+Runner: ServerConcurrencyTest (JUnit + CyclicBarrier(2) x3 on Server.Domain transactional lock)
+
+[BUG-07 / TC-29] Scenario (b): 2 admins resolveComplaint same complaint x3 (CyclicBarrier=2)
+  Run 1: order=#1001 admin1=200 admin2=409 sorted=[200, 409] walletBefore=466100 refund=18900 walletAfter=485000
+  Run 2: order=#1002 admin1=409 admin2=200 sorted=[200, 409] walletBefore=466100 refund=18900 walletAfter=485000
+  Run 3: order=#1003 admin1=409 admin2=200 sorted=[200, 409] walletBefore=466100 refund=18900 walletAfter=485000
+  Result: PASS (3/3 runs refunded exactly once, [200, 409])
+
+[BUG-07 / TC-28] Scenario (a): 2 drivers claimTrip same trip x3 (CyclicBarrier=2)
+  Run 1: order=#1001 driver1(0900000007)=409 driver2(0900000008)=200 sorted=[200, 409] winner=0900000008 idempotent=200 dupNewReq=409
+  Run 2: order=#1002 driver1(0900000007)=200 driver2(0900000008)=409 sorted=[200, 409] winner=0900000007 idempotent=200 dupNewReq=409
+  Run 3: order=#1003 driver1(0900000007)=409 driver2(0900000008)=200 sorted=[200, 409] winner=0900000008 idempotent=200 dupNewReq=409
+  Result: PASS (3/3 runs returned [200, 409])
+
+[BUG-07 / TC-30] Scenario (c): 1 customer 2 independent placeOrder (balance for 1 only) x3 (CyclicBarrier=2)
+  Run 1: customer=0930000001 req1=200 req2=409 sorted=[200, 409] ordersCreated=1 walletBefore=500000 walletAfter=88250 held=411750
+  Run 2: customer=0930000002 req1=409 req2=200 sorted=[200, 409] ordersCreated=1 walletBefore=500000 walletAfter=88250 held=411750
+  Run 3: customer=0930000003 req1=409 req2=200 sorted=[200, 409] ordersCreated=1 walletBefore=500000 walletAfter=88250 held=411750
+  Result: PASS (3/3 runs created exactly 1 order, [200, 409], wallet never negative)

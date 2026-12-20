@@ -1,0 +1,271 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(uid()));
+    }
+
+    function hasRole(role) {
+      return signedIn() && userDoc().data.role == role;
+    }
+
+    function isActiveUser() {
+      return signedIn() && userDoc().data.status == 'ACTIVE';
+    }
+
+    function isAdmin() {
+      return hasRole('ADMIN') && isActiveUser();
+    }
+
+    function isCustomer() {
+      return hasRole('CUSTOMER') && isActiveUser();
+    }
+
+    function isSeller() {
+      return hasRole('SELLER') && isActiveUser();
+    }
+
+    function isDriver() {
+      return hasRole('DRIVER') && isActiveUser();
+    }
+
+    function unchanged(field) {
+      return request.resource.data[field] == resource.data[field];
+    }
+
+    function orderDoc(orderId) {
+      return get(/databases/$(database)/documents/orders/$(orderId)).data;
+    }
+
+    function shopDoc(shopId) {
+      return get(/databases/$(database)/documents/shops/$(shopId)).data;
+    }
+
+    function ownsShop(shopId) {
+      return isSeller() && shopDoc(shopId).ownerId == uid();
+    }
+
+    // 1. Hồ sơ người dùng, địa chỉ giao hàng và lịch sử giao dịch ví
+    match /users/{userId} {
+      allow read: if signedIn() && (uid() == userId || isAdmin());
+
+      // Tự đăng ký: chỉ được tạo tài khoản cho chính uid, không được tự gán quyền ADMIN hoặc tự nâng số dư
+      allow create: if signedIn() && uid() == userId
+        && request.resource.data.uid == uid()
+        && request.resource.data.walletBalance == 0
+        && request.resource.data.role in ['CUSTOMER', 'SELLER', 'DRIVER']
+        && (
+          (request.resource.data.role == 'CUSTOMER' && request.resource.data.status == 'ACTIVE')
+          || (request.resource.data.role in ['SELLER', 'DRIVER'] && request.resource.data.status == 'PENDING')
+        );
+
+      // Người dùng chỉ sửa thông tin cá nhân cơ bản; chỉ Admin mới được đổi role/status hoặc điều chỉnh số dư
+      allow update: if isAdmin()
+        || (
+          signedIn() && uid() == userId
+          && unchanged('uid')
+          && unchanged('role')
+          && unchanged('status')
+          && unchanged('walletBalance')
+          && unchanged('ratingScore')
+          && unchanged('ratingCount')
+          && unchanged('ratingSum')
+          && unchanged('activeOrderId')
+        );
+
+      allow delete: if false;
+
+      match /addresses/{addressId} {
+        allow read, write: if signedIn() && (uid() == userId || isAdmin());
+      }
+
+      match /wallet_transactions/{txId} {
+        allow read: if signedIn() && (uid() == userId || isAdmin());
+        // Khách được tạo giao dịch nạp tiền (TOP_UP) dương cho chính mình; quyết toán/hoàn tiền do Admin hoặc Transaction xử lý
+        allow create: if isAdmin()
+          || (
+            isCustomer() && uid() == userId
+            && request.resource.data.userId == uid()
+            && request.resource.data.type == 'TOP_UP'
+            && request.resource.data.amount > 0
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    // 2. Cấu hình hệ thống (UC13): mọi người dùng đăng nhập đọc, chỉ Admin sửa
+    match /system_config/{configId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // 3. Danh mục sản phẩm chuẩn toàn hệ thống
+    match /catalog_products/{productId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // 4. Gian hàng đối tác (UC01, UC08, UC12)
+    match /shops/{shopId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.ownerId == uid()
+        && request.resource.data.approvalStatus == 'PENDING'
+        && request.resource.data.walletBalance == 0;
+
+      // Chủ sạp chỉ sửa thông tin vận hành của sạp mình; không tự sửa trạng thái duyệt, điểm sao hay ví sạp
+      allow update: if isAdmin()
+        || (
+          signedIn() && resource.data.ownerId == uid()
+          && unchanged('ownerId')
+          && unchanged('approvalStatus')
+          && unchanged('walletBalance')
+          && unchanged('ratingScore')
+          && unchanged('ratingCount')
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // 5. Danh mục hàng bán theo từng gian hàng (UC08)
+    match /shop_products/{itemId} {
+      allow read: if signedIn();
+      allow create: if isSeller()
+        && shopDoc(request.resource.data.shopId).ownerId == uid()
+        && shopDoc(request.resource.data.shopId).approvalStatus == 'APPROVED';
+      allow update, delete: if isAdmin() || ownsShop(resource.data.shopId);
+    }
+
+    // 6. Đơn hàng tổng (UC03, UC05, UC10, UC11, UC15-17) và đơn con
+    match /orders/{orderId} {
+      allow read: if isAdmin()
+        || (isCustomer() && resource.data.customerId == uid())
+        || (isDriver() && (
+          resource.data.driverId == uid()
+          || (resource.data.status == 'WAITING_DRIVER' && resource.data.driverId == null)
+        ))
+        || (isSeller() && resource.data.sellerOwnerIds is list && uid() in resource.data.sellerOwnerIds);
+
+      allow create: if isCustomer()
+        && request.resource.data.customerId == uid()
+        && request.resource.data.status == 'PLACED'
+        && request.resource.data.driverId == null
+        && request.resource.data.holdAmount >= 0;
+
+      // Khách chỉ hủy khi đơn còn PLACED; Tài xế nhận chuyến nguyên tử khi WAITING_DRIVER và cập nhật giao hàng; Admin quản lý toàn phần
+      allow update: if isAdmin()
+        || (
+          isCustomer()
+          && resource.data.customerId == uid()
+          && resource.data.status == 'PLACED'
+          && request.resource.data.status == 'CANCELLED'
+          && unchanged('customerId')
+          && unchanged('holdAmount')
+        )
+        || (
+          isDriver()
+          && resource.data.status == 'WAITING_DRIVER'
+          && resource.data.driverId == null
+          && request.resource.data.driverId == uid()
+          && request.resource.data.status == 'DELIVERING'
+          && unchanged('customerId')
+          && unchanged('holdAmount')
+        )
+        || (
+          isDriver()
+          && resource.data.driverId == uid()
+          && resource.data.status == 'DELIVERING'
+          && request.resource.data.status == 'COMPLETED'
+          && request.resource.data.deliveryProofUrl is string
+          && request.resource.data.deliveryProofUrl.size() > 0
+          && unchanged('customerId')
+          && unchanged('driverId')
+          && unchanged('holdAmount')
+        );
+
+      allow delete: if false;
+
+      match /sub_orders/{subOrderId} {
+        allow read: if isAdmin()
+          || (isCustomer() && orderDoc(orderId).customerId == uid())
+          || (isDriver() && orderDoc(orderId).driverId == uid())
+          || ownsShop(resource.data.shopId);
+
+        allow create: if isAdmin()
+          || (isCustomer() && orderDoc(orderId).customerId == uid());
+
+        // Người bán chỉ xử lý đơn con của sạp mình (PENDING -> ACCEPTED -> READY); Tài xế đánh dấu PICKED khi đang giao
+        allow update: if isAdmin()
+          || (
+            ownsShop(resource.data.shopId)
+            && resource.data.status in ['PENDING', 'ACCEPTED']
+            && request.resource.data.status in ['ACCEPTED', 'READY', 'CANCELLED']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'actualWeightGrams', 'actualPrice', 'scalePhotoUrls', 'readyAt', 'updatedAt'])
+            && unchanged('orderId')
+            && unchanged('shopId')
+          )
+          || (
+            isDriver()
+            && orderDoc(orderId).driverId == uid()
+            && resource.data.status == 'READY'
+            && request.resource.data.status == 'PICKED'
+            && unchanged('orderId')
+            && unchanged('shopId')
+          );
+
+        allow delete: if false;
+      }
+    }
+
+    // 7. Khiếu nại & hoàn tiền (UC07, UC14): khách gửi trong 2 giờ, Admin duyệt hoàn tiền
+    match /complaints/{complaintId} {
+      allow read: if isAdmin()
+        || (isCustomer() && resource.data.customerId == uid())
+        || ownsShop(resource.data.shopId);
+
+      allow create: if isCustomer()
+        && request.resource.data.customerId == uid()
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() > 0
+        && request.resource.data.evidencePhotoUrl is string
+        && request.resource.data.evidencePhotoUrl.size() > 0
+        && orderDoc(request.resource.data.orderId).customerId == uid()
+        && orderDoc(request.resource.data.orderId).status == 'COMPLETED';
+
+      allow update: if isAdmin()
+        && resource.data.status == 'PENDING'
+        && request.resource.data.status in ['APPROVED', 'REJECTED'];
+
+      allow delete: if false;
+    }
+
+    // 8. Đánh giá sau hoàn tất (UC06): mỗi (orderId, targetId) chỉ tạo 1 lần, không sửa/xóa
+    match /reviews/{reviewId} {
+      allow read: if signedIn();
+
+      allow create: if isCustomer()
+        && request.resource.data.customerId == uid()
+        && reviewId == request.resource.data.orderId + '_' + request.resource.data.targetId
+        && request.resource.data.targetType in ['SHOP', 'DRIVER']
+        && request.resource.data.stars is int
+        && request.resource.data.stars >= 1
+        && request.resource.data.stars <= 5
+        && orderDoc(request.resource.data.orderId).customerId == uid()
+        && orderDoc(request.resource.data.orderId).status == 'COMPLETED';
+
+      allow update, delete: if false;
+    }
+  }
+}

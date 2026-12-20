@@ -1,0 +1,7 @@
+-- Authoritative JSONB domain state; only server commands can write it.
+CREATE TABLE IF NOT EXISTS domain_state (id integer PRIMARY KEY CHECK(id=1), shared jsonb NOT NULL, admin jsonb NOT NULL, revision bigint NOT NULL DEFAULT 0, updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS account_state (phone varchar(10) PRIMARY KEY CHECK(phone ~ '^0[0-9]{9}$'), personal jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS api_sessions (token_hash varchar(64) PRIMARY KEY, phone varchar(10) NOT NULL REFERENCES account_state(phone), expires_at timestamptz NOT NULL DEFAULT now()+interval '7 days');
+CREATE INDEX IF NOT EXISTS sessions_expiry ON api_sessions(expires_at);
+CREATE TABLE IF NOT EXISTS command_receipts (phone varchar(10) NOT NULL REFERENCES account_state(phone), request_id uuid NOT NULL, request_hash varchar(64) NOT NULL, result jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(phone,request_id));
+CREATE TABLE IF NOT EXISTS media (id uuid PRIMARY KEY, owner_phone varchar(10) NOT NULL REFERENCES account_state(phone), category varchar(16) NOT NULL CHECK(category IN ('SCALE','HANDOVER','COMPLAINT')), mime varchar(32) NOT NULL CHECK(mime IN ('image/jpeg','image/png')), content bytea NOT NULL CHECK(octet_length(content) BETWEEN 1 AND 1572864), created_at timestamptz NOT NULL DEFAULT now());

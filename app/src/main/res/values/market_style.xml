@@ -1,13 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-<color name="forest">#225735</color><color name="ink">#151D17</color><color name="muted">#515C53</color><color name="mint">#E7EFE7</color><color name="paper">#FFFFFD</color><color name="canvas">#F9FAF7</color><color name="hairline">#DFE8DD</color>
+<color name="forest">#004C40</color>
+<color name="fir">#3F7650</color>
+<color name="leaf_green">#2E8555</color>
+<color name="action_green">#1F6B3A</color>
+<color name="frosted_green">#A0BD93</color>
+<color name="kiwi">#E2EAB9</color>
+<color name="ink">#17251E</color>
+<color name="muted">#53625A</color>
+<color name="mint">#EEF5EC</color>
+<color name="paper">#FFFFFF</color>
+<color name="canvas">#FAFAF7</color>
+<color name="hairline">#DDE7DC</color>
+<color name="product_surface">#F3F6F1</color>
+<color name="price_ink">#A64B12</color>
+<color name="action_shadow">#70977D</color>
+<color name="market_green">#2D6A4F</color>
+<color name="market_dark">#1B4332</color>
+<color name="market_tint">#E8F5E9</color>
+<color name="market_ivory">#F7FAF5</color>
 <color name="shop_sage">#91AE9B</color>
-<color name="action_shadow">#76A482</color>
+<color name="page_sage">#ADC3B1</color>
+<color name="page_mint">#E4EDE4</color>
 <style name="MarketHeadline"><item name="android:fontFamily">sans-serif-medium</item><item name="android:textColor">@color/ink</item><item name="android:textSize">24sp</item></style>
 <style name="MarketSection"><item name="android:fontFamily">sans-serif-medium</item><item name="android:textColor">@color/ink</item><item name="android:textSize">18sp</item></style>
 <style name="MarketBody"><item name="android:textColor">@color/ink</item><item name="android:textSize">14sp</item></style>
 <style name="MarketNote"><item name="android:textColor">@color/muted</item><item name="android:textSize">12sp</item></style>
-<style name="MarketTextButton"><item name="android:textColor">@color/forest</item><item name="android:textSize">13sp</item><item name="android:fontFamily">sans-serif-medium</item><item name="android:gravity">center</item><item name="android:minHeight">44dp</item><item name="android:paddingStart">8dp</item><item name="android:paddingEnd">8dp</item></style>
+<style name="MarketTextButton"><item name="android:textColor">@color/forest</item><item name="android:textSize">13sp</item><item name="android:fontFamily">sans-serif-medium</item><item name="android:gravity">center</item><item name="android:minHeight">48dp</item><item name="android:paddingStart">8dp</item><item name="android:paddingEnd">8dp</item></style>
 <style name="MarketRound" parent="@android:style/Widget.Material.Light.ImageButton"><item name="android:background">@drawable/bg_mint_pill</item><item name="android:padding">11dp</item><item name="android:scaleType">fitCenter</item></style>
 <style name="MarketButton" parent="@android:style/Widget.Material.Light.Button">
     <item name="android:textAllCaps">false</item>
@@ -19,13 +38,11 @@
     <item name="android:background">@drawable/bg_button</item>
     <item name="android:stateListAnimator">@null</item>
     <item name="android:elevation">2dp</item>
-    <item name="android:outlineAmbientShadowColor">@color/action_shadow</item>
-    <item name="android:outlineSpotShadowColor">@color/action_shadow</item>
 </style>
 <style name="MarketSecondary" parent="MarketButton">
     <item name="android:textColor">@color/forest</item>
-    <item name="android:background">@drawable/bg_mint_pill</item>
-    <item name="android:minHeight">44dp</item>
+    <item name="android:background">@drawable/bg_secondary_button</item>
+    <item name="android:minHeight">48dp</item>
     <item name="android:elevation">0dp</item>
 </style>
 <style name="MarketField" parent="@android:style/Widget.Material.Light.EditText"><item name="android:background">@drawable/bg_field</item><item name="android:textSize">14sp</item><item name="android:textColor">@color/ink</item><item name="android:textColorHint">@color/muted</item><item name="android:padding">12dp</item><item name="android:minHeight">48dp</item></style>
@@ -37,6 +54,21 @@
 </style>
 <style name="MarketFloatingButton" parent="MarketButton">
     <item name="android:elevation">3dp</item>
+</style>
+<style name="MarketOrderFilterTab" parent="@android:style/Widget.Material.Light.CompoundButton.RadioButton">
+    <item name="android:layout_width">wrap_content</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:layout_weight">1</item>
+    <item name="android:button">@null</item>
+    <item name="android:minHeight">48dp</item>
+    <item name="android:paddingStart">8dp</item>
+    <item name="android:paddingEnd">8dp</item>
+    <item name="android:gravity">center</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:textSize">13sp</item>
+    <item name="android:textColor">@color/order_filter_text</item>
+    <item name="android:background">@drawable/bg_order_filter_tab</item>
 </style>
 <style name="MarketFilterChip" parent="MarketSecondary">
     <item name="android:minHeight">48dp</item>

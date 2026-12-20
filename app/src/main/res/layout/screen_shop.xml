@@ -35,27 +35,30 @@
                 android:background="@drawable/bg_shop_control" android:src="@drawable/ic_bell"
                 android:contentDescription="Cập nhật đơn hàng" />
         </LinearLayout>
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fillViewport="true" android:scrollbars="none" android:clipChildren="false">
         <LinearLayout android:id="@+id/categories" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:orientation="horizontal"
-            android:layout_marginStart="16dp" android:layout_marginEnd="16dp"
-            android:layout_marginTop="22dp" android:layout_marginBottom="20dp"
+            android:layout_marginTop="20dp" android:layout_marginBottom="16dp"
             android:clipChildren="false" />
+        </HorizontalScrollView>
         <LinearLayout
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical"
             android:paddingEnd="3dp" android:clipChildren="false" android:clipToPadding="false"
-            android:background="@drawable/bg_light_pill" android:elevation="2dp">
+            android:background="@drawable/bg_market_search" android:elevation="2dp">
             <EditText android:id="@+id/search" style="@style/MarketField"
                 android:layout_width="0dp" android:layout_height="wrap_content"
                 android:layout_weight="1" android:background="@android:color/transparent"
                 android:paddingStart="14dp" android:paddingEnd="4dp" android:textSize="13sp"
-                android:drawableTint="@color/ink"
+                android:drawableTint="@color/market_dark" android:textColorHint="@color/ink"
                 android:hint="Tìm thịt, cá, rau củ…" android:inputType="text"
                 android:imeOptions="actionSearch" android:singleLine="true"
                 android:drawableStart="@drawable/ic_search" android:drawablePadding="8dp" />
             <ImageButton android:id="@+id/search_filter" style="@style/MarketFloatingRound"
-                android:layout_width="44dp" android:layout_height="44dp"
-                android:elevation="0dp" android:padding="13dp"
+                android:layout_width="48dp" android:layout_height="48dp"
+                android:elevation="0dp" android:padding="12dp" android:tint="@color/market_dark"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:stateListAnimator="@animator/shop_press"
                 android:src="@drawable/ic_filter" android:contentDescription="Lọc theo danh mục" />
         </LinearLayout>
@@ -86,6 +89,19 @@
                     android:layout_height="wrap_content" android:orientation="horizontal"
                     android:clipChildren="false" />
             </HorizontalScrollView>
+            <LinearLayout android:id="@+id/daily_shops" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical"
+                android:layout_marginTop="4dp" android:clipChildren="false">
+                <TextView style="@style/MarketSection" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:accessibilityHeading="true"
+                    android:text="Sạp hôm nay" />
+                <HorizontalScrollView android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                    android:scrollbars="none" android:overScrollMode="never">
+                    <LinearLayout android:id="@+id/daily_shop_cards" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:orientation="horizontal" />
+                </HorizontalScrollView>
+            </LinearLayout>
             <LinearLayout android:id="@+id/items" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:orientation="vertical"
                 android:clipChildren="false" />
