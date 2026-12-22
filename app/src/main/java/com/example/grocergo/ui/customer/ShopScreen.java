@@ -48,16 +48,18 @@ public final class ShopScreen {
   private final MarketViews ui;
   private final DemoStore data;
   private final MainActivity app;
+  private final MealSuggestions meals;
   private final String[] departments = departments();
   private List<Product> availableProducts;
   private int productId = 1, productQuantity, department;
   private String productNote = "", query = "";
   private boolean expanded;
 
-  public ShopScreen(MarketViews ui, DemoStore data, MainActivity app) {
+  public ShopScreen(MarketViews ui, DemoStore data, MainActivity app, MealSuggestions meals) {
     this.ui = ui;
     this.data = data;
     this.app = app;
+    this.meals = meals;
   }
 
   public void restoreState(Bundle state) {
@@ -130,6 +132,7 @@ public final class ShopScreen {
         get(app.screen(), R.id.shelf_heading),
         "Mở bán hôm nay · " + com.example.grocergo.data.SaleDay.date(0));
     bindCategories();
+    meals.bindBanner(get(app.screen(), R.id.meal_banner));
     DailyShops.bind(
         ui, get(app.screen(), R.id.daily_shop_cards), data.marketStockByShop(), app::detail);
     drawProducts(true);
@@ -248,6 +251,7 @@ public final class ShopScreen {
     LinearLayout heading = get(app.screen(), R.id.shelf_heading);
     heading.removeAllViews();
     visible(get(app.screen(), R.id.banner), shelf);
+    visible(get(app.screen(), R.id.meal_banner), shelf);
     String title =
         !query.isEmpty()
             ? "Kết quả tìm kiếm"

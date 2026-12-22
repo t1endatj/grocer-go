@@ -77,9 +77,12 @@
         <LinearLayout android:id="@+id/shop_results"
             android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="vertical" android:clipChildren="false">
-            <include layout="@layout/view_shop_banner" android:id="@+id/banner"
+            <include layout="@layout/view_meal_banner" android:id="@+id/meal_banner"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="16dp" />
+            <include layout="@layout/view_shop_banner" android:id="@+id/banner"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" />
             <LinearLayout android:id="@+id/shelf_heading" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:orientation="vertical" />
             <HorizontalScrollView android:id="@+id/shelf_scroll" android:layout_width="match_parent"

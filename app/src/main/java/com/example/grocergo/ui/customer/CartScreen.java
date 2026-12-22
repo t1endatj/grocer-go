@@ -29,19 +29,23 @@ public final class CartScreen {
     private final MarketViews ui;
     private final DemoStore data;
     private final MainActivity app;
+    private final MealSuggestions meals;
     private final String[] stockChoices=stockOptions();
 
-    public CartScreen(MarketViews ui,DemoStore data,MainActivity app) {
+    public CartScreen(MarketViews ui,DemoStore data,MainActivity app,MealSuggestions meals) {
         this.ui=ui;
         this.data=data;
         this.app=app;
+        this.meals=meals;
     }
 
     // tính tiền các món đã chọn và chặn đi tiếp nếu có món chưa hợp lệ
     public void showCart() {
         data.refreshCartPrices();
         LinearLayout items=app.slot(R.id.items);
+        boolean hasMealIngredients=meals.bindCart(items);
         if(data.cartLines().isEmpty()) {
+            if(hasMealIngredients) return;
             items.setGravity(Gravity.CENTER);
             ui.emptyState(items,R.drawable.market_basket,"Giỏ hàng đang trống",
                 "Chọn món bạn cần rồi thêm vào giỏ.","Đi chợ",app::shop);

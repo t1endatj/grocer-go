@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:background="@drawable/bg_product_card" android:clipToOutline="true"
+    android:focusableInTouchMode="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:id="@+id/label" style="@style/MarketHeadline"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp" android:accessibilityHeading="true" />
+            <ImageButton android:id="@+id/close" style="@style/MarketFloatingRound"
+                android:layout_width="48dp" android:layout_height="48dp"
+                android:src="@drawable/ic_close" android:contentDescription="Đóng xác nhận nguyên liệu" />
+        </LinearLayout>
+        <TextView style="@style/MarketBody" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="4dp"
+            android:text="Hệ thống sẽ thêm các nguyên liệu sau vào giỏ hàng." />
+        <LinearLayout android:id="@+id/meal_ingredients" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="8dp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView style="@style/MarketSection" android:layout_width="0dp"
+                android:layout_weight="1" android:layout_height="wrap_content" android:text="Số người ăn" />
+            <ImageButton android:id="@+id/meal_less" style="@style/MarketRound"
+                android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_less"
+                android:contentDescription="Giảm số người ăn" />
+            <TextView android:id="@+id/meal_servings" style="@style/MarketSection"
+                android:layout_width="48dp" android:layout_height="wrap_content" android:gravity="center"
+                android:accessibilityLiveRegion="polite" />
+            <ImageButton android:id="@+id/meal_more" style="@style/MarketRound"
+                android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_add"
+                android:contentDescription="Tăng số người ăn" />
+        </LinearLayout>
+        <Button android:id="@+id/meal_confirm" style="@style/MarketButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:background="@drawable/bg_market_primary"
+            android:text="Xác nhận thêm vào giỏ" />
+    </LinearLayout>
+</ScrollView>

@@ -36,6 +36,7 @@ import com.example.grocergo.ui.common.OrderPhotoPicker;
 import com.example.grocergo.ui.common.TabDock;
 import com.example.grocergo.ui.customer.AccountScreens;
 import com.example.grocergo.ui.customer.CartScreen;
+import com.example.grocergo.ui.customer.MealSuggestions;
 import com.example.grocergo.ui.customer.OrderScreens;
 import com.example.grocergo.ui.customer.ShopScreen;
 import com.example.grocergo.ui.customer.WelcomeScreen;
@@ -160,6 +161,7 @@ public final class MainActivity extends Activity {
   private TextView headerTitle;
   private WelcomeScreen welcomeScreen;
   private ShopScreen shopScreen;
+  private MealSuggestions meals;
   private CartScreen cartScreen;
   private OrderScreens orderScreens;
   private AccountScreens accountScreens;
@@ -224,9 +226,11 @@ public final class MainActivity extends Activity {
     headerTitle = findViewById(R.id.header_title);
     welcomeScreen = new WelcomeScreen();
     if (state != null) welcomeScreen.setPage(state.getInt("introPage"));
-    shopScreen = new ShopScreen(ui, data, this);
+    meals =
+        new MealSuggestions(this, ui, data, getSharedPreferences("meal_cart_drafts", MODE_PRIVATE));
+    shopScreen = new ShopScreen(ui, data, this, meals);
     if (state != null) shopScreen.restoreState(state);
-    cartScreen = new CartScreen(ui, data, this);
+    cartScreen = new CartScreen(ui, data, this, meals);
     orderScreens = new OrderScreens(ui, data, this);
     if (state != null) orderScreens.restoreComplaintDraft(state.getBundle("complaintDraft"));
     accountScreens = new AccountScreens(ui, data, this);
@@ -822,7 +826,7 @@ public final class MainActivity extends Activity {
   }
 
   public boolean onlineSafeToRefresh() {
-    return onlineSafeToRefresh(page);
+    return !meals.isConfirming() && onlineSafeToRefresh(page);
   }
 
   public void onlineOtpReady(String phone, boolean exists) {
@@ -1171,7 +1175,7 @@ public final class MainActivity extends Activity {
   }
 
   private int cartBadgeCount() {
-    int count = 0;
+    int count = meals.ingredientCount();
     for (Line line : data.cartLines()) count += line.product().byWeight() ? 1 : line.quantity();
     return count;
   }
